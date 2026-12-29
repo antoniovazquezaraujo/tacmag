@@ -49,8 +49,9 @@ Lo que incluye hoy:
   con retardo. Las coordenadas, la aplicación, las variables compartidas y
   la forma de la malla se aprenden por propagación y gossip entre vecinos,
   no consultando un estado global.
-- Tres aplicaciones de ejemplo: Intermitente (sigue funcionando al pasar de
-  tres a dos píxeles, también retirando el central), Onda táctil y Letras
+- Tres aplicaciones de ejemplo: Intermitente (al retirar el central, el
+  maestro continúa y el esclavo separado se apaga por falta de energía),
+  Onda táctil y Letras
   desplazándose con texto editable.
 - Escenas preparadas, pausa, velocidad, estadísticas de mensajes, registro
   de eventos y panel con lo que sabe el píxel seleccionado.
@@ -59,11 +60,11 @@ Lo que incluye hoy:
   vecinos/coordenadas, intermitente de tres a dos, onda con retardo, letras
   y añadir un píxel en caliente.
 
-Limitaciones actuales: rejilla plana ortogonal (sin flexión ni 3D), sin
-simulación eléctrica de alimentación, relojes sin deriva y gossip como
-hipótesis sencilla de trabajo. Una componente separada sin maestro/USB
-conserva su aplicación y estado, pero no recibe aplicaciones nuevas hasta
-reconectar.
+Limitaciones actuales: rejilla plana ortogonal (sin flexión ni 3D),
+alimentación binaria sin caídas de tensión ni límites de potencia, relojes
+sin deriva y gossip como hipótesis sencilla de trabajo. Una componente sin
+maestro/USB está apagada: no se enciende, no responde a toques y no envía
+mensajes hasta recuperar una fuente de energía.
 
 ## Escenarios de prueba iniciales
 

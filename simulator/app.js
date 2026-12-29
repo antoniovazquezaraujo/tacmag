@@ -51,9 +51,10 @@ function applyTool(x, y) {
   } else if (!mesh.nodeAt(x, y)) {
     const node = mesh.addPixel(x, y, tool);
     if (node) {
-      // El píxel nuevo aprende la aplicación de sus vecinos por mensajes;
-      // si nace aislado, se le entrega directamente como haría el móvil.
-      if (node.neighbors().length === 0) {
+      // Un maestro/USB nuevo recibe la aplicación actual y la propaga.
+      // Un esclavo solo la aprende si está conectado a una componente
+      // alimentada; aislado o sin maestro/USB permanece apagado.
+      if (node.type === 'maestro' || node.type === 'usb') {
         mesh.loadApp(currentApp, document.getElementById('texto').value || 'HOLA');
       }
     }
@@ -95,11 +96,11 @@ function setApp(appId) {
   document.querySelectorAll('.app-btn').forEach((b) =>
     b.classList.toggle('activa', b.dataset.app === appId));
   const entryPoints = mesh.loadApp(appId, document.getElementById('texto').value || 'HOLA');
-  if (entryPoints) {
-    const li = document.createElement('li');
-    li.textContent = `Aplicación «${appId}» entregada a ${entryPoints} píxel(es) maestro/USB; se propaga por vecinos.`;
-    logEl.appendChild(li);
-  }
+  const li = document.createElement('li');
+  li.textContent = entryPoints
+    ? `Aplicación «${appId}» entregada a ${entryPoints} píxel(es) maestro/USB; se propaga por vecinos.`
+    : `Aplicación «${appId}» no entregada: no hay ningún maestro/USB que alimente la malla.`;
+  logEl.appendChild(li);
   render();
 }
 
@@ -183,13 +184,14 @@ function render() {
       continue;
     }
     cell.classList.add('pixel', node.type);
+    if (!node.powered) cell.classList.add('sin-energia');
     if (node.light.on) cell.classList.add('encendido');
     if (selected && selected.x === x && selected.y === y) cell.classList.add('seleccionada');
-    cell.style.background = node.light.on ? node.light.color : '#111827';
+    cell.style.background = node.light.on ? node.light.color : (node.powered ? '#111827' : '#030712');
     cell.style.color = node.light.color;
     coordEl.textContent = node.coord ? `${node.coord.x},${node.coord.y}` : '';
     typeEl.textContent = node.type === 'maestro' ? 'M' : (node.type === 'usb' ? '⏚' : '');
-    cell.title = `${node.id} · ${node.typeLabel}`;
+    cell.title = `${node.id} · ${node.typeLabel}${node.powered ? '' : ' · sin alimentación'}`;
   }
 
   document.getElementById('stat-pixeles').textContent = mesh.nodes.size;
@@ -203,6 +205,7 @@ function render() {
       const s = node.snapshot();
       infoEl.textContent = [
         `${s.id} · ${s.typeLabel}`,
+        `Alimentación: ${s.powered ? 'sí' : 'no (sin maestro/USB en su componente)'}`,
         `Coordenada aprendida: ${s.coord ? `(${s.coord.x}, ${s.coord.y})` : '—'}`,
         `Vecinos: ${s.neighbors.length ? s.neighbors.join(', ') : 'ninguno'}`,
         `Aplicación: ${s.app.id} (v${s.app.version})`,

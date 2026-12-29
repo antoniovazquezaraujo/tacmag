@@ -98,3 +98,9 @@ input { flex: 1 1 8rem; min-width: 0; text-transform: uppercase; }
   main { grid-template-columns: 1fr; }
   #rejilla { gap: 3px; }
 }
+
+
+.celda.sin-energia {
+  opacity: 0.45;
+  filter: grayscale(1);
+}

@@ -47,7 +47,7 @@ Métodos principales:
 | `removePixel(x, y)` | Retira el píxel de esa posición y avisa a sus vecinos. Devuelve el nodo retirado o `null`. |
 | `nodeAt(x, y)` | Devuelve el nodo situado en esa posición física, o `null`. |
 | `touchAt(x, y)` | Simula un toque sobre el píxel de esa posición. |
-| `loadApp(appId, texto?)` | Introduce una aplicación por los píxeles maestro/USB; si no hay ninguno, entra por un píxel. Devuelve cuántos puntos de entrada se usaron. |
+| `loadApp(appId, texto?)` | Introduce una aplicación por los píxeles maestro/USB. Si no hay ninguno, no se entrega a ningún píxel. Devuelve cuántos puntos de entrada se usaron. |
 | `setText(text)` | Cambia el texto compartido usado por la aplicación de letras. |
 | `tick(dtMs = 50)` | Avanza el tiempo simulado, entrega mensajes vencidos y actualiza todos los nodos. Devuelve el instante simulado actual. |
 | `snapshot()` | Devuelve una foto del estado de todos los nodos, incluyendo su posición física en la rejilla. |

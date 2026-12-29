@@ -26,8 +26,8 @@ python3 -m http.server 8000
   con **M**) y alimentados por USB (marcados con **⏚**), pulsando o
   arrastrando sobre la rejilla.
 - **Retirar píxeles durante la ejecución:** prueba clave del proyecto. Con el
-  intermitente de tres píxeles en marcha, retira el central: los dos
-  restantes conservan la aplicación y el estado y siguen parpadeando.
+  intermitente de tres píxeles en marcha, retira el central: el maestro
+  sigue parpadeando y el esclavo separado se apaga al quedarse sin energía.
 - **Escenas preparadas:** tres píxeles, rejilla 5×5 y panel de letras.
 - Pausar, cambiar la velocidad y ver estadísticas, registro de eventos y lo
   que sabe el píxel seleccionado (coordenada aprendida, vecinos, nodos
@@ -76,19 +76,18 @@ node --test tests/model.test.js
 Cubren: descubrimiento de vecinos y coordenadas por mensajes, intermitente
 de tres a dos píxeles (retirando el central y retirando un extremo),
 propagación del toque, onda con retardo, letras que se desplazan y llegada
-de la aplicación al nodo más lejano, y añadir un píxel en caliente.
+de la aplicación al nodo más lejano, añadir un píxel en caliente y apagado
+de una componente sin maestro/USB.
 
 ## Limitaciones conocidas
 
 - La rejilla es plana y ortogonal: aún no se simulan flexión, pliegues ni
   estructuras tridimensionales.
-- No se simula la alimentación eléctrica (caídas de tensión, corriente por
-  contacto, batería). Maestro y USB se distinguen visualmente y como puerta
-  de entrada de aplicaciones, pero no limitan la energía.
-- Si la malla se divide en dos componentes sin maestro/USB en una de ellas,
-  esa parte conserva la aplicación y el estado que tenía, pero no recibe
-  aplicaciones nuevas hasta volver a conectarse o tener una puerta de
-  entrada.
+- La alimentación se simula de forma binaria: una componente funciona solo
+  si contiene al menos un maestro o un píxel USB. Sin fuente de energía, los
+  esclavos no se encienden, no responden a toques y no envían mensajes.
+  Todavía no se simulan caídas de tensión, corriente por contacto, límites
+  de potencia ni descarga de batería.
 - Los relojes de los nodos avanzan al mismo ritmo; no se simulan derivas ni
   sincronización fina de fase.
 - El gossip es una hipótesis de trabajo sencilla, no el protocolo definitivo:

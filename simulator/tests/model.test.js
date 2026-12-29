@@ -47,8 +47,8 @@ test('intermitente: tocar propaga el estado y sigue al pasar de tres a dos', () 
   assert.ok(patterns.has('101'), `patrones vistos: ${[...patterns]}`);
   assert.ok(patterns.has('010'), `patrones vistos: ${[...patterns]}`);
 
-  // Retirar el central durante la ejecución: quedan dos píxeles separados,
-  // pero ambos conservan la aplicación y el estado compartido y parpadean.
+  // Retirar el central durante la ejecución: el maestro sigue parpadeando,
+  // pero el esclavo separado se queda sin alimentación y se apaga.
   mesh.removePixel(1, 0);
   advance(mesh, 300);
   assert.equal(mesh.nodes.size, 2);
@@ -57,8 +57,9 @@ test('intermitente: tocar propaga el estado y sigue al pasar de tres a dos', () 
     advance(mesh, 100);
     after.add(lights(mesh).map(Number).join(''));
   }
-  assert.ok(after.has('11'), `tras retirar: ${[...after]}`);
+  assert.ok(after.has('10'), `tras retirar: ${[...after]}`);
   assert.ok(after.has('00'), `tras retirar: ${[...after]}`);
+  assert.deepEqual(mesh.snapshot().sort((a, b) => a.position.x - b.position.x).map((n) => n.powered), [true, false]);
   for (const node of mesh.snapshot()) {
     assert.equal(node.app.id, 'intermitente');
     assert.equal(node.shared.activo.value, true);
@@ -134,4 +135,35 @@ test('añadir un píxel en caliente: aprende aplicación y coordenadas', () => {
   advance(mesh, 900);
   assert.equal(added.app.id, 'intermitente');
   assert.equal(added.coord.x, 2);
+});
+
+
+test('sin maestro ni USB: los esclavos no se encienden ni responden', () => {
+  const mesh = new Mesh();
+  mesh.addPixel(0, 0, 'esclavo', 'A');
+  mesh.addPixel(1, 0, 'esclavo', 'B');
+  mesh.addPixel(2, 0, 'esclavo', 'C');
+  assert.equal(mesh.loadApp('intermitente'), 0, 'la aplicación no puede entrar sin maestro/USB');
+  advance(mesh, 1000);
+  assert.deepEqual(lights(mesh), [false, false, false]);
+  assert.deepEqual(mesh.snapshot().map((n) => n.powered), [false, false, false]);
+  assert.equal(mesh.messagesSent, 0, 'sin energía tampoco hay mensajes');
+
+  mesh.touchAt(1, 0);
+  advance(mesh, 500);
+  assert.deepEqual(lights(mesh), [false, false, false]);
+  assert.equal(mesh.snapshot()[1].shared.activo.value, true, 'el toque no cambia el estado');
+
+  // Al conectar un maestro, la componente recibe energía y puede funcionar.
+  mesh.addPixel(3, 0, 'maestro', 'M');
+  assert.equal(mesh.loadApp('intermitente'), 1);
+  advance(mesh, 1000);
+  assert.deepEqual(mesh.snapshot().sort((a, b) => a.position.x - b.position.x).map((n) => n.powered),
+    [true, true, true, true]);
+  const patterns = new Set();
+  for (let i = 0; i < 20; i += 1) {
+    advance(mesh, 100);
+    patterns.add(lights(mesh).map(Number).join(''));
+  }
+  assert.ok([...patterns].some((pattern) => pattern.includes('1')), `patrones: ${[...patterns]}`);
 });

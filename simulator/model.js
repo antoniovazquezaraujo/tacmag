@@ -6,6 +6,10 @@
  * Cada PixelNode es independiente: no consulta la rejilla global ni el
  * estado de otros nodos. Solo conoce sus puertos, los mensajes que recibe,
  * su reloj local y la información que aprende por gossip de sus vecinos.
+ *
+ * La alimentación sí es física: una componente solo funciona si contiene
+ * al menos un maestro (batería) o un píxel USB. Sin fuente de energía, los
+ * esclavos no se encienden, no responden a toques y no envían mensajes.
  */
 (function (global) {
   'use strict';
@@ -66,6 +70,7 @@
       this.transport = transport;
       this.log = log || function () {};
       this.now = 0;
+      this.powered = this.type !== 'esclavo';
       this.ports = {};
       for (const direction of DIRECTION_NAMES) {
         this.ports[direction] = { connected: false, neighborId: null, neighborType: null };
@@ -139,15 +144,37 @@
 
     onNeighborConnected(direction) {
       this.ports[direction].connected = true;
+      if (!this.powered) return;
       this.log(`${this.id}: vecino conectado por el ${direction}`);
       this.send(direction, { kind: 'hola', node: this.publicInfo() });
       this.sendGossip(direction);
+    }
+
+    setPowered(powered) {
+      const changed = this.powered !== powered;
+      this.powered = powered;
+      if (!powered) {
+        this.inbox = [];
+        this.timers = [];
+        this.lightUntil = 0;
+        this.updateLight();
+      } else if (changed) {
+        this.nextHeartbeatAt = this.now + 400;
+        this.log(`${this.id}: alimentación recuperada`);
+        for (const direction of this.neighbors()) {
+          this.send(direction, { kind: 'hola', node: this.publicInfo() });
+          this.sendGossip(direction);
+        }
+        this.updateLight();
+      }
+      return changed;
     }
 
     onNeighborDisconnected(direction) {
       const neighborId = this.ports[direction].neighborId;
       this.ports[direction] = { connected: false, neighborId: null, neighborType: null };
       if (neighborId) this.knownNodes.delete(neighborId);
+      if (!this.powered) return;
       this.log(`${this.id}: vecino retirado por el ${direction}`);
       // Avisar al resto para que las dimensiones aprendidas se recalculen.
       this.schedule(10, () => this.sendToNeighbors(this.gossipPayload()));
@@ -208,6 +235,10 @@
     }
 
     touch() {
+      if (!this.powered) {
+        this.log(`${this.id}: toque ignorado, sin alimentación`);
+        return false;
+      }
       this.lastTouchAt = this.now;
       this.log(`${this.id}: toque detectado`);
       if (this.app.id === 'intermitente') {
@@ -223,6 +254,7 @@
         this.activateWave(waveId, null);
       }
       this.updateLight();
+      return true;
     }
 
     activateWave(waveId, exceptDirection) {
@@ -373,6 +405,10 @@
     }
 
     updateLight() {
+      if (!this.powered) {
+        this.light = { on: false, color: '#030712', brightness: 0 };
+        return this.light;
+      }
       let on = false;
       let color = '#111827';
       if (this.app.id === 'intermitente') {
@@ -412,6 +448,11 @@
 
     tick(now) {
       this.now = now;
+      if (!this.powered) {
+        this.inbox = [];
+        this.updateLight();
+        return;
+      }
       const due = this.inbox.splice(0, this.inbox.length);
       for (const envelope of due) this.handleMessage(envelope);
 
@@ -442,6 +483,7 @@
         id: this.id,
         type: this.type,
         typeLabel: TYPE_LABEL[this.type],
+        powered: this.powered,
         coord: clone(this.coord),
         originId: this.originId,
         app: clone(this.app),
@@ -477,6 +519,36 @@
     }
     positionOf(id) { return clone(this.positions.get(id)); }
 
+    updatePower() {
+      const visited = new Set();
+      for (const start of this.nodes.values()) {
+        if (visited.has(start.id)) continue;
+        const component = [];
+        const stack = [start];
+        visited.add(start.id);
+        while (stack.length) {
+          const node = stack.pop();
+          component.push(node);
+          const pos = this.positions.get(node.id);
+          for (const direction of DIRECTION_NAMES) {
+            const delta = DIRECTIONS[direction];
+            const neighbor = this.nodeAt(pos.x + delta.dx, pos.y + delta.dy);
+            if (neighbor && !visited.has(neighbor.id)) {
+              visited.add(neighbor.id);
+              stack.push(neighbor);
+            }
+          }
+        }
+        const powered = component.some((node) => node.type === 'maestro' || node.type === 'usb');
+        for (const node of component) node.setPowered(powered);
+      }
+      this.queue = this.queue.filter((message) => {
+        const from = this.nodes.get(message.fromId);
+        const to = this.nodes.get(message.toId);
+        return from && to && from.powered && to.powered;
+      });
+    }
+
     addPixel(x, y, type = 'esclavo', id) {
       if (this.nodeAt(x, y)) return null;
       const nodeId = id || `P${++this.seq}`;
@@ -492,6 +564,7 @@
       this.nodes.set(nodeId, node);
       this.positions.set(nodeId, { x, y });
       this.grid.set(this.key(x, y), nodeId);
+      this.updatePower();
       // Enlazar aristas con vecinos físicos y avisar a ambos extremos.
       for (const direction of DIRECTION_NAMES) {
         const delta = DIRECTIONS[direction];
@@ -517,6 +590,7 @@
       this.positions.delete(node.id);
       this.nodes.delete(node.id);
       this.queue = this.queue.filter((m) => m.fromId !== node.id && m.toId !== node.id);
+      this.updatePower();
       this.log(`${node.id}: píxel retirado de la malla`);
       return node;
     }
@@ -534,7 +608,7 @@
       if (!pos) return false;
       const delta = DIRECTIONS[direction];
       const target = this.nodeAt(pos.x + delta.dx, pos.y + delta.dy);
-      if (!target) return false;
+      if (!target || !fromNode.powered || !target.powered) return false;
       this.messagesSent += 1;
       this.queue.push({
         deliverAt: this.now + this.messageDelayMs,
@@ -551,18 +625,16 @@
       const nodes = Array.from(this.nodes.values());
       if (!nodes.length) return 0;
       // La aplicación entra por los maestros/USB (como si llegara por Wi-Fi
-      // o cable) y desde ahí se propaga de vecino en vecino. Si no hay
-      // ninguno, entra por un solo píxel.
-      let entryPoints = nodes.filter((n) => n.type === 'maestro' || n.type === 'usb');
-      if (!entryPoints.length) entryPoints = [nodes[0]];
+      // o cable) y desde ahí se propaga de vecino en vecino. Sin una fuente
+      // de alimentación no hay ningún píxel capaz de recibirla.
+      const entryPoints = nodes.filter((n) => n.type === 'maestro' || n.type === 'usb');
       for (const node of entryPoints) node.injectApp(appId, this.appVersion, texto);
       return entryPoints.length;
     }
 
     setText(text) {
       const nodes = Array.from(this.nodes.values());
-      let entryPoints = nodes.filter((n) => n.type === 'maestro' || n.type === 'usb');
-      if (!entryPoints.length && nodes.length) entryPoints = [nodes[0]];
+      const entryPoints = nodes.filter((n) => n.type === 'maestro' || n.type === 'usb');
       for (const node of entryPoints) node.setSharedText(text);
     }
 
