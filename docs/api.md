@@ -143,3 +143,5 @@ Las piezas pendientes son:
 - Definir acciones: luz, mensajes, variables locales/compartidas y peticiones al maestro.
 - Versionar la API y el formato del paquete de aplicación.
 - Hacer que la misma API funcione en el simulador y, más adelante, en el firmware.
+
+La propuesta de API pública para aplicaciones está en [api-v0.md](api-v0.md), con ejemplos en `simulator/examples/api-v0-examples.js`.

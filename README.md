@@ -41,7 +41,7 @@ permanece apagada. El modelo tiene pruebas automatizadas en
 - [Simulador](docs/simulador.md) y [cómo abrirlo](simulator/README.md)
 - [Modelo de programación propuesto](docs/programacion.md)
 - [Framework para aplicaciones](docs/framework.md)
-- [API](docs/api.md)
+- [API](docs/api.md) y [propuesta de API pública v0](docs/api-v0.md)
 - [Antecedente: Boxes (2014)](docs/antecedente-boxes.md)
 - [TacMag v0 — especificación inicial](docs/tacmag-v0.md)
 
