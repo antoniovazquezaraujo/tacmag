@@ -10,6 +10,7 @@ pedir hay que verificar enlaces, stock, envío e impuestos.
 | ---: | --- | --- | ---: |
 | 5 | Placas de desarrollo ESP32-C3 SuperMini o equivalente USB-C | Maestro y esclavos con mismo chip | 25–40 € en pack |
 | 1 | Tira o módulo LED RGB WS2812B, o 10 LED RGB direccionables | Luz de cada píxel y repuestos | 8–15 € |
+| 5–10 | Módulos táctiles capacitivos TTP223 | El ESP32-C3 no tiene tacto propio; un módulo por píxel, alimentado a 3,3 V | 5–10 € |
 | 40 | Imanes pequeños de neodimio, aprox. 5×2/5×3 mm o 10×3 mm según carcasa | Dos por lado y pieza | 10–20 € |
 | 100 | Pogo pins o contactos elásticos pequeños | Cinco contactos por lado: `+ D GND D +` | 10–25 € |
 | 1 lote | Placa perforada/protoboard, cables, conectores, resistencias, condensadores, diodos/protección | Montaje, datos, energía y protección | 15–30 € |
