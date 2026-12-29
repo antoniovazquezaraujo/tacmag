@@ -1,0 +1,229 @@
+'use strict';
+
+const COLS = 20;
+const ROWS = 10;
+const { Mesh } = window.PixelesModel;
+
+const gridEl = document.getElementById('rejilla');
+const logEl = document.getElementById('log');
+const infoEl = document.getElementById('info-pixel');
+const helpEl = document.getElementById('ayuda-herramienta');
+
+let tool = 'tocar';
+let currentApp = 'intermitente';
+let paused = false;
+let speed = 1;
+let selected = null; // {x, y}
+let painting = false;
+
+const mesh = new Mesh({
+  messageDelayMs: 30,
+  onLog: (message) => {
+    const li = document.createElement('li');
+    li.textContent = message;
+    logEl.appendChild(li);
+    while (logEl.children.length > 80) logEl.removeChild(logEl.firstChild);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+});
+
+// Construir celdas una sola vez y actualizarlas en cada fotograma.
+const cells = [];
+for (let y = 0; y < ROWS; y += 1) {
+  for (let x = 0; x < COLS; x += 1) {
+    const cell = document.createElement('div');
+    cell.className = 'celda';
+    cell.dataset.x = x;
+    cell.dataset.y = y;
+    cell.setAttribute('role', 'gridcell');
+    cell.innerHTML = '<span class="coord"></span><span class="tipo"></span>';
+    gridEl.appendChild(cell);
+    cells.push(cell);
+  }
+}
+
+function applyTool(x, y) {
+  selected = { x, y };
+  if (tool === 'tocar') {
+    mesh.touchAt(x, y);
+  } else if (tool === 'retirar') {
+    mesh.removePixel(x, y);
+  } else if (!mesh.nodeAt(x, y)) {
+    const node = mesh.addPixel(x, y, tool);
+    if (node) {
+      // El píxel nuevo aprende la aplicación de sus vecinos por mensajes;
+      // si nace aislado, se le entrega directamente como haría el móvil.
+      if (node.neighbors().length === 0) {
+        mesh.loadApp(currentApp, document.getElementById('texto').value || 'HOLA');
+      }
+    }
+  }
+  render();
+}
+
+gridEl.addEventListener('pointerdown', (event) => {
+  const cell = event.target.closest('.celda');
+  if (!cell) return;
+  painting = true;
+  applyTool(Number(cell.dataset.x), Number(cell.dataset.y));
+});
+gridEl.addEventListener('pointerover', (event) => {
+  if (!painting || tool === 'tocar') return;
+  const cell = event.target.closest('.celda');
+  if (cell) applyTool(Number(cell.dataset.x), Number(cell.dataset.y));
+});
+window.addEventListener('pointerup', () => { painting = false; });
+
+const HELP = {
+  tocar: 'Pulsa un píxel para tocarlo. En el intermitente, tocar cualquiera lo enciende o apaga; en la onda, el toque se propaga.',
+  esclavo: 'Pulsa o arrastra sobre celdas vacías para añadir píxeles esclavos durante la ejecución.',
+  maestro: 'Añade un píxel maestro con batería y Wi-Fi. La aplicación entra por él y se propaga a los vecinos.',
+  usb: 'Añade un píxel alimentado por USB. También sirve como puerta de entrada de la aplicación.',
+  retirar: 'Pulsa un píxel para retirarlo en caliente y ver cómo se reorganiza la malla.'
+};
+
+document.querySelectorAll('.tool-btn').forEach((button) => {
+  button.addEventListener('click', () => {
+    tool = button.dataset.tool;
+    document.querySelectorAll('.tool-btn').forEach((b) => b.classList.toggle('activa', b === button));
+    helpEl.textContent = HELP[tool];
+  });
+});
+
+function setApp(appId) {
+  currentApp = appId;
+  document.querySelectorAll('.app-btn').forEach((b) =>
+    b.classList.toggle('activa', b.dataset.app === appId));
+  const entryPoints = mesh.loadApp(appId, document.getElementById('texto').value || 'HOLA');
+  if (entryPoints) {
+    const li = document.createElement('li');
+    li.textContent = `Aplicación «${appId}» entregada a ${entryPoints} píxel(es) maestro/USB; se propaga por vecinos.`;
+    logEl.appendChild(li);
+  }
+  render();
+}
+
+document.querySelectorAll('.app-btn').forEach((button) => {
+  button.addEventListener('click', () => setApp(button.dataset.app));
+});
+
+document.getElementById('aplicar-texto').addEventListener('click', () => {
+  const text = document.getElementById('texto').value.trim() || 'HOLA';
+  if (currentApp !== 'letras') setApp('letras');
+  mesh.setText(text.toUpperCase());
+});
+
+function clearMesh() {
+  mesh.clear();
+  selected = null;
+}
+
+function sceneIntermitente() {
+  clearMesh();
+  mesh.addPixel(8, 4, 'maestro');
+  mesh.addPixel(9, 4, 'esclavo');
+  mesh.addPixel(10, 4, 'esclavo');
+  selected = { x: 9, y: 4 };
+  setApp('intermitente');
+}
+
+function sceneOnda() {
+  clearMesh();
+  for (let y = 2; y < 7; y += 1) {
+    for (let x = 7; x < 12; x += 1) {
+      mesh.addPixel(x, y, x === 9 && y === 4 ? 'maestro' : 'esclavo');
+    }
+  }
+  selected = { x: 9, y: 4 };
+  setApp('onda');
+}
+
+function sceneLetras() {
+  clearMesh();
+  for (let y = 2; y < 7; y += 1) {
+    for (let x = 2; x < 18; x += 1) {
+      mesh.addPixel(x, y, x === 2 && y === 2 ? 'maestro' : (x === 17 && y === 6 ? 'usb' : 'esclavo'));
+    }
+  }
+  selected = { x: 2, y: 2 };
+  setApp('letras');
+}
+
+document.getElementById('escena-intermitente').addEventListener('click', sceneIntermitente);
+document.getElementById('escena-onda').addEventListener('click', sceneOnda);
+document.getElementById('escena-letras').addEventListener('click', sceneLetras);
+document.getElementById('limpiar').addEventListener('click', () => { clearMesh(); render(); });
+
+const pauseBtn = document.getElementById('pausa');
+pauseBtn.addEventListener('click', () => {
+  paused = !paused;
+  pauseBtn.textContent = paused ? '▶ Seguir' : '⏸ Pausar';
+});
+document.getElementById('velocidad').addEventListener('change', (event) => {
+  speed = Number(event.target.value);
+});
+
+function render() {
+  const byPosition = new Map();
+  for (const node of mesh.snapshot()) {
+    byPosition.set(`${node.position.x},${node.position.y}`, node);
+  }
+  for (const cell of cells) {
+    const x = Number(cell.dataset.x);
+    const y = Number(cell.dataset.y);
+    const node = byPosition.get(`${x},${y}`);
+    cell.className = 'celda';
+    const coordEl = cell.querySelector('.coord');
+    const typeEl = cell.querySelector('.tipo');
+    if (!node) {
+      cell.style.background = '';
+      cell.style.color = '';
+      coordEl.textContent = '';
+      typeEl.textContent = '';
+      continue;
+    }
+    cell.classList.add('pixel', node.type);
+    if (node.light.on) cell.classList.add('encendido');
+    if (selected && selected.x === x && selected.y === y) cell.classList.add('seleccionada');
+    cell.style.background = node.light.on ? node.light.color : '#111827';
+    cell.style.color = node.light.color;
+    coordEl.textContent = node.coord ? `${node.coord.x},${node.coord.y}` : '';
+    typeEl.textContent = node.type === 'maestro' ? 'M' : (node.type === 'usb' ? '⏚' : '');
+    cell.title = `${node.id} · ${node.typeLabel}`;
+  }
+
+  document.getElementById('stat-pixeles').textContent = mesh.nodes.size;
+  document.getElementById('stat-mensajes').textContent = mesh.messagesSent;
+  document.getElementById('stat-tiempo').textContent =
+    `${(mesh.now / 1000).toFixed(1).replace('.', ',')} s`;
+
+  if (selected) {
+    const node = mesh.nodeAt(selected.x, selected.y);
+    if (node) {
+      const s = node.snapshot();
+      infoEl.textContent = [
+        `${s.id} · ${s.typeLabel}`,
+        `Coordenada aprendida: ${s.coord ? `(${s.coord.x}, ${s.coord.y})` : '—'}`,
+        `Vecinos: ${s.neighbors.length ? s.neighbors.join(', ') : 'ninguno'}`,
+        `Aplicación: ${s.app.id} (v${s.app.version})`,
+        `Nodos conocidos por gossip: ${s.knownCount}`,
+        s.bounds ? `Forma aprendida: ${s.bounds.width}×${s.bounds.height}` : 'Forma aprendida: —',
+        `Mensajes enviados por este píxel: ${s.messageCount}`
+      ].join('\n');
+    } else {
+      infoEl.textContent = 'Celda vacía. Añade un píxel con las herramientas.';
+    }
+  }
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(100, now - last);
+  last = now;
+  if (!paused) mesh.tick(dt * speed);
+  render();
+  requestAnimationFrame(frame);
+}
+
+sceneIntermitente();
+requestAnimationFrame(frame);

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TacMag — Simulador</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>TacMag</h1>
+    <p class="subtitulo">Simulador de nodos independientes: cada píxel solo habla con sus vecinos.</p>
+  </header>
+
+  <main>
+    <section class="panel controles" aria-label="Controles">
+      <h2>Aplicación</h2>
+      <div class="fila" role="group" aria-label="Aplicaciones de ejemplo">
+        <button data-app="intermitente" class="app-btn activa">Intermitente</button>
+        <button data-app="onda" class="app-btn">Onda táctil</button>
+        <button data-app="letras" class="app-btn">Letras</button>
+      </div>
+      <label class="texto-label" for="texto">Texto para «Letras»</label>
+      <div class="fila">
+        <input id="texto" type="text" value="HOLA" maxlength="24" autocomplete="off">
+        <button id="aplicar-texto">Aplicar texto</button>
+      </div>
+
+      <h2>Herramienta</h2>
+      <div class="fila" role="group" aria-label="Herramientas">
+        <button data-tool="tocar" class="tool-btn activa">👆 Tocar</button>
+        <button data-tool="esclavo" class="tool-btn">＋ Esclavo</button>
+        <button data-tool="maestro" class="tool-btn">＋ Maestro</button>
+        <button data-tool="usb" class="tool-btn">＋ USB</button>
+        <button data-tool="retirar" class="tool-btn">－ Retirar</button>
+      </div>
+      <p class="ayuda" id="ayuda-herramienta">Pulsa un píxel para tocarlo. En el intermitente, tocar cualquiera lo enciende o apaga.</p>
+
+      <h2>Escenas</h2>
+      <div class="fila">
+        <button id="escena-intermitente">Tres píxeles</button>
+        <button id="escena-onda">Rejilla 5×5</button>
+        <button id="escena-letras">Panel de letras</button>
+        <button id="limpiar">Vaciar</button>
+      </div>
+
+      <h2>Simulación</h2>
+      <div class="fila">
+        <button id="pausa">⏸ Pausar</button>
+        <label>Velocidad
+          <select id="velocidad">
+            <option value="0.5">0,5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="leyenda">
+        <span><i class="muestra esclavo"></i> Esclavo</span>
+        <span><i class="muestra maestro">M</i> Maestro batería/Wi-Fi</span>
+        <span><i class="muestra usb">⏚</i> USB</span>
+      </div>
+
+      <dl class="stats">
+        <div><dt>Píxeles</dt><dd id="stat-pixeles">0</dd></div>
+        <div><dt>Mensajes entre vecinos</dt><dd id="stat-mensajes">0</dd></div>
+        <div><dt>Tiempo simulado</dt><dd id="stat-tiempo">0,0 s</dd></div>
+      </dl>
+
+      <h2>Píxel seleccionado</h2>
+      <pre id="info-pixel">Toca o añade un píxel para ver lo que sabe.</pre>
+    </section>
+
+    <section class="panel escenario" aria-label="Malla de píxeles">
+      <div id="rejilla" role="grid" aria-label="Rejilla editable de píxeles"></div>
+      <p class="ayuda">Prueba clave: con el intermitente en marcha, usa «Retirar» sobre el píxel central y observa cómo los dos restantes siguen parpadeando.</p>
+    </section>
+
+    <section class="panel registro" aria-label="Registro de eventos">
+      <h2>Registro</h2>
+      <ol id="log" aria-live="polite"></ol>
+    </section>
+  </main>
+
+  <footer>
+    <p>Modelo distribuido sin dependencias. La aplicación entra por los píxeles maestro/USB y se propaga de vecino en vecino.</p>
+  </footer>
+
+  <script src="model.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
