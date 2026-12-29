@@ -111,3 +111,56 @@ para el simulador. Rust encaja para firmware y VM por seguridad y control.
 Pero el usuario final no necesita ver ninguno de los dos: habla, el LLM
 genera, el validador comprueba, el simulador prueba y el maestro ejecuta
 bytecode.
+
+## Lua como lenguaje y bytecode
+
+Lua es un candidato muy serio para no inventar un lenguaje desde cero:
+
+- es pequeño y está pensado para embeberse en otros programas;
+- tiene tablas, funciones y corrutinas, suficientes para estado global,
+  eventos y animaciones;
+- compila a bytecode y puede ejecutar código fuente o bytecode precompilado;
+- un LLM lo conoce bien y puede generarlo desde lenguaje natural;
+- el maestro puede llevar el intérprete y los esclavos seguir con firmware
+  mínimo de nodo.
+
+Ejemplo conceptual:
+
+```lua
+local board = {0,0,0, 0,0,0, 0,0,0}
+local turn = "X"
+
+function on_touch(pixel)
+  local cell = tacmag.region_index(pixel, 0, 0, 3, 3)
+  if cell == nil or board[cell + 1] ~= 0 then return end
+  board[cell + 1] = turn
+  turn = (turn == "X") and "O" or "X"
+  render()
+end
+
+function render()
+  for _, pixel in ipairs(tacmag.pixels()) do
+    local cell = tacmag.region_index(pixel, 0, 0, 3, 3)
+    if cell == nil then
+      tacmag.light(pixel, "off")
+    elseif board[cell + 1] == "X" then
+      tacmag.light(pixel, "cyan")
+    elseif board[cell + 1] == "O" then
+      tacmag.light(pixel, "pink")
+    else
+      tacmag.light(pixel, "dim_blue")
+    end
+  end
+end
+```
+
+Precauciones: ejecutar Lua en sandbox sin `os`, `io`, `debug` ni carga
+arbitraria de paquetes; limitar memoria, instrucciones por evento y tamaño
+de tablas; y decidir si se envía fuente Lua pequeña o bytecode compilado
+para la versión exacta del intérprete. Para aplicaciones pequeñas, enviar
+fuente puede ser más portable y depurable; el maestro la compila al
+instalarla.
+
+Alternativas a comparar: MicroPython, Wren, Squirrel, QuickJS/Duktape y
+WebAssembly. Lua destaca por tamaño y tradición en sistemas embebidos y
+juegos.
