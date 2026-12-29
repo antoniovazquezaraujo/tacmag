@@ -11,6 +11,14 @@ Decisión de trabajo tras revisar el proyecto:
   juego.
 - El modo local/distribuido queda para efectos y lienzo, no como modelo
   principal para aplicaciones con estado global.
+- **Energía y radio son módulos externos** (decisión de Antonio): la
+  batería es un módulo solo-batería, con USB-C de carga y botón táctil
+  de pulsación larga para encender/apagar, y pueden ponerse varias; el
+  maestro tiene USB y funciona por corriente/USB, y para uso portátil
+  debe haber una o varias baterías en el circuito; la radio
+  Bluetooth/Wi-Fi es un módulo externo opcional, no incluida de
+  fábrica. Sin USB ni batería encendida, el fragmento queda apagado.
+  Ver `docs/modulos.md`.
 
 ## Capas de arriba abajo
 
@@ -26,6 +34,7 @@ Maestro: intérprete Lua en sandbox + estado global
 Firmware fijo de cada píxel: tacto, LED, vecinos, rutas, energía
         │
 Hardware: LED, electrodo capacitivo, imanes, contactos laterales
+        + módulos externos: batería (USB-C, botón táctil), sonido, radio
 ```
 
 ## API Lua propuesta
@@ -86,8 +95,11 @@ Debe caber en un microcontrolador barato y hacer solo esto bien:
 7. Apagarse de forma segura sin alimentación o sin coordinador válido.
 8. Aceptar actualización de firmware firmada cuando exista.
 
-El maestro usa el mismo firmware de nodo más batería, radio, intérprete Lua,
-catálogo/instalación de aplicaciones y pasarela al móvil/internet.
+El maestro usa el mismo firmware de nodo más intérprete Lua,
+catálogo/instalación de aplicaciones por USB y gestión de energía y
+capacidades. No lleva batería ni radio: la pasarela al móvil/internet
+es el módulo radio opcional, que se anuncia como capacidad; sin él,
+las aplicaciones locales funcionan igual y se instalan por USB.
 
 ## Sin elegir todavía el microcontrolador
 
@@ -96,15 +108,20 @@ Se puede avanzar sin cerrar el chip exacto si se fijan requisitos mínimos:
 - Esclavo: varios GPIO/PWM, UART o serie por software en cuatro lados,
   entrada capacitiva o ADC, temporizadores, flash/RAM suficientes para
   protocolo y animaciones, consumo bajo.
-- Maestro: lo anterior más Wi-Fi/Bluetooth, más RAM/flash para Lua,
-  gestión de batería/carga y almacenamiento de aplicaciones.
+- Maestro: lo anterior más USB-C, más RAM/flash para Lua y
+  almacenamiento de aplicaciones. Sin radio ni batería integradas.
+- Módulo radio (opcional): chip Wi-Fi/Bluetooth con antena, pasarela
+  al móvil/otro sistema e instalación inalámbrica.
+- Módulo batería: celda, protección, carga USB-C, indicador y botón
+  táctil de pulsación larga; varias en paralelo sin pelearse.
 - Ambos deben caber en una pieza inicial de aproximadamente 2×2 cm junto a
   LED, electrodo, imanes y contactos.
 
 La elección concreta se hará comparando coste, tamaño, consumo, facilidad de
-programación y disponibilidad. Candidatos a evaluar: familias ESP32 para
-maestro y microcontroladores pequeños tipo RP2040, STM32, AVR o ESP32-C3
-para esclavos, sin dar ninguno por elegido todavía.
+programación y disponibilidad. Como maestro y esclavos ya no necesitan
+radio, se reabre un chip barato sin radio para los píxeles (RP2040,
+STM32, AVR, CH32… con memoria suficiente en el maestro); las familias
+ESP32 quedan para el módulo radio y como comodidad de prototipo.
 
 ## Siguiente paso de implementación
 
