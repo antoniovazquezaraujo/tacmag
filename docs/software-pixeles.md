@@ -218,3 +218,36 @@ funcionando partida en dos. La aplicación declara su política:
 
 La plataforma ofrece energía, mensajes, forma y estado; la aplicación decide
 qué significa perder o ganar píxeles.
+
+## ¿Debe enterarse un píxel de cambios lejanos?
+
+Solo de los que afectan a su comportamiento. Hay tres niveles de
+conocimiento:
+
+1. **Vecinos inmediatos:** conexión y desconexión física en sus cuatro
+   lados. Esto lo detecta el propio píxel al instante.
+2. **Resumen de forma:** número de píxeles, límites, si la forma sigue
+   siendo rectangular, si hay maestro/USB y si la aplicación sigue siendo
+   válida. Esto se propaga por gossip cuando cambia.
+3. **Topología completa:** mapa de todos los píxeles. Solo la necesitan
+   aplicaciones especiales o herramientas de diagnóstico; mantenerla en
+   todos sería caro e innecesario.
+
+Si se retira un píxel cinco posiciones más arriba, primero se enteran sus
+vecinos: dejan de recibir su latido o pierden contacto. Después propagan una
+novedad de forma. Un píxel lejano recibe el resumen tras varios saltos, pero
+solo reacciona si le importa.
+
+Ejemplos:
+
+- En un lienzo, retirar un píxel lejano no cambia el color de este píxel.
+- En letras desplazándose, sí importa si cambia la anchura del panel.
+- En tres en raya, importa si deja de existir un 3×3 válido.
+- En una onda táctil, solo importan los vecinos por donde pasa la onda.
+- Si la retirada parte la malla o deja una zona sin energía, esa zona se
+  apaga o elige un nuevo origen según tenga alimentación.
+
+Por tanto, la plataforma no debe inundar a todos con cada detalle. Debe
+propagar cambios de forma y estado de forma agregada, con versiones y
+posible espera breve para agrupar cambios seguidos cuando el usuario está
+montando o desmontando piezas.
