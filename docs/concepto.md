@@ -2,7 +2,7 @@
 
 ## Idea original
 
-Cada elemento de la red es un bloque de aproximadamente un centímetro cuadrado. Contiene una luz LED, detecta toques de la mano y se une a otros bloques mediante imanes.
+Cada elemento de la red es un bloque de aproximadamente 2×2 cm, cómodo para tocar con el dedo y con espacio para microcontrolador, LED, sensor táctil, imanes y contactos. Contiene una luz LED, detecta toques de la mano y se une a otros bloques mediante imanes.
 
 Los bloques pueden formar estructuras de distintos tamaños y formas. Todos se gestionan como una red y pueden programarse para reaccionar entre sí: por ejemplo, al tocar un píxel puede encenderse otro o ejecutarse una aplicación completa.
 

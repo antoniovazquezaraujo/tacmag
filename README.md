@@ -2,7 +2,7 @@
 
 > *Tactile + magnetic*: píxeles magnéticos táctiles y programables.
 
-Una red flexible de bloques LED táctiles de aproximadamente 1 cm² que se unen magnéticamente en las formas y tamaños que desee el usuario. Cada bloque es a la vez un píxel luminoso, una superficie táctil y un nodo de una red programable.
+Una red flexible de bloques LED táctiles de aproximadamente 2×2 cm que se unen magnéticamente en las formas y tamaños que desee el usuario. Cada bloque es a la vez un píxel luminoso, una superficie táctil y un nodo de una red programable.
 
 La idea no es fabricar un único aparato, sino un pequeño ordenador tangible con el que construir aplicaciones distintas reutilizando las mismas piezas:
 

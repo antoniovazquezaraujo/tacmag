@@ -13,7 +13,7 @@
 
 ## Hardware
 
-- ¿Qué microcontrolador cabe en un píxel de aproximadamente 1 cm² manteniendo bajo el coste?
+- ¿Qué microcontrolador encaja mejor en un píxel de aproximadamente 2×2 cm manteniendo bajo el coste? ¿Merecerá la pena una versión mini posterior?
 - ¿Qué tensión debe recorrer la malla para equilibrar seguridad, caída de tensión y eficiencia?
 - ¿Cuánta corriente puede pasar de forma fiable por cada contacto magnético?
 - ¿Cuántos píxeles puede alimentar un maestro antes de necesitar otro?

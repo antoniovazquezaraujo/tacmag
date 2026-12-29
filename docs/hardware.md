@@ -81,3 +81,7 @@ Limitaciones a validar: guantes, agua, humedad, falsos toques al agarrar la
 malla, interferencias del LED y calibración cuando cambia la forma o la
 alimentación. Si el capacitivo diera problemas, alternativas serían sensor
 de fuerza/presión, óptico o una combinación.
+
+## Tamaño inicial
+
+El tamaño de trabajo para la primera versión es **2×2 cm por píxel**. Es cómodo para tocar con el dedo, deja sitio para microcontrolador, LED, electrodo capacitivo, imanes y contactos, y facilita el prototipo. Una versión más pequeña podrá explorarse después si el coste y la electrónica lo permiten.

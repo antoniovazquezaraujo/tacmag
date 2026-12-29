@@ -123,7 +123,7 @@ La v0 se considera demostrada cuando:
 - Ajedrez y juegos grandes de 8×8.
 - Tienda de aplicaciones y cuentas de usuario.
 - Lenguaje final de programación y compilador completo.
-- Miniaturización a 1 cm² por píxel.
+- Miniaturización por debajo del tamaño inicial de aproximadamente 2×2 cm por píxel.
 - Resistencia al agua, uso en bicicleta o certificación de seguridad.
 - Flexión 3D completa en el simulador.
 
