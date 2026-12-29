@@ -36,6 +36,7 @@ permanece apagada. El modelo tiene pruebas automatizadas en
 - [Concepto](docs/concepto.md)
 - [Arquitectura y organización de la red](docs/arquitectura.md)
 - [Hardware y contactos](docs/hardware.md)
+- [Comunicación eléctrica entre píxeles](docs/comunicacion-electrica.md)
 - [Aplicaciones posibles](docs/aplicaciones.md)
 - [Preguntas abiertas](docs/preguntas-abiertas.md)
 - [Simulador](docs/simulador.md) y [cómo abrirlo](simulator/README.md)
