@@ -48,6 +48,7 @@ permanece apagada. El modelo tiene pruebas automatizadas en
 - [Software de cada píxel](docs/software-pixeles.md)
 - [Modelo de ejecución: coordinador y píxeles](docs/modelo-ejecucion.md)
 - [Bytecode y aplicaciones generadas por LLM](docs/bytecode.md)
+- [Arquitectura v1: maestro Lua y esclavos fijos](docs/arquitectura-v1.md)
 
 ## Principios iniciales
 
