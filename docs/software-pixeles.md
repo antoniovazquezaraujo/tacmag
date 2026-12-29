@@ -1,0 +1,167 @@
+# Software de cada píxel: maestro, esclavo y USB
+
+La diferencia importante no es que el maestro sea «el cerebro» y los
+esclavos sean LED tontos. En TacMag, **todos los píxeles ejecutan software**:
+detectan toques, hablan con vecinos, aprenden su posición, ejecutan la
+aplicación y deciden su luz localmente.
+
+El maestro añade energía, conectividad y servicios. El esclavo es más barato
+y fino porque no lleva batería ni radio, pero sigue siendo un nodo completo.
+
+## Resumen por tipo
+
+| Capacidad | Esclavo | Maestro | USB |
+| --- | --- | --- | --- |
+| LED RGB y sensor táctil | Sí | Sí | Sí |
+| Microcontrolador y runtime de aplicaciones | Sí | Sí | Sí |
+| Comunicación con vecinos por contactos | Sí | Sí | Sí |
+| Alimenta a la malla | No | Sí, batería | Sí, adaptador |
+| Batería y carga | No | Sí | No necesariamente |
+| Wi-Fi/Bluetooth | No | Sí | Opcional |
+| Instala aplicaciones desde móvil/internet | No | Sí | Sí, por cable o radio opcional |
+| Reloj y sincronización de la malla | Recibe | Emite | Emite |
+| Funciona solo | No, sin energía | Sí | Sí, enchufado |
+| Grosor y coste | Menor | Mayor | Menor |
+
+## Capas de software en cada píxel
+
+```text
+Aplicación del usuario
+        │
+API TacMag: toque, luz, forma, vecinos, estado, mensajes
+        │
+Runtime: sandbox/bytecode, límites de CPU/memoria/brillo
+        │
+Red de malla: gossip, estado compartido, rutas, deduplicación
+        │
+Protocolo de vecino: hola, latido, coordenadas, ACK, reintentos
+        │
+Drivers: LED/PWM, tacto capacitivo, contactos laterales, energía
+        │
+Microcontrolador y hardware
+```
+
+En el maestro se añaden servicios laterales: Wi-Fi/Bluetooth, gestión de
+batería, catálogo e instalación de aplicaciones, actualizaciones de firmware,
+hora de red y puerta de enlace hacia el móvil o internet.
+
+## Arranque de un esclavo
+
+1. Recibe energía por los contactos laterales.
+2. Comprueba tensión y temperatura; si la alimentación es insuficiente, no
+   enciende el LED a plena potencia.
+3. Inicializa LED, sensor táctil y enlaces con los cuatro lados.
+4. Envía un mensaje `hola` a cada vecino con su identificador, tipo,
+   capacidades y versión de firmware.
+5. Escucha respuestas y construye su tabla de vecinos.
+6. Aprende coordenadas relativas: el origen suele ser un maestro o USB, y
+   cada píxel deriva su posición sumando el desplazamiento desde un vecino.
+7. Pide el manifiesto de la aplicación activa: id, versión, tamaño y hash.
+8. Recibe la aplicación por trozos desde vecinos, verifica el hash y la
+   ejecuta en el runtime.
+9. Empieza a responder a toques, renderizar su luz y propagar estado.
+
+Si no hay maestro ni USB en su componente, el esclavo no tiene energía y no
+arranca. No es un estado de reposo: está apagado.
+
+## Arranque de un maestro
+
+1. Comprueba batería, carga, temperatura y límites de corriente.
+2. Alimenta los contactos laterales con protección contra cortocircuitos.
+3. Arranca igual que un esclavo como nodo de la malla.
+4. Levanta Wi-Fi/Bluetooth y servicios de configuración.
+5. Ofrece la aplicación seleccionada a la malla: manifiesto, trozos y
+   versión.
+6. Emite balizas de tiempo para sincronizar animaciones.
+7. Actúa como puerta de enlace: avisos al móvil, hora, clima, mensajes o
+   cualquier dato externo que una aplicación autorizada necesite.
+8. Vigila consumo total y puede bajar brillo si la batería o los contactos
+   no dan para más.
+
+Un maestro solo, sin esclavos, sigue siendo útil: es la IntelliLamp.
+
+## Arranque de un píxel USB
+
+El USB se parece a un esclavo fino con fuente de energía. Puede limitarse a
+alimentar e introducir aplicaciones por cable, o incluir radio si conviene.
+Su ventaja es coste y grosor; su límite es que necesita adaptador.
+
+## Protocolo entre vecinos
+
+Cada lado físico necesita detectar conexión y transportar datos. Una trama
+mínima podría contener:
+
+```text
+magic | versión | tipo | origen | destino | secuencia | TTL | payload | CRC
+```
+
+Tipos de mensaje iniciales:
+
+- `hola`: identidad, tipo, capacidades y firmware.
+- `latido`: sigo aquí, energía, temperatura, versión de aplicación.
+- `coordenadas`: origen, época y posición del emisor.
+- `manifiesto`: aplicación activa, versión, tamaño y hash.
+- `trozo-app`: fragmento de aplicación.
+- `estado`: clave compartida, valor, contador y nodo autor.
+- `mensaje`: evento de aplicación, por ejemplo una onda.
+- `ack`: confirmación y control de reintentos.
+- `energia`: presupuesto, límites y avisos de baja batería.
+
+El enlace debe tolerar contactos imperfectos: CRC, reintentos, deduplicación
+por secuencia, mensajes pequeños y reenvío solo de novedades.
+
+## Coordenadas y forma
+
+La malla no tiene una pantalla central que sepa dónde está cada pieza. Cada
+píxel aprende:
+
+- quiénes son sus vecinos;
+- su coordenada relativa;
+- qué otros nodos existen por gossip;
+- los límites y la forma aproximada del conjunto.
+
+Cuando la malla se separa, cada componente alimentada puede elegir un nuevo
+origen y seguir funcionando. Cuando dos componentes se unen, una época o
+versión de coordenadas evita mezclar mapas incompatibles.
+
+## Aplicaciones y estado
+
+La aplicación se replica en todos los píxeles alimentados. Cada uno ejecuta
+la misma lógica, pero con su posición, vecinos y toques locales.
+
+El estado compartido se versiona. Ejemplo: en tres en raya, el tablero no
+vive en el maestro; vive replicado en los nueve píxeles. Tocar una casilla
+actualiza el estado y el cambio se propaga de vecino en vecino.
+
+Si la malla se parte en dos, cada parte puede seguir con su copia. Al
+reunirse, el framework resuelve conflictos por versión y, si la aplicación lo
+necesita, con reglas propias.
+
+## Varios maestros
+
+Puede haber varios maestros para alimentar una malla grande. A nivel software
+deben coordinarse:
+
+- uno actúa como puerta de enlace principal;
+- los demás alimentan y repiten mensajes;
+- si el principal desaparece, otro puede tomar el relevo;
+- si dos maestros traen aplicaciones distintas, gana la versión o selección
+  más reciente según una regla visible para el usuario;
+- el presupuesto de energía se reparte para no sobrecargar contactos.
+
+## Seguridad y límites
+
+- Aplicaciones en sandbox o bytecode con límites de CPU y memoria.
+- Permisos para Wi-Fi, avisos externos y sensores especiales.
+- Firmas o hashes para aplicaciones y firmware.
+- Watchdog: si una aplicación se cuelga, el píxel vuelve a un estado seguro.
+- Límites de brillo, corriente y temperatura por píxel y por contacto.
+- Actualizaciones recuperables: una actualización fallida no debe dejar la
+  pieza muerta.
+
+## Qué cambia en el simulador actual
+
+El simulador ya modela la parte esencial: nodos independientes, mensajes
+entre vecinos, coordenadas aprendidas, gossip, aplicaciones replicadas y
+apagado sin energía. Todavía no modela tramas reales, errores de contacto,
+consumo, batería, Wi-Fi ni instalación de aplicaciones por trozos.
