@@ -22,6 +22,12 @@
   };
   const DIRECTION_NAMES = Object.keys(DIRECTIONS);
   const TYPE_RANK = { esclavo: 1, usb: 2, maestro: 3 };
+  const framework = typeof module !== 'undefined' && module.exports
+    ? require('./framework.js')
+    : global.TacMagFramework;
+  const appDefinitions = (typeof module !== 'undefined' && module.exports
+    ? require('./apps.js')
+    : global.TacMagApps).apps;
   const TYPE_LABEL = {
     esclavo: 'Esclavo',
     maestro: 'Maestro (batería/Wi-Fi)',
@@ -124,8 +130,8 @@
       this.waveCounter = 0;
       this.light = { on: false, color: '#000000', brightness: 0 };
       this.lightUntil = 0;
-      this.soloMode = 0; // 0 apagado, 1 luz, 2 respiración, 3 SOS, 4 semáforo
-      this.soloSince = 0;
+      this.appState = {};
+      this.messageCounter = 0;
       this.lastTouchAt = -Infinity;
       this.messageCount = 0;
       this._rememberSelf();
@@ -261,9 +267,99 @@
       };
       this.seenWaves.clear();
       this.lightUntil = 0;
-      this.soloMode = 0;
-      this.soloSince = this.now;
+      this.appState = {};
+      const definition = appDefinitions[this.app.id];
+      if (definition && definition.setup) definition.setup(this.createContext());
       return true;
+    }
+
+    createContext() {
+      const node = this;
+      const bounds = this.bounds();
+      return {
+        app: { id: this.app.id, version: this.app.version },
+        self: { id: this.id, type: this.type, powered: this.powered },
+        state: this.appState,
+        pos: clone(this.coord),
+        shape: bounds ? {
+          width: bounds.width,
+          height: bounds.height,
+          count: bounds.count,
+          bounds: clone(bounds),
+          isRectangle: bounds.count === bounds.width * bounds.height
+        } : { width: 1, height: 1, count: 1, bounds: null, isRectangle: true },
+        neighbors: {
+          count: this.neighbors().length,
+          list: () => node.neighbors().map((direction) => ({
+            direction,
+            id: node.ports[direction].neighborId,
+            type: node.ports[direction].neighborType
+          }))
+        },
+        time: { nowMs: this.now },
+        light: framework.createLight(this.now),
+        shared: {
+          get(key) {
+            return node.shared[key] ? clone(node.shared[key].value) : undefined;
+          },
+          setDefault(key, value) {
+            if (!node.shared[key] || node.shared[key].counter === 0) {
+              node.shared[key] = { value: clone(value), counter: 0, nodeId: 'sistema' };
+            }
+          },
+          set(key, value) {
+            const current = node.shared[key] || { counter: 0 };
+            node.shared[key] = {
+              value: clone(value),
+              counter: current.counter + 1,
+              nodeId: node.id
+            };
+            node.sendToNeighbors(node.gossipPayload());
+          },
+          update(key, fn) {
+            this.set(key, fn(this.get(key)));
+          }
+        },
+        send: {
+          neighbors(message, options) {
+            const opts = options || {};
+            const send = () => node.sendToNeighbors(
+              { kind: 'app-message', message: clone(message) },
+              opts.except
+            );
+            if (opts.delayMs) node.schedule(opts.delayMs, send);
+            else send();
+          }
+        },
+        select: {
+          region(region) {
+            return {
+              indexOfSelf() {
+                const b = node.bounds();
+                if (!b || !node.coord || b.width < region.width || b.height < region.height) return -1;
+                const x = node.coord.x - b.minX - region.x;
+                const y = node.coord.y - b.minY - region.y;
+                if (x < 0 || x >= region.width || y < 0 || y >= region.height) return -1;
+                return y * region.width + x;
+              }
+            };
+          }
+        },
+        messageId() {
+          return `${node.id}-${++node.messageCounter}-${node.now}`;
+        },
+        seen(id) {
+          if (node.seenWaves.has(id)) return true;
+          node.seenWaves.add(id);
+          if (node.seenWaves.size > 200) {
+            node.seenWaves = new Set(Array.from(node.seenWaves).slice(-100));
+          }
+          return false;
+        },
+        log(message) {
+          node.log(`${node.id}: ${message}`);
+        }
+      };
     }
 
     touch() {
@@ -273,24 +369,9 @@
       }
       this.lastTouchAt = this.now;
       this.log(`${this.id}: toque detectado`);
-      if (this.app.id === 'intermitente') {
-        const current = this.shared.activo;
-        this.shared.activo = {
-          value: !current.value,
-          counter: current.counter + 1,
-          nodeId: this.id
-        };
-        this.sendToNeighbors(this.gossipPayload());
-      } else if (this.app.id === 'onda') {
-        const waveId = `${this.id}-${++this.waveCounter}-${this.now}`;
-        this.activateWave(waveId, null);
-      } else if (this.app.id === 'tres-en-raya') {
-        this.playTicTacToe();
-      } else if (this.app.id === 'un-pixel') {
-        const names = ['apagado', 'luz fija', 'respiración', 'señal SOS', 'semáforo'];
-        this.soloMode = (this.soloMode + 1) % names.length;
-        this.soloSince = this.now;
-        this.log(`${this.id}: modo de un píxel: ${names[this.soloMode]}`);
+      const definition = appDefinitions[this.app.id];
+      if (definition && definition.onTouch) {
+        definition.onTouch(this.createContext());
       }
       this.updateLight();
       return true;
@@ -475,8 +556,11 @@
         }
       } else if (payload.kind === 'gossip') {
         this.mergeGossip(payload, direction);
-      } else if (payload.kind === 'onda' && this.app.id === 'onda') {
-        this.activateWave(payload.waveId, direction);
+      } else if (payload.kind === 'app-message') {
+        const definition = appDefinitions[this.app.id];
+        if (definition && definition.onMessage) {
+          definition.onMessage(this.createContext(), { ...payload.message, from: direction });
+        }
       }
     }
 
@@ -499,61 +583,16 @@
         this.light = { on: false, color: '#030712', brightness: 0 };
         return this.light;
       }
+      const definition = appDefinitions[this.app.id];
+      if (definition && definition.render) {
+        this.light = definition.render(this.createContext());
+        return this.light;
+      }
       let on = false;
       let color = '#111827';
-      if (this.app.id === 'intermitente') {
-        const phase = Math.floor(this.now / 450) % 2;
-        const parity = this.coord ? Math.abs(this.coord.x + this.coord.y) % 2 : 0;
-        on = Boolean(this.shared.activo.value) && parity === phase;
-        color = '#f59e0b';
-      } else if (this.app.id === 'onda') {
-        on = this.now < this.lightUntil;
-        color = '#22d3ee';
-      } else if (this.app.id === 'letras') {
+      if (this.app.id === 'letras') {
         on = this.letterPixelOn();
         color = '#4ade80';
-      } else if (this.app.id === 'un-pixel') {
-        const elapsed = this.now - this.soloSince;
-        if (this.soloMode === 1) {
-          on = true;
-          color = '#fbbf24';
-        } else if (this.soloMode === 2) {
-          const phase = (elapsed % 2400) / 2400;
-          const brightness = 0.15 + 0.8 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
-          this.light = { on: true, color: '#22d3ee', brightness };
-          return this.light;
-        } else if (this.soloMode === 3) {
-          // SOS en morse: ··· −−− ···, con pausa antes de repetir.
-          const segments = [
-            [180, true], [180, false], [180, true], [180, false], [180, true], [540, false],
-            [540, true], [180, false], [540, true], [180, false], [540, true], [540, false],
-            [180, true], [180, false], [180, true], [180, false], [180, true], [1200, false]
-          ];
-          const total = segments.reduce((sum, segment) => sum + segment[0], 0);
-          let cursor = elapsed % total;
-          on = false;
-          for (const [duration, lit] of segments) {
-            if (cursor < duration) { on = lit; break; }
-            cursor -= duration;
-          }
-          color = '#f59e0b';
-        } else if (this.soloMode === 4) {
-          const colors = ['#ef4444', '#f59e0b', '#22c55e'];
-          on = true;
-          color = colors[Math.floor(elapsed / 700) % colors.length];
-        }
-      } else if (this.app.id === 'tres-en-raya') {
-        const index = this.ticTacToeIndex();
-        const game = this.shared.partida.value;
-        const mark = index >= 0 ? game.tablero[index] : '';
-        const winning = game.lineaGanadora.includes(index);
-        const blink = Math.floor(this.now / 350) % 2 === 0;
-        on = index >= 0 && (!winning || blink);
-        color = mark === 'X' ? '#22d3ee' : (mark === 'O' ? '#f472b6' : '#334155');
-        if (index >= 0 && !mark) {
-          this.light = { on: true, color, brightness: 0.25 };
-          return this.light;
-        }
       }
       this.light = { on, color: on ? color : '#111827', brightness: on ? 1 : 0.08 };
       return this.light;

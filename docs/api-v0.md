@@ -5,9 +5,12 @@ idea es que una aplicación se escriba una vez y funcione igual en un solo
 píxel, en una fila, en un panel 3×3 o en una forma irregular, degradándose
 con elegancia cuando la malla no basta.
 
-Todavía no es la API final ni está implementada en el firmware. El simulador
-actual usa una API interna documentada en [api.md](api.md); esta propuesta
-define la superficie que debería ver quien programa aplicaciones.
+No es la API final ni está implementada en firmware, pero ya tiene una
+primera implementación en el simulador: `simulator/framework.js` define
+`defineApp` y la luz, `simulator/apps.js` contiene IntelliLamp,
+Intermitente, Onda táctil y Tres en raya escritos con esta API, y
+`simulator/model.js` crea el `ctx` de cada píxel. Letras sigue de momento
+como aplicación interna del modelo. La API interna está en [api.md](api.md).
 
 ## Modelo mental
 
@@ -269,10 +272,8 @@ La frontera importante no es el lenguaje, sino el contrato:
 
 ## Siguiente implementación
 
-1. Extraer las aplicaciones actuales del modelo del simulador a módulos que
-   usen una primera versión de esta API.
-2. Implementar `defineApp`, `ctx`, luz, estado compartido y selectores
-   básicos en el simulador.
-3. Migrar IntelliLamp, Intermitente y Tres en raya como prueba.
-4. Añadir pruebas de que una aplicación no puede acceder a la rejilla global
+1. Migrar también Letras a la API v0.
+2. Añadir eventos de vecino y cambio de forma (`onNeighbor`, `onShape`).
+3. Añadir pruebas de que una aplicación no puede acceder a la rejilla global
    ni a otros píxeles salvo por vecinos, mensajes y estado compartido.
+4. Definir paquete, permisos y compilación a bytecode para firmware.
