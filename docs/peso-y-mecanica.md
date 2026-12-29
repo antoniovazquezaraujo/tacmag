@@ -244,3 +244,56 @@ A validar físicamente antes de darlo por bueno:
    objetivos de la tabla de fuerza magnética.
 7. Holgura real necesaria según impresora/proceso (0,25 mm es un
    punto de partida) y si la holgura se nota como «baile» de la unión.
+
+## Decisión de Antonio: primero rígido, luego bisagra (2026-12-29)
+
+El giro no es lo importante: normalmente serán pantallas planas. Primero
+una versión macho/hembra **sin giro**, con píxeles pegados y pocos huecos
+entre luces, para probar la idea y el prototipo. Cuando funcione, una
+segunda versión con bisagras que giren 90° en ambos sentidos (uso
+especial, p. ej. pulsera). Alternativa comentada para el giro bidireccional:
+píxel más ancho (paso mayor, marco entre pantalla y cilindros), a costa de
+huecos visibles.
+
+### Modelo CAD rígido sin giro (2026-12-29)
+
+Implementado en `cad/tacmag.scad` sin tocar las variantes anteriores ni
+la bisagra: `variant = "rigido"` (dos píxeles pegados) y
+`variant = "rigido-3x3"` (malla 3×3 sin huecos, centro tintado como
+maestro con el mismo grosor). Macho norte/oeste, hembra este/sur, punto
+rojo en la esquina noroeste. Es maqueta mecánica: sin PCB ni internos.
+
+Geometría asumida (parámetros `rigid_*` en el CAD):
+
+| Parámetro | Valor | Motivo |
+| --- | ---: | --- |
+| Paso entre centros | 20 mm | Caras planas pegadas, sin el `gap` visual de 0,6 |
+| Difusor | 15,5×15,5 mm | Completo: hueco entre luces 4,5 mm (bisagra: 14 mm, hueco 6) |
+| Nervio macho | 14 mm largo × 3 mm alto, sobresale 1,3 mm | Guía y alinea sin eje de giro |
+| Ranura hembra | 1,6 mm profunda, holgura 0,2 mm por lado | El nervio entra sin tocar fondo: mandan las caras |
+| Contactos | 5 pads `+ D GND D +`, ancho 1,8 mm (GND 2,16), paso 2,6 mm | En la punta del nervio contra pistas del fondo, tocándose en el modelo |
+| Imanes macho | 2 por borde macho, Ø3×2 mm a ras de cara, a ±8 mm | 4 imanes por píxel (norte+oeste), no 8 |
+| Hembra | Chapa de acero en el fondo + placas Ø3,4 mm a ras | Sin imán: el macho tira del acero |
+
+Comparación rígido vs bisagra:
+
+- **Rígido**: pantalla plana de verdad, píxeles pegados, difusor mayor,
+  sin ranura abierta en la cara superior, sin alivios, imanes pequeños
+  y estándar. No dobla: separar es tirar en perpendicular (o deslizar).
+  Es la versión para probar electrónica, contactos, tacto y aplicaciones.
+- **Bisagra**: dobla 0–90° en un sentido, pero exige cilindro-imán con
+  pistas anulares (fabricación a medida), difusor reducido, ranura en la
+  cara hembra, esquinas sin resolver y más peso. Queda para una segunda
+  versión de uso especial (pulsera, esquinas), idealmente girando en
+  ambos sentidos.
+- En ambas, la orientación es fija (macho norte/oeste): la interfaz
+  eléctrica `+ D GND D +` y el protocolo no cambian entre versiones, así
+  que lo probado en rígido debería trasladarse a la bisagra.
+- Perímetro: en rígido sobresale el nervio 1,3 mm en norte/oeste y la
+  ranura queda vista en este/sur; en bisagra sobresale el cilindro
+  2,3 mm. Si molesta, tapas de borde ciegas son una pieza más a diseñar.
+
+A validar físicamente: fuerza imán Ø3 contra placa de acero (¿basta
+para presión de contacto y pelado?), si el nervio guía sin atascarse con
+holgura 0,2, desgaste de pads al acoplar en perpendicular, y si separar
+a mano es cómodo sin arrancar difusores.

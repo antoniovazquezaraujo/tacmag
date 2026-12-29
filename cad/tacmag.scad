@@ -17,11 +17,13 @@
 //   "bisagra"  dos píxeles con borde cilindro macho/hembra y pistas
 //              anulares; ángulo en `hinge_angle` (0 = plano, 90 = cerrado)
 //   "bisagra-0" / "bisagra-45" / "bisagra-90"  lo mismo con ángulo fijo
+//   "rigido"   dos píxeles macho/hembra SIN giro, caras pegadas (paso 20)
+//   "rigido-3x3"  malla 3x3 rígida, paso 20, sin huecos entre piezas
 //
 // Unidades: milímetros. Eje Z hacia arriba (cara luminosa en +Z).
 
 /* [Variante] */
-variant = "esclavo"; // [esclavo, maestro, usb, bateria, sonido, radio, explotada, 3x3, modulos, bisagra, bisagra-0, bisagra-45, bisagra-90]
+variant = "esclavo"; // [esclavo, maestro, usb, bateria, sonido, radio, explotada, 3x3, modulos, bisagra, bisagra-0, bisagra-45, bisagra-90, rigido, rigido-3x3]
 show_internals = true;   // PCB, LED, batería, altavoz, imanes y contactos
 show_shell = true;       // carcasa
 shell_alpha = 0.92;      // 1 = opaca; baja para ver el interior
@@ -90,6 +92,24 @@ hinge_barrel_len = 18.4; // longitud del cilindro macho a lo largo del borde
 hinge_track_w = 2.4;     // ancho axial de cada pista anular (+ D GND D +)
 hinge_track_pitch = 3.2; // separación entre centros de pista
 hinge_track_proud = 0.06;// cuánto sobresale la pista sobre el núcleo
+
+/* [Rígido macho/hembra sin giro] */
+// Decisión de Antonio (2026-12-29): primero probar la idea con píxeles
+// pegados y sin giro; la bisagra queda para después. Norte/oeste macho:
+// nervio somero con contactos en la punta e imanes a ras de cara.
+// Este/sur hembra: ranura con pistas sobre acero en el fondo y placas
+// de acero a ras. Las caras planas se tocan: paso entre centros = 20.
+rigid_rib_len = 14.0;    // longitud del nervio macho / ranura hembra
+rigid_rib_h = 3.0;       // alto del nervio (z de 2,0 a 5,0 en esclavo 7)
+rigid_rib_z = 3.5;       // cota central del nervio/contactos/imanes
+rigid_rib_out = 1.3;     // cuánto sobresale el nervio de la cara macho
+rigid_groove_depth = 1.6;// profundidad de la ranura hembra
+rigid_groove_clear = 0.2;// holgura nervio->ranura por lado (largo/alto)
+rigid_track_w = 1.8;     // ancho de cada contacto + D GND D +
+rigid_track_pitch = 2.6; // separación entre centros de contacto
+rigid_magnet_d = 3.0;    // imán macho por esquina del borde (2 por borde)
+rigid_magnet_off = 8.0;  // distancia del centro a cada imán/acero
+rigid_steel_d = 3.4;     // placa de acero hembra enfrentada al imán
 
 /* [USB-C] */
 usbc_w = 9.0;
@@ -480,6 +500,107 @@ module hinge_pair(angle) {
              " r_hembra=", hinge_r_female(), " eje_z=", hinge_z));
 }
 
+// ---------- rígido macho/hembra sin giro (decisión de Antonio) ----------
+// Sin alivios ni eje: el nervio macho entra en la ranura hembra, las
+// caras planas quedan pegadas (paso 20, difusor completo de 15,5) y los
+// contactos de la punta del nervio quedan enfrentados a las pistas del
+// fondo de la ranura tocándose en el modelo; en real los aprieta
+// la atracción imán (macho) contra acero (hembra). Orientación fija,
+// igual que la bisagra: macho norte/oeste, hembra este/sur.
+module rigid_male_west() {
+    // Nervio somero sobresaliendo de la cara oeste.
+    color(concat(shell_color("esclavo"), [shell_alpha]))
+        translate([-pixel_size/2 - rigid_rib_out, -rigid_rib_len/2,
+                   rigid_rib_z - rigid_rib_h/2])
+            cube([rigid_rib_out + 0.6, rigid_rib_len, rigid_rib_h]);
+    // Contactos + D GND D + en la punta del nervio.
+    for (i = [-2 : 2]) {
+        w = (i == 0) ? rigid_track_w * 1.2 : rigid_track_w;
+        color(hinge_track_color(i))
+            translate([-pixel_size/2 - rigid_rib_out - 0.1,
+                       i * rigid_track_pitch - w/2,
+                       rigid_rib_z - rigid_rib_h/2 + 0.3])
+                cube([0.1, w, rigid_rib_h - 0.6]);
+    }
+    // Imanes a ras de la cara, a ambos lados del nervio.
+    color([0.25, 0.25, 0.28])
+    for (y = [-rigid_magnet_off, rigid_magnet_off])
+        translate([-pixel_size/2, y, rigid_rib_z]) rotate([0, 90, 0])
+            cylinder(h = 2.0, d = rigid_magnet_d);
+}
+
+// Ranura hembra del borde este (hueco a restar de la carcasa).
+module rigid_female_cut_east() {
+    translate([pixel_size/2 - rigid_groove_depth,
+               -(rigid_rib_len/2 + rigid_groove_clear),
+               rigid_rib_z - rigid_rib_h/2 - rigid_groove_clear])
+        cube([rigid_groove_depth + eps,
+              rigid_rib_len + 2*rigid_groove_clear,
+              rigid_rib_h + 2*rigid_groove_clear]);
+}
+
+// Fondo de acero + pistas de la ranura este y placas de acero a ras.
+module rigid_female_lining_east() {
+    // Chapa de acero en el fondo (lo que atrae el imán y respalda pistas).
+    color([0.55, 0.58, 0.62])
+        translate([pixel_size/2 - rigid_groove_depth, -rigid_rib_len/2,
+                   rigid_rib_z - rigid_rib_h/2])
+            cube([0.1, rigid_rib_len, rigid_rib_h]);
+    // Pistas + D GND D + enfrentadas a las del nervio.
+    for (i = [-2 : 2]) {
+        w = (i == 0) ? rigid_track_w * 1.2 : rigid_track_w;
+        color(hinge_track_color(i))
+            translate([pixel_size/2 - rigid_groove_depth + 0.1,
+                       i * rigid_track_pitch - w/2,
+                       rigid_rib_z - rigid_rib_h/2 + 0.3])
+                cube([0.1, w, rigid_rib_h - 0.6]);
+    }
+    // Placas de acero a ras de la cara, frente a los imanes macho.
+    color([0.55, 0.58, 0.62])
+    for (y = [-rigid_magnet_off, rigid_magnet_off])
+        translate([pixel_size/2 - 0.25, y, rigid_rib_z]) rotate([0, 90, 0])
+            cylinder(h = 0.25, d = rigid_steel_d);
+}
+
+// Píxel esclavo rígido (maqueta: sin PCB ni internos, difusor completo
+// y punto rojo en la esquina noroeste como marca de orientación).
+module rigid_pixel(center = false) {
+    color(concat(center ? shell_color("maestro") : shell_color("esclavo"),
+                 [shell_alpha]))
+    difference() {
+        rounded_plate(pixel_size, pixel_size, slave_h, corner_radius);
+        rigid_female_cut_east();                    // este hembra
+        rotate([0, 0, -90]) rigid_female_cut_east(); // sur hembra
+    }
+    color([1.0, 0.97, 0.88, 0.85])
+        translate([0, 0, slave_h - 0.28])
+            rounded_plate(diffuser_size, diffuser_size, 0.3,
+                          diffuser_radius);
+    color([0.85, 0.20, 0.20])
+        translate([-6, 6, slave_h + 0.02]) cylinder(h = 0.3, r = 1.1);
+    rigid_male_west();                       // oeste macho
+    rotate([0, 0, -90]) rigid_male_west();   // norte macho
+    rigid_female_lining_east();                    // pistas este
+    rotate([0, 0, -90]) rigid_female_lining_east(); // pistas sur
+}
+
+// Dos píxeles pegados este(hembra)-oeste(macho): paso = pixel_size.
+module rigid_pair() {
+    translate([-pixel_size/2, 0, 0]) rigid_pixel();
+    translate([ pixel_size/2, 0, 0]) rigid_pixel();
+    echo(str("Rigido: paso=", pixel_size, " nervio_sobresale=",
+             rigid_rib_out, " ranura=", rigid_groove_depth));
+}
+
+// Malla 3x3 rígida sin huecos (centro tintado como maestro, mismo grosor
+// para que las caras sigan pegadas).
+module rigid_3x3() {
+    for (x = [-1 : 1])
+        for (y = [-1 : 1])
+            translate([x * pixel_size, y * pixel_size, 0])
+                rigid_pixel(x == 0 && y == 0);
+}
+
 // ---------- selección ----------
 if (variant == "explotada") exploded();
 else if (variant == "3x3") grid_3x3();
@@ -488,6 +609,8 @@ else if (variant == "bisagra") hinge_pair(hinge_angle);
 else if (variant == "bisagra-0") hinge_pair(0);
 else if (variant == "bisagra-45") hinge_pair(45);
 else if (variant == "bisagra-90") hinge_pair(90);
+else if (variant == "rigido") rigid_pair();
+else if (variant == "rigido-3x3") rigid_3x3();
 else module_piece(variant);
 
 // Comprobaciones de cordura (se ven en la consola de OpenSCAD)
@@ -506,3 +629,9 @@ assert(hinge_z + hinge_r_male <= slave_h + 0.1,
 assert(hinge_clearance > 0, "La cuna hembra necesita holgura radial");
 assert(2*hinge_track_pitch + hinge_track_w*0.6 < hinge_barrel_len/2,
        "Las pistas anulares se salen del cilindro macho");
+assert(rigid_rib_out + 0.1 < rigid_groove_depth,
+       "El nervio rígido toca el fondo antes que las caras");
+assert(2*rigid_track_pitch + rigid_track_w*0.6 < rigid_rib_len/2,
+       "Los contactos rígidos se salen del nervio");
+assert(rigid_magnet_off + rigid_steel_d/2 < pixel_size/2,
+       "Imanes/acero rígidos se salen del borde");
