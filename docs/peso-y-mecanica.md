@@ -147,3 +147,100 @@ Reglas prácticas para el diseño de contactos:
    protocolo lo recupera sin reinicios.
 4. Ciclos de acople/desacople hasta que un contacto falle.
 5. Caída desde altura de mesa: qué se separa, qué se rompe.
+
+## Idea de Antonio: cilindro-imán con pistas (2026-12-29)
+
+Al ver el CAD, Antonio señaló que imanes/contactos planos no giran: al
+doblar una pieza sobre otra se abre una cuña y los contactos se sueltan.
+Su propuesta: que el borde forme un **cilindro** —un cilindro de imán con
+varias **pistas de contacto alrededor**—. Interpretación a modelar:
+barril cilíndrico a lo largo de cada borde, con bandas conductoras
+anulares separadas axialmente (`+ D GND D +` como anillos), de modo que
+dos cilindros tangentes mantengan contacto en la línea de tangencia
+mientras giran uno sobre otro. A validar: presión de contacto (el imán
+aporta la fuerza), desgaste de pistas, cortos entre anillos, fabricación
+del cilindro con pistas aisladas y rango angular útil.
+
+### Macho/hembra por orientación (idea de Antonio)
+
+Norte y oeste macho (cilindro convexo), este y sur hembra (cuna cóncava):
+siempre encaja macho con hembra y la orientación de cada píxel queda
+fijada (se sabe cuál es "arriba"). Consecuencia a asumir: un píxel girado
+90°/180° ya no encaja con vecinos en la misma orientación; todas las
+piezas comparten orientación, lo cual ayuda a letras/juegos pero limita
+formas 3D. La cuna hembra además da más superficie de contacto que dos
+cilindros tangentes.
+
+### Modelo CAD de la bisagra (2026-12-29)
+
+Implementado en `cad/tacmag.scad` sin tocar las variantes anteriores:
+`variant = "bisagra"` (ángulo en `hinge_angle`), `"bisagra-0"`,
+`"bisagra-45"` y `"bisagra-90"`. Dos píxeles esclavo unidos por el borde
+este(hembra)–oeste(macho); cada píxel lleva macho en norte/oeste, hembra
+en este/sur y un punto rojo en la esquina noroeste como marca de
+orientación. Es maqueta mecánica: sin PCB ni internos.
+
+Geometría asumida (parámetros `hinge_*` en el CAD):
+
+| Parámetro | Valor | Motivo |
+| --- | ---: | --- |
+| Radio cilindro macho | 2,3 mm | Cabe en el grosor de 7 mm sin sobresalir por la cara luminosa |
+| Holgura radial a la cuna | 0,25 mm (cuna r=2,55) | Tolerancia de impresión inicial |
+| Altura del eje de giro | 4,6 mm | Cerca de la cara superior: permite cerrar hacia arriba |
+| Longitud del cilindro | 18,4 mm | Casi todo el borde de 20 mm, deja las esquinas |
+| Pistas anulares | 5 bandas `+ D GND D +`, ancho 2,4 mm (GND 2,88), paso 3,2 mm | Separación axial entre pistas ≈0,8 mm (0,56 junto a GND) |
+| Saliente de pista macho | 0,06 mm sobre el núcleo | La pista toca; el núcleo-imán no roza |
+| Revestimiento hembra | Media caña por pista, cara interior a 0,01 mm de la pista macho | Contacto visual en el modelo; en real manda la presión magnética |
+
+Detalles que salieron al modelar:
+
+- **Hombro macho aliviado**: sin rebajar la franja superior junto al
+  borde macho con un alivio cilíndrico concéntrico (r=2,55), esa franja
+  barrería la pieza vecina al cerrar más de ~40°. Con el alivio, la
+  sección 2D cierra sin solape de carcasas hasta ~110° (comprobado por
+  muestreo numérico de la sección, no renderizado: OpenSCAD no está
+  instalado en esta máquina). Objetivo práctico: **0–90°**.
+- **Solo cierra en un sentido** (hacia la cara luminosa, como cerrar un
+  libro). Doblar al revés choca enseguida con las caras planas: una
+  malla que deba doblar en ambos sentidos necesitaría eje centrado y
+  menos ángulo, o aceptar esta asimetría como parte del diseño.
+- La cuna hembra **abre una ranura en la cara superior** del borde
+  este/sur (el eje a 4,6 + r 2,55 supera los 7 mm): el borde hembra no
+  tiene labio superior. Hay que ver si eso debilita la carcasa o recoge
+  suciedad, y si el difusor debe retranquearse (en el modelo va
+  reducido a 14×14 mm para no chocar al cerrar a 90°).
+- El macho **sobresale 2,3 mm** del cuadrado nominal 20×20 en los
+  bordes norte/oeste del perímetro de la malla; entre piezas encaja en
+  la cuna y el paso entre centros sigue siendo 20 mm.
+- La cuna entra 2,55 mm desde el borde: llega a 7,45 mm del centro,
+  así que la PCB actual de 16,8 mm (semilado 8,4) **chocaría** en los
+  bordes este/sur. Habrá que estrecharla, recortarle las esquinas o
+  bajarla de cota.
+- **Esquinas sin resolver**: los cilindros norte/oeste se cruzan en la
+  esquina noroeste y las cunas este/sur se cortan en la sureste; en el
+  modelo se solapan sin más. Al cerrar a 90°, los bordes perpendiculares
+  de ambas piezas (p. ej. los dos cilindros norte) pueden interferir en
+  las esquinas. Es el siguiente problema geométrico.
+- Peso: un núcleo-imán macizo de r≈1,8 mm × 18,4 mm pesaría ~1,4 g por
+  borde macho (~2,8 g por pieza, frente a ~1,5 g de los 8 imanes
+  Ø4×2 actuales), más el inserto ferromagnético o imán de la cuna.
+  Probablemente el núcleo sea un tubo o segmentos, no macizo.
+
+A validar físicamente antes de darlo por bueno:
+
+1. Presión de contacto real: ¿la atracción macho–cuna aprieta las
+   pistas lo bastante en todo el rango 0–90°, también con la malla en
+   vertical o boca abajo? ¿Hace falta muelle/lámina elástica en la cuna?
+2. Resistencia de contacto y microcortes al girar despacio y con
+   vibración; desgaste de pistas tras cientos de ciclos de giro.
+3. Cortos entre pistas vecinas al acoplar torcido o con suciedad
+   metálica en la ranura de la cuna.
+4. Fabricación del cilindro con pistas aisladas: segmentos metálicos
+   alternos con separadores, tubo con anillos prensados, o pista
+   depositada; y cómo se conecta cada pista a la PCB.
+5. Polaridad: el imán del macho debe atraer la cuna sin crear una
+   posición de equilibrio torcida; qué pasa si se intenta macho-macho.
+6. Fuerza de separación y pelado con esta geometría frente a los
+   objetivos de la tabla de fuerza magnética.
+7. Holgura real necesaria según impresora/proceso (0,25 mm es un
+   punto de partida) y si la holgura se nota como «baile» de la unión.

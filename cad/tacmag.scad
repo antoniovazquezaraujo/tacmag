@@ -14,11 +14,14 @@
 //   "explotada" capas de un píxel esclavo separadas y etiquetables por color
 //   "3x3"      conjunto tres en raya (maestro en el centro)
 //   "modulos"  batería + maestro + sonido + radio en fila
+//   "bisagra"  dos píxeles con borde cilindro macho/hembra y pistas
+//              anulares; ángulo en `hinge_angle` (0 = plano, 90 = cerrado)
+//   "bisagra-0" / "bisagra-45" / "bisagra-90"  lo mismo con ángulo fijo
 //
 // Unidades: milímetros. Eje Z hacia arriba (cara luminosa en +Z).
 
 /* [Variante] */
-variant = "esclavo"; // [esclavo, maestro, usb, bateria, sonido, radio, explotada, 3x3, modulos]
+variant = "esclavo"; // [esclavo, maestro, usb, bateria, sonido, radio, explotada, 3x3, modulos, bisagra, bisagra-0, bisagra-45, bisagra-90]
 show_internals = true;   // PCB, LED, batería, altavoz, imanes y contactos
 show_shell = true;       // carcasa
 shell_alpha = 0.92;      // 1 = opaca; baja para ver el interior
@@ -73,6 +76,20 @@ speaker_hole_d = 1.1;
 speaker_hole_pitch = 2.0;
 battery_touch_d = 8.0;       // botón táctil superior: pulsación larga on/off
 antenna_size = [14, 5];      // zona de antena del módulo radio (referencia)
+
+/* [Bisagra cilindro macho/hembra] */
+// Idea de Antonio (2026-12-29): norte/oeste macho convexo, este/sur
+// hembra cóncavo, orientación fija. El eje va cerca de la cara superior
+// para poder cerrar hacia arriba (0..90°) sin que las carcasas choquen;
+// doblar en sentido contrario queda limitado por las caras planas.
+hinge_angle = 45;        // ángulo de cierre para variant="bisagra"
+hinge_r_male = 2.3;      // radio del cilindro macho (imán + pistas)
+hinge_clearance = 0.25;  // holgura radial macho -> cuna hembra
+hinge_z = 4.6;           // altura del eje de giro (grosor esclavo 7)
+hinge_barrel_len = 18.4; // longitud del cilindro macho a lo largo del borde
+hinge_track_w = 2.4;     // ancho axial de cada pista anular (+ D GND D +)
+hinge_track_pitch = 3.2; // separación entre centros de pista
+hinge_track_proud = 0.06;// cuánto sobresale la pista sobre el núcleo
 
 /* [USB-C] */
 usbc_w = 9.0;
@@ -353,10 +370,124 @@ module modules_row() {
     translate([ 1.5 * step, 0, 0]) module_piece("radio");
 }
 
+
+// ---------- bisagra cilindro macho/hembra (idea de Antonio) ----------
+// Norte/oeste: cilindro macho convexo con pistas anulares + D GND D +
+// (bandas a lo largo del eje; la central GND más ancha y oscura).
+// Este/sur: cuna hembra cóncava revestida con las pistas enfrentadas.
+// Al cerrar, el macho gira dentro de la cuna sobre el eje común y cada
+// pista sigue enfrentada a su gemela: el contacto no se abre en cuña
+// como con caras planas. Orientación fija: un píxel girado 90°/180°
+// presenta macho contra macho y no encaja (a propósito).
+function hinge_r_female() = hinge_r_male + hinge_clearance;
+function hinge_track_color(i) =
+    i == 0 ? [0.72, 0.55, 0.18] : [0.90, 0.70, 0.22]; // GND / + y D
+
+// Cilindro macho del borde oeste (eje paralelo a Y, en x=-pixel/2).
+module hinge_male_west() {
+    // Núcleo: cilindro-imán (gris oscuro), visible entre pistas.
+    color([0.25, 0.25, 0.28])
+        translate([-pixel_size/2, 0, hinge_z]) rotate([90, 0, 0])
+            cylinder(h = hinge_barrel_len, r = hinge_r_male, center = true);
+    // Pistas anulares + D GND D + ligeramente salientes.
+    for (i = [-2 : 2]) {
+        w = (i == 0) ? hinge_track_w * 1.2 : hinge_track_w;
+        color(hinge_track_color(i))
+            translate([-pixel_size/2, i * hinge_track_pitch, hinge_z])
+                rotate([90, 0, 0])
+                    cylinder(h = w, r = hinge_r_male + hinge_track_proud,
+                             center = true);
+    }
+}
+
+// Hueco de la cuna hembra del borde este (eje paralelo a Y, x=+pixel/2).
+module hinge_female_cut_east() {
+    translate([pixel_size/2, 0, hinge_z]) rotate([90, 0, 0])
+        cylinder(h = pixel_size + 2*eps, r = hinge_r_female(), center = true);
+}
+
+// Revestimiento de pistas dentro de la cuna este: media caña por pista,
+// recortada al interior de la pieza (x <= pixel/2, z <= slave_h).
+module hinge_female_lining_east() {
+    for (i = [-2 : 2]) {
+        w = (i == 0) ? hinge_track_w * 1.2 : hinge_track_w;
+        color(hinge_track_color(i))
+        intersection() {
+            translate([pixel_size/2, i * hinge_track_pitch, hinge_z])
+                rotate([90, 0, 0])
+                difference() {
+                    cylinder(h = w, r = hinge_r_female() + 0.02, center = true);
+                    cylinder(h = w + 2*eps,
+                             r = hinge_r_male + hinge_track_proud + 0.01,
+                             center = true);
+                }
+            translate([pixel_size/2 - hinge_r_female() - 1,
+                       i * hinge_track_pitch - w/2, 0])
+                cube([hinge_r_female() + 1, w, slave_h]);
+        }
+    }
+}
+
+
+// Alivio cilíndrico del hombro macho oeste: sin él, la franja superior
+// junto al borde barrería la pieza vecina al cerrar >~40°. El hombro
+// queda concéntrico con la cuna (radio = r_hembra) y gira dentro de ella.
+module hinge_male_relief_west() {
+    intersection() {
+        translate([-pixel_size/2, -pixel_size/2 - eps, hinge_z])
+            cube([4, pixel_size + 2*eps, slave_h - hinge_z + eps]);
+        difference() {
+            translate([-pixel_size/2, 0, hinge_z]) rotate([90, 0, 0])
+                cylinder(h = pixel_size + 2*eps, r = pixel_size, center = true);
+            translate([-pixel_size/2, 0, hinge_z]) rotate([90, 0, 0])
+                cylinder(h = pixel_size + 4*eps, r = hinge_r_female(),
+                         center = true);
+        }
+    }
+}
+
+// Píxel esclavo con bordes bisagra (maqueta: sin PCB ni internos,
+// salvo difusor y marca de orientación en la esquina noroeste).
+module hinge_pixel() {
+    color(concat(shell_color("esclavo"), [shell_alpha]))
+    difference() {
+        rounded_plate(pixel_size, pixel_size, slave_h, corner_radius);
+        hinge_female_cut_east();                    // este hembra
+        rotate([0, 0, -90]) hinge_female_cut_east(); // sur hembra
+        hinge_male_relief_west();                    // hombro oeste
+        rotate([0, 0, -90]) hinge_male_relief_west(); // hombro norte
+    }
+    // Difusor ligeramente saliente y punto rojo = esquina "arriba".
+    color([1.0, 0.97, 0.88, 0.85])
+        translate([0, 0, slave_h - 0.28])
+            rounded_plate(diffuser_size - 1.5, diffuser_size - 1.5, 0.3,
+                          diffuser_radius);
+    color([0.85, 0.20, 0.20])
+        translate([-6, 6, slave_h + 0.02]) cylinder(h = 0.3, r = 1.1);
+    hinge_male_west();                       // oeste macho
+    rotate([0, 0, -90]) hinge_male_west();   // norte macho
+    hinge_female_lining_east();                    // pistas este
+    rotate([0, 0, -90]) hinge_female_lining_east(); // pistas sur
+}
+
+// Dos píxeles unidos este(hembra)-oeste(macho); el de la derecha cierra
+// hacia arriba girando sobre el eje común (x=0, z=hinge_z).
+module hinge_pair(angle) {
+    translate([-pixel_size/2, 0, 0]) hinge_pixel();
+    translate([0, 0, hinge_z]) rotate([0, -angle, 0])
+        translate([pixel_size/2, 0, -hinge_z]) hinge_pixel();
+    echo(str("Bisagra: angulo=", angle, " r_macho=", hinge_r_male,
+             " r_hembra=", hinge_r_female(), " eje_z=", hinge_z));
+}
+
 // ---------- selección ----------
 if (variant == "explotada") exploded();
 else if (variant == "3x3") grid_3x3();
 else if (variant == "modulos") modules_row();
+else if (variant == "bisagra") hinge_pair(hinge_angle);
+else if (variant == "bisagra-0") hinge_pair(0);
+else if (variant == "bisagra-45") hinge_pair(45);
+else if (variant == "bisagra-90") hinge_pair(90);
 else module_piece(variant);
 
 // Comprobaciones de cordura (se ven en la consola de OpenSCAD)
@@ -370,3 +501,8 @@ assert(magnet_offset + magnet_d/2 < pixel_size/2,
        "Los imanes se salen del borde");
 assert(2*contact_pitch + contact_w/2 < magnet_offset - magnet_d/2,
        "Contactos e imanes se solapan en el borde");
+assert(hinge_z + hinge_r_male <= slave_h + 0.1,
+       "El cilindro macho sobresale por encima de la cara luminosa");
+assert(hinge_clearance > 0, "La cuna hembra necesita holgura radial");
+assert(2*hinge_track_pitch + hinge_track_w*0.6 < hinge_barrel_len/2,
+       "Las pistas anulares se salen del cilindro macho");
