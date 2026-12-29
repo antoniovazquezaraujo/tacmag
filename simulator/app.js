@@ -2,7 +2,9 @@
 
 const COLS = 20;
 const ROWS = 10;
-const { Mesh } = window.PixelesModel;
+const { Mesh, FONT_3X5 } = window.PixelesModel;
+const { createCoordinator } = window.TacMagCoordinator;
+const coordinatedApps = window.TacMagCoordinatedApps;
 
 const gridEl = document.getElementById('rejilla');
 const logEl = document.getElementById('log');
@@ -15,6 +17,50 @@ let paused = false;
 let speed = 1;
 let selected = null; // {x, y}
 let painting = false;
+let coordinator = null;
+let coordinatedApp = null;
+let coordinatedSignature = '';
+
+function coordinatedPixels() {
+  return mesh.snapshot()
+    .filter((node) => node.powered)
+    .map((node) => ({ id: node.id, x: node.position.x, y: node.position.y, type: node.type }));
+}
+
+function syncCoordinator() {
+  if (!coordinator) return;
+  const pixels = coordinatedPixels();
+  const signature = pixels.map((p) => `${p.id}:${p.x},${p.y}:${p.type}`).join('|');
+  if (signature !== coordinatedSignature) {
+    coordinatedSignature = signature;
+    coordinator.setPixels(pixels);
+  }
+}
+
+function startCoordinator(appId) {
+  mesh.clearExternalOrders();
+  coordinator = null;
+  coordinatedApp = null;
+  coordinatedSignature = '';
+  if (!['tres-en-raya', 'un-pixel', 'letras'].includes(appId)) return false;
+  const pixels = coordinatedPixels();
+  if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
+  coordinator = createCoordinator({
+    pixels,
+    font: FONT_3X5,
+    nowMs: mesh.now,
+    sendLight: (id, order) => mesh.setExternalOrder(id, order),
+    log: (message) => mesh.log(message)
+  });
+  coordinatedSignature = pixels.map((p) => `${p.id}:${p.x},${p.y}:${p.type}`).join('|');
+  if (appId === 'tres-en-raya') coordinatedApp = coordinatedApps.tresEnRaya(coordinator.tacmag);
+  else if (appId === 'un-pixel') coordinatedApp = coordinatedApps.intelliLamp(coordinator.tacmag);
+  else coordinatedApp = coordinatedApps.letras(
+    coordinator.tacmag,
+    (document.getElementById('texto').value || 'HOLA').toUpperCase()
+  );
+  return true;
+}
 
 const mesh = new Mesh({
   messageDelayMs: 30,
@@ -45,7 +91,9 @@ for (let y = 0; y < ROWS; y += 1) {
 function applyTool(x, y) {
   selected = { x, y };
   if (tool === 'tocar') {
-    mesh.touchAt(x, y);
+    const node = mesh.nodeAt(x, y);
+    if (coordinator && node && node.powered) coordinator.touch(node.id);
+    else mesh.touchAt(x, y);
   } else if (tool === 'retirar') {
     mesh.removePixel(x, y);
   } else if (!mesh.nodeAt(x, y)) {
@@ -59,6 +107,8 @@ function applyTool(x, y) {
       }
     }
   }
+  if (coordinator) syncCoordinator();
+  else if (['tres-en-raya', 'un-pixel', 'letras'].includes(currentApp)) startCoordinator(currentApp);
   render();
 }
 
@@ -96,9 +146,12 @@ function setApp(appId) {
   document.querySelectorAll('.app-btn').forEach((b) =>
     b.classList.toggle('activa', b.dataset.app === appId));
   const entryPoints = mesh.loadApp(appId, document.getElementById('texto').value || 'HOLA');
+  const coordinated = startCoordinator(appId);
   const li = document.createElement('li');
   li.textContent = entryPoints
-    ? `Aplicación «${appId}» entregada a ${entryPoints} píxel(es) maestro/USB; se propaga por vecinos.`
+    ? (coordinated
+      ? `Aplicación «${appId}» ejecutada por el maestro/coordinador; los píxeles reciben órdenes de luz.`
+      : `Aplicación «${appId}» entregada a ${entryPoints} píxel(es) maestro/USB; se propaga por vecinos.`)
     : `Aplicación «${appId}» no entregada: no hay ningún maestro/USB que alimente la malla.`;
   logEl.appendChild(li);
   render();
@@ -112,9 +165,13 @@ document.getElementById('aplicar-texto').addEventListener('click', () => {
   const text = document.getElementById('texto').value.trim() || 'HOLA';
   if (currentApp !== 'letras') setApp('letras');
   mesh.setText(text.toUpperCase());
+  if (coordinatedApp && coordinatedApp.setText) coordinatedApp.setText(text.toUpperCase());
 });
 
 function clearMesh() {
+  coordinator = null;
+  coordinatedApp = null;
+  coordinatedSignature = '';
   mesh.clear();
   selected = null;
 }
@@ -243,7 +300,13 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(100, now - last);
   last = now;
-  if (!paused) mesh.tick(dt * speed);
+  if (!paused) {
+    mesh.tick(dt * speed);
+    if (coordinator) {
+      syncCoordinator();
+      coordinator.tick(mesh.now);
+    }
+  }
   render();
   requestAnimationFrame(frame);
 }

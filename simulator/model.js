@@ -132,6 +132,8 @@
       this.lightUntil = 0;
       this.appState = {};
       this.messageCounter = 0;
+      this.externalOrder = null;
+      this.externalSince = 0;
       this.lastTouchAt = -Infinity;
       this.messageCount = 0;
       this._rememberSelf();
@@ -268,6 +270,23 @@
       this.seenWaves.clear();
       this.lightUntil = 0;
       this.appState = {};
+      if (this.externalOrder) {
+        const order = this.externalOrder;
+        const light = framework.createLight(this.now);
+        if (order.type === 'off') this.light = light.off();
+        else if (order.type === 'light') this.light = light.color(order.color, { brightness: order.brightness });
+        else if (order.type === 'pattern') this.light = light.preset(order.name, this.externalSince);
+        else if (order.type === 'blink') {
+          const phase = Math.floor((this.now - this.externalSince + (order.phase_ms || 0)) / Math.max(1, order.period_ms || 900));
+          this.light = phase % 2 === 0 ? light.color(order.color) : light.off();
+        } else if (order.type === 'breathe') {
+          const cycle = Math.max(1, order.period_ms || 2400);
+          const t = ((this.now - this.externalSince) % cycle) / cycle;
+          const brightness = 0.15 + 0.8 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2));
+          this.light = light.color(order.color, { brightness });
+        } else this.light = light.off();
+        return this.light;
+      }
       const definition = appDefinitions[this.app.id];
       if (definition && definition.setup) definition.setup(this.createContext());
       return true;
@@ -369,6 +388,23 @@
       }
       this.lastTouchAt = this.now;
       this.log(`${this.id}: toque detectado`);
+      if (this.externalOrder) {
+        const order = this.externalOrder;
+        const light = framework.createLight(this.now);
+        if (order.type === 'off') this.light = light.off();
+        else if (order.type === 'light') this.light = light.color(order.color, { brightness: order.brightness });
+        else if (order.type === 'pattern') this.light = light.preset(order.name, this.externalSince);
+        else if (order.type === 'blink') {
+          const phase = Math.floor((this.now - this.externalSince + (order.phase_ms || 0)) / Math.max(1, order.period_ms || 900));
+          this.light = phase % 2 === 0 ? light.color(order.color) : light.off();
+        } else if (order.type === 'breathe') {
+          const cycle = Math.max(1, order.period_ms || 2400);
+          const t = ((this.now - this.externalSince) % cycle) / cycle;
+          const brightness = 0.15 + 0.8 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2));
+          this.light = light.color(order.color, { brightness });
+        } else this.light = light.off();
+        return this.light;
+      }
       const definition = appDefinitions[this.app.id];
       if (definition && definition.onTouch) {
         definition.onTouch(this.createContext());
@@ -557,7 +593,24 @@
       } else if (payload.kind === 'gossip') {
         this.mergeGossip(payload, direction);
       } else if (payload.kind === 'app-message') {
-        const definition = appDefinitions[this.app.id];
+        if (this.externalOrder) {
+        const order = this.externalOrder;
+        const light = framework.createLight(this.now);
+        if (order.type === 'off') this.light = light.off();
+        else if (order.type === 'light') this.light = light.color(order.color, { brightness: order.brightness });
+        else if (order.type === 'pattern') this.light = light.preset(order.name, this.externalSince);
+        else if (order.type === 'blink') {
+          const phase = Math.floor((this.now - this.externalSince + (order.phase_ms || 0)) / Math.max(1, order.period_ms || 900));
+          this.light = phase % 2 === 0 ? light.color(order.color) : light.off();
+        } else if (order.type === 'breathe') {
+          const cycle = Math.max(1, order.period_ms || 2400);
+          const t = ((this.now - this.externalSince) % cycle) / cycle;
+          const brightness = 0.15 + 0.8 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2));
+          this.light = light.color(order.color, { brightness });
+        } else this.light = light.off();
+        return this.light;
+      }
+      const definition = appDefinitions[this.app.id];
         if (definition && definition.onMessage) {
           definition.onMessage(this.createContext(), { ...payload.message, from: direction });
         }
@@ -578,9 +631,32 @@
       };
     }
 
+    setExternalOrder(order) {
+      this.externalOrder = order ? clone(order) : null;
+      this.externalSince = this.now;
+      this.updateLight();
+    }
+
     updateLight() {
       if (!this.powered) {
         this.light = { on: false, color: '#030712', brightness: 0 };
+        return this.light;
+      }
+      if (this.externalOrder) {
+        const order = this.externalOrder;
+        const light = framework.createLight(this.now);
+        if (order.type === 'off') this.light = light.off();
+        else if (order.type === 'light') this.light = light.color(order.color, { brightness: order.brightness });
+        else if (order.type === 'pattern') this.light = light.preset(order.name, this.externalSince);
+        else if (order.type === 'blink') {
+          const phase = Math.floor((this.now - this.externalSince + (order.phase_ms || 0)) / Math.max(1, order.period_ms || 900));
+          this.light = phase % 2 === 0 ? light.color(order.color) : light.off();
+        } else if (order.type === 'breathe') {
+          const cycle = Math.max(1, order.period_ms || 2400);
+          const t = ((this.now - this.externalSince) % cycle) / cycle;
+          const brightness = 0.15 + 0.8 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2));
+          this.light = light.color(order.color, { brightness });
+        } else this.light = light.off();
         return this.light;
       }
       const definition = appDefinitions[this.app.id];
@@ -807,6 +883,16 @@
       const nodes = Array.from(this.nodes.values());
       const entryPoints = nodes.filter((n) => n.type === 'maestro' || n.type === 'usb');
       for (const node of entryPoints) node.setSharedText(text);
+    }
+
+    setExternalOrder(id, order) {
+      const node = this.nodes.get(id);
+      if (node) node.setExternalOrder(order);
+      return node;
+    }
+
+    clearExternalOrders() {
+      for (const node of this.nodes.values()) node.setExternalOrder(null);
     }
 
     touchAt(x, y) {

@@ -14,6 +14,7 @@
     let nowMs = opts.nowMs || 0;
     const sendLight = opts.sendLight || (() => {});
     const log = opts.log || (() => {});
+    const font = opts.font || {};
     const handlers = { touch: [], shape: [], neighbor: [] };
     const timers = [];
     let timerSeq = 0;
@@ -91,6 +92,27 @@
       },
       clear() {
         for (const pixel of pixels) tacmag.off(pixel);
+      },
+      text(value, offset, color) {
+        const s = shape();
+        const raw = String(value || 'HOLA').toUpperCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const text = (raw || 'HOLA') + '   ';
+        for (const pixel of pixels) {
+          const localX = pixel.x - s.min_x;
+          const localY = pixel.y - s.min_y;
+          const row = localY - Math.floor((s.height - 5) / 2);
+          let on = false;
+          if (row >= 0 && row <= 4) {
+            const column = localX + (offset || 0);
+            const charIndex = Math.floor(column / 4) % text.length;
+            const glyphColumn = column % 4;
+            const glyph = font[text[charIndex]] || font['?'];
+            on = glyphColumn !== 3 && glyph && glyph[row][glyphColumn] === '1';
+          }
+          if (on) tacmag.light(pixel, color || '#4ade80');
+          else tacmag.off(pixel);
+        }
       },
       now_ms() { return nowMs; },
       random(min, max) {

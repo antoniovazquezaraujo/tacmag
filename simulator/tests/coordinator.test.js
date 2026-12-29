@@ -73,3 +73,27 @@ test('runtime coordinado: temporizadores y forma', () => {
     is_rectangle: true
   });
 });
+
+test('adaptador: órdenes del coordinador llegan a píxeles de la malla', () => {
+  const { Mesh } = require('../model.js');
+  const mesh = new Mesh();
+  for (let y = 0; y < 3; y += 1) {
+    for (let x = 0; x < 3; x += 1) {
+      mesh.addPixel(x, y, x === 1 && y === 1 ? 'maestro' : 'esclavo', `p-${x}-${y}`);
+    }
+  }
+  const pixels = mesh.snapshot()
+    .filter((node) => node.powered)
+    .map((node) => ({ id: node.id, x: node.position.x, y: node.position.y, type: node.type }));
+  const runtime = createCoordinator({
+    pixels,
+    sendLight: (id, order) => mesh.setExternalOrder(id, order)
+  });
+  const { tresEnRaya: appTres } = require('../coordinated-apps.js');
+  appTres(runtime.tacmag);
+  runtime.touch('p-0-0');
+  mesh.tick(10);
+  const corner = mesh.snapshot().find((node) => node.id === 'p-0-0');
+  assert.equal(corner.light.on, true);
+  assert.equal(corner.light.color, '#22d3ee');
+});

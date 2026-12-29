@@ -76,7 +76,20 @@
     return { state: () => ({ mode: modes[mode] }) };
   }
 
-  const api = { tresEnRaya, intelliLamp };
+  function letras(tacmag, initialText) {
+    let text = initialText || 'HOLA';
+    let offset = 0;
+    function render() { tacmag.text(text, offset, '#4ade80'); }
+    tacmag.every(220, () => { offset += 1; render(); });
+    tacmag.on_shape(render);
+    render();
+    return {
+      setText(nextText) { text = nextText || 'HOLA'; offset = 0; render(); },
+      state: () => ({ text, offset })
+    };
+  }
+
+  const api = { tresEnRaya, intelliLamp, letras };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.TacMagCoordinatedApps = api;
 })(typeof window !== 'undefined' ? window : globalThis);
