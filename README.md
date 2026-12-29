@@ -25,9 +25,9 @@ El simulador es una aplicación web autocontenida (sin dependencias): se abre
 `simulator/index.html` en el navegador. Cada píxel virtual es un nodo
 independiente que solo se comunica con sus vecinos mediante mensajes. Incluye
 rejilla editable, añadir/retirar píxeles durante la ejecución, toques, tipos
-esclavo/maestro/USB y tres aplicaciones de ejemplo: Intermitente, Onda táctil
-y Letras desplazándose. El intermitente sigue funcionando al pasar de tres a
-dos píxeles. El modelo tiene pruebas automatizadas en
+esclavo/maestro/USB y cuatro aplicaciones de ejemplo: Intermitente, Onda
+táctil, Letras desplazándose y Tres en raya. Una componente sin maestro/USB
+permanece apagada. El modelo tiene pruebas automatizadas en
 `simulator/tests/model.test.js` (`node --test tests/model.test.js` desde
 `simulator/`).
 

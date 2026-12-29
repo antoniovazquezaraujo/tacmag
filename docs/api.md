@@ -58,6 +58,7 @@ Aplicaciones integradas actualmente:
 - `'intermitente'`
 - `'onda'`
 - `'letras'`
+- `'tres-en-raya'`
 
 Ejemplo mínimo:
 

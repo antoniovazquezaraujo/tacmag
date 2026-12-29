@@ -167,3 +167,42 @@ test('sin maestro ni USB: los esclavos no se encienden ni responden', () => {
   }
   assert.ok([...patterns].some((pattern) => pattern.includes('1')), `patrones: ${[...patterns]}`);
 });
+
+test('tres en raya: turnos, victoria y reinicio por gossip', () => {
+  const mesh = new Mesh();
+  for (let y = 0; y < 3; y += 1) {
+    for (let x = 0; x < 3; x += 1) {
+      mesh.addPixel(x, y, x === 1 && y === 1 ? 'maestro' : 'esclavo');
+    }
+  }
+  mesh.loadApp('tres-en-raya');
+  advance(mesh, 1000);
+
+  mesh.touchAt(0, 0); // X
+  advance(mesh, 500);
+  mesh.touchAt(0, 0); // ocupada: no consume turno
+  advance(mesh, 300);
+  assert.equal(mesh.snapshot()[0].shared.partida.value.turno, 'O');
+
+  mesh.touchAt(0, 1); // O
+  advance(mesh, 500);
+  mesh.touchAt(1, 0); // X
+  advance(mesh, 500);
+  mesh.touchAt(1, 1); // O
+  advance(mesh, 500);
+  mesh.touchAt(2, 0); // X gana la fila superior
+  advance(mesh, 800);
+
+  for (const node of mesh.snapshot()) {
+    assert.equal(node.app.id, 'tres-en-raya');
+    assert.equal(node.shared.partida.value.ganador, 'X');
+    assert.deepEqual(node.shared.partida.value.lineaGanadora, [0, 1, 2]);
+  }
+
+  mesh.touchAt(2, 2); // tocar tras el final reinicia
+  advance(mesh, 800);
+  for (const node of mesh.snapshot()) {
+    assert.deepEqual(node.shared.partida.value.tablero, Array(9).fill(''));
+    assert.equal(node.shared.partida.value.turno, 'X');
+  }
+});

@@ -49,16 +49,15 @@ Lo que incluye hoy:
   con retardo. Las coordenadas, la aplicación, las variables compartidas y
   la forma de la malla se aprenden por propagación y gossip entre vecinos,
   no consultando un estado global.
-- Tres aplicaciones de ejemplo: Intermitente (al retirar el central, el
+- Cuatro aplicaciones de ejemplo: Intermitente (al retirar el central, el
   maestro continúa y el esclavo separado se apaga por falta de energía),
-  Onda táctil y Letras
-  desplazándose con texto editable.
+  Onda táctil, Letras desplazándose con texto editable y Tres en raya 3×3.
 - Escenas preparadas, pausa, velocidad, estadísticas de mensajes, registro
   de eventos y panel con lo que sabe el píxel seleccionado.
 - Pruebas automatizadas del modelo en `simulator/tests/model.test.js`
   (`node --test tests/model.test.js` desde `simulator/`): descubrimiento de
-  vecinos/coordenadas, intermitente de tres a dos, onda con retardo, letras
-  y añadir un píxel en caliente.
+  vecinos/coordenadas, intermitente de tres a dos, onda con retardo, letras,
+  añadir un píxel en caliente, apagado sin energía y tres en raya.
 
 Limitaciones actuales: rejilla plana ortogonal (sin flexión ni 3D),
 alimentación binaria sin caídas de tensión ni límites de potencia, relojes

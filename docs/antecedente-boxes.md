@@ -91,9 +91,10 @@ Otros juegos y aplicaciones heredables o inspirados por Boxes:
 - relojes, temporizadores y contadores;
 - teclados y sistemas de comunicación por letras.
 
-Un 8×8 completo exige 64 píxeles, así que puede ser una demostración
-emblemática en el simulador antes de ser el primer prototipo físico. Para el
-hardware inicial conviene validar antes una malla menor.
+Un 8×8 completo exige 64 píxeles, así que el ajedrez queda aparcado de
+momento. Como primer juego se ha implementado **Tres en raya** en una malla
+3×3 del simulador: suficiente para validar turnos, estado compartido,
+victoria y reinicio sin exigir todavía una superficie grande.
 
 ## Qué no conviene copiar tal cual
 

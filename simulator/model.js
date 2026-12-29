@@ -56,6 +56,32 @@
     return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   }
 
+  function emptyTicTacToe(appVersion) {
+    return {
+      appVersion,
+      tablero: Array(9).fill(''),
+      turno: 'X',
+      ganador: '',
+      lineaGanadora: []
+    };
+  }
+
+  function ticTacToeWinner(tablero) {
+    const lines = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+    for (const line of lines) {
+      const [a, b, c] = line;
+      if (tablero[a] && tablero[a] === tablero[b] && tablero[a] === tablero[c]) {
+        return { ganador: tablero[a], lineaGanadora: line };
+      }
+    }
+    if (tablero.every(Boolean)) return { ganador: 'empate', lineaGanadora: [] };
+    return { ganador: '', lineaGanadora: [] };
+  }
+
   function compareVersion(a, b) {
     if (!a) return -1;
     if (!b) return 1;
@@ -88,7 +114,8 @@
       this.app = { id: 'intermitente', version: 0, texto: 'HOLA' };
       this.shared = {
         activo: { value: true, counter: 0, nodeId: 'sistema' },
-        texto: { value: 'HOLA', counter: 0, nodeId: 'sistema' }
+        texto: { value: 'HOLA', counter: 0, nodeId: 'sistema' },
+        partida: { value: emptyTicTacToe(0), counter: 0, nodeId: 'sistema' }
       };
       this.knownNodes = new Map(); // id -> {id,type,coord,seq,originatedAt}
       this.heartbeatSeq = 0;
@@ -227,7 +254,8 @@
       this.app = { id: app.id, version: app.version, texto: app.texto || 'HOLA' };
       this.shared = {
         activo: { value: true, counter: 0, nodeId: 'sistema' },
-        texto: { value: this.app.texto, counter: 0, nodeId: 'sistema' }
+        texto: { value: this.app.texto, counter: 0, nodeId: 'sistema' },
+        partida: { value: emptyTicTacToe(this.app.version), counter: 0, nodeId: 'sistema' }
       };
       this.seenWaves.clear();
       this.lightUntil = 0;
@@ -252,8 +280,58 @@
       } else if (this.app.id === 'onda') {
         const waveId = `${this.id}-${++this.waveCounter}-${this.now}`;
         this.activateWave(waveId, null);
+      } else if (this.app.id === 'tres-en-raya') {
+        this.playTicTacToe();
       }
       this.updateLight();
+      return true;
+    }
+
+    ticTacToeIndex() {
+      const bounds = this.bounds();
+      if (!bounds || !this.coord || bounds.width < 3 || bounds.height < 3) return -1;
+      const x = this.coord.x - bounds.minX;
+      const y = this.coord.y - bounds.minY;
+      if (x < 0 || x > 2 || y < 0 || y > 2) return -1;
+      return y * 3 + x;
+    }
+
+    playTicTacToe() {
+      const current = this.shared.partida;
+      const game = clone(current.value);
+      if (game.ganador) {
+        this.shared.partida = {
+          value: emptyTicTacToe(this.app.version),
+          counter: current.counter + 1,
+          nodeId: this.id
+        };
+        this.log(`${this.id}: nueva partida de tres en raya`);
+        this.sendToNeighbors(this.gossipPayload());
+        return true;
+      }
+      const index = this.ticTacToeIndex();
+      if (index < 0) {
+        this.log(`${this.id}: fuera del tablero 3×3 o forma aún no aprendida`);
+        return false;
+      }
+      if (game.tablero[index]) {
+        this.log(`${this.id}: casilla ocupada por ${game.tablero[index]}`);
+        return false;
+      }
+      game.tablero[index] = game.turno;
+      const result = ticTacToeWinner(game.tablero);
+      game.ganador = result.ganador;
+      game.lineaGanadora = result.lineaGanadora;
+      if (!game.ganador) game.turno = game.turno === 'X' ? 'O' : 'X';
+      this.shared.partida = {
+        value: game,
+        counter: current.counter + 1,
+        nodeId: this.id
+      };
+      this.log(game.ganador
+        ? `${this.id}: fin de la partida (${game.ganador})`
+        : `${this.id}: juega ${game.tablero[index]}; turno de ${game.turno}`);
+      this.sendToNeighbors(this.gossipPayload());
       return true;
     }
 
@@ -338,6 +416,9 @@
       }
       if (payload.shared) {
         for (const key of Object.keys(payload.shared)) {
+          if (key === 'partida' &&
+              (!payload.shared[key].value ||
+               payload.shared[key].value.appVersion !== this.app.version)) continue;
           if (compareVersion(payload.shared[key], this.shared[key]) > 0) {
             this.shared[key] = clone(payload.shared[key]);
             if (key === 'texto') this.app.texto = payload.shared[key].value;
@@ -422,6 +503,18 @@
       } else if (this.app.id === 'letras') {
         on = this.letterPixelOn();
         color = '#4ade80';
+      } else if (this.app.id === 'tres-en-raya') {
+        const index = this.ticTacToeIndex();
+        const game = this.shared.partida.value;
+        const mark = index >= 0 ? game.tablero[index] : '';
+        const winning = game.lineaGanadora.includes(index);
+        const blink = Math.floor(this.now / 350) % 2 === 0;
+        on = index >= 0 && (!winning || blink);
+        color = mark === 'X' ? '#22d3ee' : (mark === 'O' ? '#f472b6' : '#334155');
+        if (index >= 0 && !mark) {
+          this.light = { on: true, color, brightness: 0.25 };
+          return this.light;
+        }
       }
       this.light = { on, color: on ? color : '#111827', brightness: on ? 1 : 0.08 };
       return this.light;
