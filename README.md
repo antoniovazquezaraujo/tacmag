@@ -47,6 +47,7 @@ permanece apagada. El modelo tiene pruebas automatizadas en
 - [TacMag v0 — especificación inicial](docs/tacmag-v0.md)
 - [Software de cada píxel](docs/software-pixeles.md)
 - [Modelo de ejecución: coordinador y píxeles](docs/modelo-ejecucion.md)
+- [Bytecode y aplicaciones generadas por LLM](docs/bytecode.md)
 
 ## Principios iniciales
 
