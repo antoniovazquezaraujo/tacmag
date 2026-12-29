@@ -51,3 +51,33 @@ Una posible solución es diseñar cada borde como una pequeña bisagra magnétic
 - Pistas conductoras en arco para que el contacto se deslice sin interrumpirse.
 
 Esto permitiría superficies curvas, esquinas, cilindros o estructuras tridimensionales. Quedan por estudiar el ángulo máximo, el desgaste, la presión necesaria y el riesgo de cortocircuitos durante el movimiento.
+
+## Superficie táctil y tipo de pantalla
+
+TacMag no es una pantalla LCD/OLED convencional. Cada píxel es una tesela
+física con su propio LED RGB tras un difusor translúcido y un electrodo
+capacitivo bajo la superficie. Al juntar teselas se forma una matriz LED
+tangible de baja resolución donde cada píxel muestra color y también es un
+botón táctil.
+
+Capas orientativas de una tesela:
+
+```text
+Superficie translúcida / difusor
+Electrodo capacitivo (anillo o zona alrededor del LED)
+LED RGB central
+PCB con microcontrolador y drivers
+Imanes y contactos laterales
+Base
+```
+
+El dedo cambia la capacitancia del electrodo a través del plástico, igual
+que en un botón capacitivo. No hace falta presión. El multitáctil es natural
+porque cada tesela detecta su propio toque; los gestos se interpretan por la
+secuencia de píxeles tocados, no por coordenadas continuas dentro de una
+pantalla.
+
+Limitaciones a validar: guantes, agua, humedad, falsos toques al agarrar la
+malla, interferencias del LED y calibración cuando cambia la forma o la
+alimentación. Si el capacitivo diera problemas, alternativas serían sensor
+de fuerza/presión, óptico o una combinación.
