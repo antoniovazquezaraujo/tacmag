@@ -42,6 +42,7 @@ dos píxeles. El modelo tiene pruebas automatizadas en
 - [Modelo de programación propuesto](docs/programacion.md)
 - [Framework para aplicaciones](docs/framework.md)
 - [API](docs/api.md)
+- [Antecedente: Boxes (2014)](docs/antecedente-boxes.md)
 
 ## Principios iniciales
 
