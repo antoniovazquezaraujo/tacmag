@@ -165,3 +165,56 @@ El simulador ya modela la parte esencial: nodos independientes, mensajes
 entre vecinos, coordenadas aprendidas, gossip, aplicaciones replicadas y
 apagado sin energía. Todavía no modela tramas reales, errores de contacto,
 consumo, batería, Wi-Fi ni instalación de aplicaciones por trozos.
+
+## Qué papel juega el maestro dentro de una aplicación
+
+Dentro de la aplicación, el maestro ejecuta el mismo programa que los demás
+píxeles. No es un jefe que decide por todos. Es un píxel más, con
+capacidades extra: energía, radio, batería, reloj y puerta de enlace.
+
+Cada píxel decide qué hacer a partir de:
+
+- su propio toque;
+- su posición y la forma aprendida;
+- sus vecinos y cambios de vecindad;
+- mensajes que recibe;
+- estado compartido, si la aplicación lo usa;
+- tiempo local o fase sincronizada;
+- sus capacidades, por ejemplo ser maestro o tener batería.
+
+El maestro importa en una aplicación cuando esta necesita algo externo o
+global: instalar o cambiar de aplicación, recibir datos de internet, avisar
+al móvil, guardar una copia, sincronizar la hora o limitar el brillo por
+batería. Si la aplicación no necesita nada de eso, el maestro se comporta
+como cualquier otro píxel.
+
+Algunas aplicaciones pueden elegir un **coordinador** temporal para una
+tarea global, como guardar una partida o repartir turnos. Ese coordinador no
+tiene por qué ser el maestro físico; puede ser cualquier píxel alimentado, y
+si desaparece, otro puede asumir el papel.
+
+## Ejemplo: lienzo para dibujar
+
+En un lienzo, cada píxel guarda principalmente su propio color. Tocar un
+píxel lo pinta; arrastrar el dedo pinta una secuencia de píxeles. No hace
+falta que cada uno guarde todo el dibujo.
+
+Si el lienzo se separa en dos partes alimentadas, cada parte conserva su
+fragmento del dibujo y puede seguir pintándose. Al volver a unirlas, el
+dibujo completo reaparece porque cada píxel conservó su color. El maestro
+solo intervendría si se quiere guardar el dibujo en el móvil, compartirlo o
+restaurarlo después.
+
+## Separar la malla: cada aplicación decide
+
+Que el estado pueda replicarse no significa que toda aplicación deba seguir
+funcionando partida en dos. La aplicación declara su política:
+
+- **Seguir por separado:** lienzo, luz, señalización, onda táctil.
+- **Pausar:** tres en raya si deja de haber un 3×3 válido.
+- **Terminar o reiniciar:** juegos o procesos que pierden sentido sin la
+  forma completa.
+- **Degradar:** letras que pasan a una fuente menor o a un solo símbolo.
+
+La plataforma ofrece energía, mensajes, forma y estado; la aplicación decide
+qué significa perder o ganar píxeles.
