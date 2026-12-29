@@ -76,7 +76,7 @@ gridEl.addEventListener('pointerover', (event) => {
 window.addEventListener('pointerup', () => { painting = false; });
 
 const HELP = {
-  tocar: 'Pulsa un píxel para tocarlo. En el intermitente lo enciende o apaga; en la onda el toque se propaga; en tres en raya coloca X u O por turnos.',
+  tocar: 'Pulsa un píxel para tocarlo. En el intermitente lo enciende o apaga; en la onda el toque se propaga; en tres en raya coloca X u O por turnos; en un píxel, cada toque cambia de modo.',
   esclavo: 'Pulsa o arrastra sobre celdas vacías para añadir píxeles esclavos durante la ejecución.',
   maestro: 'Añade un píxel maestro con batería y Wi-Fi. La aplicación entra por él y se propaga a los vecinos.',
   usb: 'Añade un píxel alimentado por USB. También sirve como puerta de entrada de la aplicación.',
@@ -161,10 +161,18 @@ function sceneTresEnRaya() {
   setApp('tres-en-raya');
 }
 
+function sceneUnPixel() {
+  clearMesh();
+  mesh.addPixel(9, 4, 'maestro');
+  selected = { x: 9, y: 4 };
+  setApp('un-pixel');
+}
+
 document.getElementById('escena-intermitente').addEventListener('click', sceneIntermitente);
 document.getElementById('escena-onda').addEventListener('click', sceneOnda);
 document.getElementById('escena-letras').addEventListener('click', sceneLetras);
 document.getElementById('escena-tres-en-raya').addEventListener('click', sceneTresEnRaya);
+document.getElementById('escena-un-pixel').addEventListener('click', sceneUnPixel);
 document.getElementById('limpiar').addEventListener('click', () => { clearMesh(); render(); });
 
 const pauseBtn = document.getElementById('pausa');

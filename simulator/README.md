@@ -19,18 +19,20 @@ python3 -m http.server 8000
 ## Qué se puede hacer
 
 - **Aplicaciones de ejemplo:** Intermitente, Onda táctil, Letras
-  desplazándose (con texto editable) y Tres en raya.
+  desplazándose (con texto editable), Tres en raya y Un píxel.
 - **Tocar píxeles:** en el intermitente, tocar cualquiera lo enciende o
   apaga; en la onda, el toque se propaga de vecino en vecino; en tres en
   raya, cada toque coloca X u O por turnos sobre un tablero 3×3. La línea
-  ganadora parpadea y tocar después del final reinicia la partida.
+  ganadora parpadea y tocar después del final reinicia la partida. En Un
+  píxel, un maestro solo funciona como interruptor/señalizador: cada toque
+  recorre apagado, luz fija, respiración, SOS en morse y semáforo.
 - **Añadir píxeles en caliente:** esclavos, maestros (batería/Wi-Fi, marcados
   con **M**) y alimentados por USB (marcados con **⏚**), pulsando o
   arrastrando sobre la rejilla.
 - **Retirar píxeles durante la ejecución:** prueba clave del proyecto. Con el
   intermitente de tres píxeles en marcha, retira el central: el maestro
   sigue parpadeando y el esclavo separado se apaga al quedarse sin energía.
-- **Escenas preparadas:** tres píxeles, rejilla 5×5, panel de letras y tres en raya 3×3.
+- **Escenas preparadas:** tres píxeles, rejilla 5×5, panel de letras, tres en raya 3×3 y un solo píxel.
 - Pausar, cambiar la velocidad y ver estadísticas, registro de eventos y lo
   que sabe el píxel seleccionado (coordenada aprendida, vecinos, nodos
   conocidos por gossip, forma aprendida).
@@ -79,7 +81,8 @@ Cubren: descubrimiento de vecinos y coordenadas por mensajes, intermitente
 de tres a dos píxeles (retirando el central y retirando un extremo),
 propagación del toque, onda con retardo, letras que se desplazan y llegada
 de la aplicación al nodo más lejano, añadir un píxel en caliente, apagado
-de una componente sin maestro/USB y una partida completa de tres en raya.
+de una componente sin maestro/USB, una partida completa de tres en raya y
+  los modos de un solo píxel.
 
 ## Limitaciones conocidas
 

@@ -206,3 +206,34 @@ test('tres en raya: turnos, victoria y reinicio por gossip', () => {
     assert.equal(node.shared.partida.value.turno, 'X');
   }
 });
+
+test('un solo píxel maestro funciona como interruptor y señalizador', () => {
+  const mesh = new Mesh();
+  mesh.addPixel(0, 0, 'maestro');
+  mesh.loadApp('un-pixel');
+  advance(mesh, 200);
+  assert.equal(mesh.snapshot()[0].light.on, false);
+
+  mesh.touchAt(0, 0); // luz fija
+  advance(mesh, 100);
+  assert.equal(mesh.snapshot()[0].light.on, true);
+  assert.equal(mesh.snapshot()[0].light.color, '#fbbf24');
+
+  mesh.touchAt(0, 0); // respiración
+  advance(mesh, 600);
+  assert.equal(mesh.snapshot()[0].light.color, '#22d3ee');
+  assert.ok(mesh.snapshot()[0].light.brightness > 0.15);
+
+  mesh.touchAt(0, 0); // SOS: empieza con un punto encendido
+  advance(mesh, 50);
+  assert.equal(mesh.snapshot()[0].light.on, true);
+  assert.equal(mesh.snapshot()[0].light.color, '#f59e0b');
+
+  mesh.touchAt(0, 0); // semáforo: empieza en rojo
+  advance(mesh, 50);
+  assert.equal(mesh.snapshot()[0].light.color, '#ef4444');
+
+  mesh.touchAt(0, 0); // apagado
+  advance(mesh, 50);
+  assert.equal(mesh.snapshot()[0].light.on, false);
+});

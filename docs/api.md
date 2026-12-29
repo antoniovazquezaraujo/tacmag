@@ -59,6 +59,7 @@ Aplicaciones integradas actualmente:
 - `'onda'`
 - `'letras'`
 - `'tres-en-raya'`
+- `'un-pixel'`
 
 Ejemplo mínimo:
 

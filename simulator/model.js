@@ -124,6 +124,8 @@
       this.waveCounter = 0;
       this.light = { on: false, color: '#000000', brightness: 0 };
       this.lightUntil = 0;
+      this.soloMode = 0; // 0 apagado, 1 luz, 2 respiración, 3 SOS, 4 semáforo
+      this.soloSince = 0;
       this.lastTouchAt = -Infinity;
       this.messageCount = 0;
       this._rememberSelf();
@@ -259,6 +261,8 @@
       };
       this.seenWaves.clear();
       this.lightUntil = 0;
+      this.soloMode = 0;
+      this.soloSince = this.now;
       return true;
     }
 
@@ -282,6 +286,11 @@
         this.activateWave(waveId, null);
       } else if (this.app.id === 'tres-en-raya') {
         this.playTicTacToe();
+      } else if (this.app.id === 'un-pixel') {
+        const names = ['apagado', 'luz fija', 'respiración', 'señal SOS', 'semáforo'];
+        this.soloMode = (this.soloMode + 1) % names.length;
+        this.soloSince = this.now;
+        this.log(`${this.id}: modo de un píxel: ${names[this.soloMode]}`);
       }
       this.updateLight();
       return true;
@@ -503,6 +512,36 @@
       } else if (this.app.id === 'letras') {
         on = this.letterPixelOn();
         color = '#4ade80';
+      } else if (this.app.id === 'un-pixel') {
+        const elapsed = this.now - this.soloSince;
+        if (this.soloMode === 1) {
+          on = true;
+          color = '#fbbf24';
+        } else if (this.soloMode === 2) {
+          const phase = (elapsed % 2400) / 2400;
+          const brightness = 0.15 + 0.8 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
+          this.light = { on: true, color: '#22d3ee', brightness };
+          return this.light;
+        } else if (this.soloMode === 3) {
+          // SOS en morse: ··· −−− ···, con pausa antes de repetir.
+          const segments = [
+            [180, true], [180, false], [180, true], [180, false], [180, true], [540, false],
+            [540, true], [180, false], [540, true], [180, false], [540, true], [540, false],
+            [180, true], [180, false], [180, true], [180, false], [180, true], [1200, false]
+          ];
+          const total = segments.reduce((sum, segment) => sum + segment[0], 0);
+          let cursor = elapsed % total;
+          on = false;
+          for (const [duration, lit] of segments) {
+            if (cursor < duration) { on = lit; break; }
+            cursor -= duration;
+          }
+          color = '#f59e0b';
+        } else if (this.soloMode === 4) {
+          const colors = ['#ef4444', '#f59e0b', '#22c55e'];
+          on = true;
+          color = colors[Math.floor(elapsed / 700) % colors.length];
+        }
       } else if (this.app.id === 'tres-en-raya') {
         const index = this.ticTacToeIndex();
         const game = this.shared.partida.value;
