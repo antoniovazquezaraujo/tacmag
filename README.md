@@ -43,6 +43,7 @@ permanece apagada. El modelo tiene pruebas automatizadas en
 - [Framework para aplicaciones](docs/framework.md)
 - [API](docs/api.md)
 - [Antecedente: Boxes (2014)](docs/antecedente-boxes.md)
+- [TacMag v0 — especificación inicial](docs/tacmag-v0.md)
 
 ## Principios iniciales
 
