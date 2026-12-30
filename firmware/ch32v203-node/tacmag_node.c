@@ -418,12 +418,12 @@ static void handle_frame(tacmag_node_t *node, tacmag_side_t side,
         return; /* eco propio en bucle, origen nulo o TTL agotado */
     if (frame->src == node->coordinator_id)
         node->coordinator_last_seen_ms = now; /* sigue vivo */
-    /* Actividad de usuario/aplicación para el sueño: todo menos
-     * mantenimiento de enlace (HELLO/HEARTBEAT/ACK). Contar el
-     * mantenimiento impedía llegar nunca a DEEP. */
+    /* Los nodos intermedios reenvían informes de vecinos incluso en
+     * reposo. Ese mantenimiento tampoco reinicia el plazo de DEEP. */
     if (frame->type != TACMAG_MSG_HELLO &&
         frame->type != TACMAG_MSG_HEARTBEAT &&
-        frame->type != TACMAG_MSG_ACK)
+        frame->type != TACMAG_MSG_ACK &&
+        frame->type != TACMAG_MSG_NEIGHBOR)
         node->last_user_activity_ms = now;
 
     learn_route(node, frame->src, side, frame->seq, true, now);

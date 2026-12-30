@@ -1004,9 +1004,12 @@ reproducidos con tests y corregidos (sin subir aún):
    1 s; la inactividad máxima era ~1 s < 10 s exigidos. Ahora la
    actividad que gobierna el sueño es solo de usuario/aplicación
    (toque u orden no-mantenimiento, `last_user_activity_ms` en el
-   nodo portable); HELLO/HEARTBEAT/ACK no cuentan. Test de
-   regresión: 60 s solo con mantenimiento → DEEP; una orden de
-   luz → ECO.
+   nodo portable). Se excluyen `HELLO`, `HEARTBEAT`, `ACK` y los
+   informes periódicos `NEIGHBOR` que reenvían los nodos intermedios.
+   La prueba de reposo en `firmware/robustez` comprueba que, en 60 s
+   simulados sin interacción, la política permite entrar en DEEP a
+   los 63 esclavos de una malla 8×8. Una orden de luz devuelve el
+   esclavo a ECO.
 2. **Falsas desconexiones por latido adaptativo global**: la
    supresión del heartbeat se decidía con una marca única por
    nodo; tráfico con ACK por un lado silenciaba el latido hacia

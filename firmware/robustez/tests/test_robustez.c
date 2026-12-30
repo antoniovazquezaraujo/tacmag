@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "tacmag_idle.h"
 #include "tacmag_rsim.h"
 
 static int failures, checks;
@@ -131,6 +132,39 @@ static int count_led(uint8_t r, uint8_t g, uint8_t b)
     return count;
 }
 
+/* La malla sigue enviando informes NEIGHBOR en reposo. Comprobamos la
+ * política portable entre tramas, sin simular el WFI físico del chip. */
+static void test_idle_grid(void)
+{
+    bool reached_deep[RSIM_MAX_NODES] = {false};
+    int deep_count = 0;
+    int ms, i;
+
+    build_grid(8, 8, 1);
+    for (ms = 0; ms < 60000; ms += 10) {
+        rsim_step_ms(&sim, 10);
+        for (i = 0; i < sim.node_count; i++) {
+            const rsim_node_t *n = &sim.nodes[i];
+            if (n->is_master || reached_deep[i])
+                continue;
+            tacmag_idle_input_t in = {
+                .now_ms = rsim_now_ms(&sim),
+                .last_activity_ms = n->node.last_user_activity_ms,
+                .work_pending = n->node.ack_pending
+            };
+            if (tacmag_idle_plan(&in).level == TACMAG_IDLE_DEEP) {
+                reached_deep[i] = true;
+                deep_count++;
+            }
+        }
+    }
+    printf("MEDIDA reposo 8x8 en 60 s: %d/63 esclavos alcanzan DEEP\n",
+           deep_count);
+    CHECK(deep_count == 63);
+    CHECK(shape_count(MASTER_ID) == 64 && all_coordinated(MASTER_ID));
+    rsim_free(&sim);
+}
+
 static void print_frame_sizes(void)
 {
     struct { const char *name; uint8_t type; uint8_t plen; } kinds[] = {
@@ -168,6 +202,7 @@ int main(void)
 
     setvbuf(stdout, NULL, _IOLBF, 0);
     print_frame_sizes();
+    test_idle_grid();
 
     /* ---- Latencia por saltos en línea ---- */
     {
