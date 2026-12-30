@@ -76,6 +76,7 @@ static void send_hello(tacmag_node_t *node)
              TACMAG_TTL_LINK_LOCAL, 0, payload, (uint8_t)len,
              TACMAG_ALL_SIDES_MASK);
     node->last_hello_ms = now_of(node);
+    node->last_link_tx_ms = node->last_hello_ms;
 }
 
 static void send_heartbeat(tacmag_node_t *node)
@@ -88,6 +89,7 @@ static void send_heartbeat(tacmag_node_t *node)
              TACMAG_TTL_LINK_LOCAL, 0, payload, (uint8_t)len,
              TACMAG_ALL_SIDES_MASK);
     node->last_heartbeat_ms = now_of(node);
+    node->last_link_tx_ms = node->last_heartbeat_ms;
 }
 
 static bool parent_present(const tacmag_node_t *node)
@@ -166,6 +168,7 @@ static void send_ack(tacmag_node_t *node, tacmag_side_t side,
     send_own(node, TACMAG_MSG_ACK, acked->src, TACMAG_TTL_LINK_LOCAL,
              TACMAG_FLAG_IS_ACK, payload, (uint8_t)len,
              (uint8_t)(1u << side));
+    node->last_link_tx_ms = now_of(node);
 }
 
 static uint16_t payload_u16(const uint8_t *p)
@@ -701,7 +704,12 @@ void tacmag_node_tick(tacmag_node_t *node)
 
     if (now - node->last_hello_ms >= TACMAG_HELLO_PERIOD_MS)
         send_hello(node);
-    if (now - node->last_heartbeat_ms >= TACMAG_HEARTBEAT_PERIOD_MS)
+    /* Heartbeat adaptativo: si hubo tráfico de enlace local hace
+     * <700 ms (HELLO/ACK), el vecino ya nos marcó vivos; se
+     * difiere el latido sin tocar el periodo de protocolo (1 s,
+     * timeout de vecino 3,5 s). */
+    if (now - node->last_heartbeat_ms >= TACMAG_HEARTBEAT_PERIOD_MS &&
+        now - node->last_link_tx_ms >= 700u)
         send_heartbeat(node);
 
     for (side = 0; side < (int)TACMAG_SIDE_COUNT; side++) {

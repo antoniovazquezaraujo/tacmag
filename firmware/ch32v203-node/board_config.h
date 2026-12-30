@@ -73,12 +73,22 @@
 #define TACMAG_ENABLE_WATCHDOG 1
 #endif
 
-/* Sueño ligero WFI entre IRQ (SysTick 1 ms + USART RX despiertan).
- * NO es STOP/STANDBY: esos paran relojes y perderían RX y fase.
- * Poner a 0 para comparar consumo/latencia en placa. */
+/* Sueño entre eventos (tacmag_idle.h): WFI eco/tickless, despierta
+ * RX de USART o temporizador. NO es STOP/STANDBY: pararían USART
+ * y se perderían bytes. Poner a 0 para comparar en placa. */
 #ifndef TACMAG_ENABLE_SLEEP
 #define TACMAG_ENABLE_SLEEP 1
 #endif
+
+/* Reloj eco permanente 16 MHz (PLL HSE x2) en vez de 96 MHz: el
+ * Sleep del datasheet baja de ~5 mA (96 MHz) a 1,64 mA (16 MHz,
+ * periféricos en marcha). UART 19200/TouchKey sobran; WS2812
+ * bit-bang reescalado a 16 MHz, VALIDAR con osciloscopio.
+ * Poner a 0 para volver a 96 MHz comparando consumo/latencia. */
+#ifndef TACMAG_ENABLE_ECO_CLOCK
+#define TACMAG_ENABLE_ECO_CLOCK 1
+#endif
+#define TACMAG_ECO_HCLK_HZ 16000000u
 
 /* Signo del TouchKey: 0 = desviación absoluta (aún sin medir en
  * hardware). Al medir el electrodo real, +1 si el toque sube las

@@ -28,13 +28,15 @@
 extern "C" {
 #endif
 
-/* Supuestos nominales en µA (rangos plausibles en el .md). */
-#define TACMAG_POWER_MCU_ACTIVE_UA 18000u /* CH32V203 a 96 MHz, periféricos
-                                             USART/ADC/SysTick en marcha */
-#define TACMAG_POWER_MCU_SLEEP_UA 9000u   /* WFI: núcleo parado, PLL y
-                                             periféricos siguen con reloj */
-#define TACMAG_POWER_LED_QUIESCENT_UA 800u /* WS2812B apagado pero a 5 V */
-#define TACMAG_POWER_LED_CHANNEL_UA 20000u /* por canal a valor 255 */
+/* Supuestos nominales en µA. MCU: datasheet CH32V203 V3.0,
+ * tabla 4-7-1 Sleep con todos los periféricos (HSE): 16 MHz
+ * 1,64 mA, 24 MHz 1,93, 48 MHz 2,9, 144 MHz 7,37. Activo eco
+ * estimado ~3 mA (ráfagas cortas entre WFI). LED: WS2812B-V6
+ * 12 mA/canal, reposo <1 µA (docs/leds.md; margen 10 µA). */
+#define TACMAG_POWER_MCU_ACTIVE_UA 3000u  /* ráfaga a 16 MHz eco */
+#define TACMAG_POWER_MCU_SLEEP_UA 1640u   /* WFI a 16 MHz, datasheet */
+#define TACMAG_POWER_LED_QUIESCENT_UA 10u /* WS2812B-V6 apagado */
+#define TACMAG_POWER_LED_CHANNEL_UA 12000u /* por canal a valor 255 */
 #define TACMAG_POWER_PULLUP_LOW_UA 330u    /* 3,3 V / 10 kΩ, línea en bajo */
 #define TACMAG_POWER_REGULATOR_UA 50u      /* reposo del LDO de 3,3 V */
 /* Defensa anti-phantom (docs/comunicacion-electrica.md): bleed de
@@ -45,7 +47,7 @@ extern "C" {
 
 typedef enum {
     TACMAG_POWER_CPU_ACTIVE = 0, /* bucle ocupado sin dormir */
-    TACMAG_POWER_CPU_SLEEP,      /* WFI entre IRQ, despierta cada 1 ms */
+    TACMAG_POWER_CPU_SLEEP,      /* WFI eco 16 MHz entre eventos */
     TACMAG_POWER_CPU_OFF         /* sin energía: regla de producto, 0 */
 } tacmag_power_cpu_t;
 

@@ -47,21 +47,23 @@ class Supuestos:
     v_min_diseno: float = 4.2     # V minimos en el pixel mas lejano (LED ok)
     v_min_degradado: float = 4.0  # V, azul WS2812B ya flojo / color corrido
     # Consumo por pixel: I(b) = i_base + b * i_led_blanco_max
-    i_base: float = 0.015         # A: MCU+LDO+TouchKey+quiescent LED (10-20 mA)
-    i_led_max: float = 0.060      # A: WS2812B blanco máximo (3 x ~20 mA)
-    i_tipico: float = 0.025       # A: cifra hablada en docs/modulos.md
+    i_base: float = 0.002         # A: base dormida objetivo ~2 mA (WFI eco 16 MHz 1,64 mA datasheet + ráfagas + LDO/guardas ~0,27; antes 15 mA sin dormir)
+    i_led_max: float = 0.036      # A: WS2812B-V6 blanco máximo (3 x 12 mA, docs/leds.md); antes 0,060
+    brillo_tipico_frac: float = 96/255  # límite firmware por defecto
+    i_tipico: float = 0.002 + (96/255)*0.036  # A: base dormida + LED V6 a 96/255 = 15,6 mA
     # Contactos y pista
     r_pista_lazo: float = 0.020   # ohm por salto: 10 mohm por rail (pista
                                   # 20 mm x 1 mm x 35 um ~ 10 mohm)
     # Límites de diseño propuestos (a confirmar con el contacto real)
     i_contacto_diseno: float = 0.5   # A por contacto individual (GND manda)
     i_contacto_abs: float = 1.0      # A por contacto, techo a no superar
-    # Bateria modulo: 500-800 mAh a 3,7 V nominales
-    bat_mah: tuple = (500, 650, 800)
+    # Baterías por formato (celdas reales, docs/modulos.md): 1x1 ~180 mAh,
+    # 2x1 estándar propuesta 650 mAh, barra 1x9 4x802040 = 2600 mAh
+    bat_mah: dict = field(default_factory=lambda: {"1x1": 180, "2x1": 650, "barra": 2600})
     bat_v_nom: float = 3.7
     bat_dod: float = 0.85         # profundidad de descarga útil
     boost_eff: float = 0.88       # eficiencia boost 3,7->5 V
-    bat_i_max: float = 1.0        # A de salida por modulo (límite propuesto)
+    bat_i_max: dict = field(default_factory=lambda: {"1x1": 0.12, "2x1": 1.0, "barra": 2.5})  # A salida 5V; 1x1 manda celda 1C, 2x1 boost (celda sufre >1C), barra boost
     # Barra bateria 1x9 propuesta (2x18 cm, en evaluacion 2026-12-30):
     # resistencia de lazo del bus interno entre segmentos vecinos de
     # 2 cm. Con vertidos de cobre de ~4 mm x 35 um por rail salen
@@ -103,7 +105,7 @@ class Supuestos:
         return self.i_base + brillo * self.i_led_max
 
     @property
-    def brillo_tipico(self) -> float:
+    def brillo_de_i_tipico(self) -> float:
         return (self.i_tipico - self.i_base) / self.i_led_max
 
 
@@ -483,8 +485,8 @@ def tabla_cadena() -> str:
            "| N | I/pixel | Rc=10mΩ | 50mΩ | 100mΩ | 250mΩ | 500mΩ | 1Ω | I borde 1º |",
            "|---:|---|---:|---:|---:|---:|---:|---:|---:|"]
     for n in (3, 5, 8, 16, 32):
-        for nombre, i_px in (("típico 25mA", S.i_tipico),
-                             ("blanco 75mA", S.i_blanco_max)):
+        for nombre, i_px in (("típico 15,6mA", S.i_tipico),
+                             ("blanco 38mA", S.i_blanco_max)):
             vs = [cadena(n, i_px, rc).v_min for rc in RC_SWEEP]
             out.append(f"| {n} | {nombre} | " +
                        " | ".join((fmt(v) + " V") if v >= 3.0 else "colapso"
@@ -511,7 +513,7 @@ def tabla_mallas() -> str:
            "Vmin 250mΩ | I borde max | I por contacto (+ y GND) |",
            "|---|---|---:|---:|---:|---:|---:|---:|"]
     for nombre, f, c, fuentes in escenarios:
-        for etq, i_px in (("25mA", S.i_tipico), ("75mA", S.i_blanco_max)):
+        for etq, i_px in (("15,6mA", S.i_tipico), ("38mA", S.i_blanco_max)):
             r50 = red_grid(f, c, fuentes, i_px, 0.050)
             r100 = red_grid(f, c, fuentes, i_px, 0.100)
             r250 = red_grid(f, c, fuentes, i_px, 0.250)
@@ -548,13 +550,13 @@ def tabla_brillo() -> str:
 
 
 def tabla_autonomia() -> str:
-    out = ["### Autonomía (batería 650mAh/2,4Wh nominal, útil ~1,80Wh tras "
+    out = ["### Autonomía (batería 2x1 650mAh, útil ~1,80Wh tras "
            "DoD 85% y boost 88%)",
            "",
-           "| Malla | LED apagado 15mA/px | Tipico 25mA/px | Blanco 75mA/px | "
+           "| Malla | LED apagado 2mA/px | Tipico 15,6mA/px | Blanco 38mA/px | "
            "Baterias |",
            "|---|---:|---:|---:|---:|"]
-    for (f, c) in ((3, 3), (5, 5), (8, 8)):
+    for (f, c) in ((1, 1), (3, 3), (5, 5), (8, 8)):
         for nb in (1, 2, 4):
             if f == 3 and nb == 4:
                 continue
@@ -576,7 +578,7 @@ def tabla_barra_1x9() -> str:
            f"{fmt(S.bat_dod)} x boost {fmt(S.boost_eff)}):",
            "",
            "| Celda | Volumen | Wh nominal | mAh (3,7V) | Wh util | "
-           "Equiv. modulos 1x1 del modelo (1,80Wh util) |",
+           "Equiv. baterías 2x1 (1,80Wh util) |",
            "|---|---:|---:|---:|---:|---:|"]
     celdas = [("1x1, celda CAD 16x14x6 mm", (16, 14, 6)),
               ("Barra 12mm conservadora, celda 150x14x6,5 mm", (150, 14, 6.5)),
@@ -618,7 +620,7 @@ def tabla_barra_1x9() -> str:
          [[[(7, 3)]], [[(0, 4)]], [[(3, 0)]], [[(4, 7)]]]),
     ]
     for nombre, f, c, barras in escenarios:
-        for etq, i_px in (("25mA", S.i_tipico), ("75mA", S.i_blanco_max)):
+        for etq, i_px in (("15,6mA", S.i_tipico), ("38mA", S.i_blanco_max)):
             r = red_con_barras(f, c, barras, i_px, 0.100)
             out.append(
                 f"| {nombre} | {etq} | {fmt(r.i_total)} A | {fmt(r.v_min)} V | "
@@ -630,15 +632,15 @@ def tabla_barra_1x9() -> str:
     out += ["",
             "Autonomia con Wh utiles (barra optimizada ~7,4Wh utiles, "
             "punto medio del rango de arriba; el blanco de 8x8 con 1 "
-            "barra exige 4,8A de su boost, ver texto en modulos.md):",
+            "barra exige 2,43A de su boost, ver texto en modulos.md):",
             "",
             "| Fuente | Wh util | 3x3 tipico/blanco | 5x5 tipico/blanco | "
             "8x8 tipico/blanco |",
             "|---|---:|---:|---:|---:|"]
-    for nombre, wh in (("1 modulo 1x1 (modelo)", 1.80),
-                       ("2 modulos 1x1", 3.60),
-                       ("4 modulos 1x1", 7.20),
-                       ("6 modulos 1x1", 10.80),
+    for nombre, wh in (("1 batería 1x1 real (~180mAh)", 0.50),
+                       ("1 batería 2x1 estándar", 1.80),
+                       ("2 baterías 2x1", 3.60),
+                       ("4 baterías 2x1", 7.20),
                        ("1 barra conservadora (~5,0Wh)", 5.0),
                        ("1 barra optimizada (~7,4Wh)", 7.4),
                        ("2 barras optimizadas", 14.8)):
@@ -678,7 +680,7 @@ def tabla_phantom() -> str:
            "(aislamiento power-off + bleed 22kΩ + supervisor 2,93V), "
            "Ioff típica 1µA/línea y peor caso 10µA/línea. Carga del "
            "rail: 10kΩ=dormido/fugas, 1kΩ=intentando arrancar, "
-           "220Ω=MCU activo (~15mA).",
+           "220Ω=MCU activo (~15mA, supuesto histórico).",
            "",
            "| Líneas D | Carga rail | (a) V_rail 4,7k/220 | (b) V_rail 10k/1k | "
            "(c) V_rail solución típ. | (c) V_rail solución peor caso |",
@@ -756,8 +758,8 @@ def extras() -> str:
                       f"{r_serie}Ω = {fmt(i_inj*1000,1)} mA.")
     # Polyfuse en el bus vs rama local
     líneas.append(f"- Polyfuse de 500mA (R frío típico 0,1-0,5Ω, supuesto 0,3Ω) "
-                  f"en la rama local de un pixel a 75mA: caída "
-                  f"{fmt(0.075*0.3*1000,0)} mV (ok). El mismo en el bus llevando "
+                  f"en la rama local de un pixel a 38mA: caída "
+                  f"{fmt(0.038*0.3*1000,0)} mV (ok). El mismo en el bus llevando "
                   f"1A: caída {fmt(1*0.3*1000,0)} mV y {fmt(1*1*0.3*1000,0)} mW "
                   f"de calor (mal sitio).")
     # Corriente por fuente individual (el límite es por modulo, no total)
@@ -768,9 +770,9 @@ def extras() -> str:
         r = red_grid(f, c, fuentes, i_px, 0.1)
         líneas.append(f"- {nombre}: cada fuente entrega " +
                       "/".join(fmt(x) for x in r.i_por_fuente) +
-                      f" A (límite propuesto por modulo {fmt(S.bat_i_max)} A).")
+                      f" A (límite propuesto por modulo 2x1 {fmt(S.bat_i_max["2x1"])} A).")
     # Longitud máxima de cadena con Vmin>=4,2V
-    for nombre, i_px in (("típico 25mA", S.i_tipico), ("blanco 75mA", S.i_blanco_max)):
+    for nombre, i_px in (("típico 15,6mA", S.i_tipico), ("blanco 38mA", S.i_blanco_max)):
         for rc in (0.05, 0.10, 0.25):
             n = 2
             while cadena(n, i_px, rc).v_min >= S.v_min_diseno and n < 200:
@@ -780,10 +782,9 @@ def extras() -> str:
                           f"(el borde junto a la fuente llevaria "
                           f"{fmt((n-2)*i_px)} A, {fmt((n-2)*i_px/2)} A por contacto).")
     # Consumo en reposo de mallas grandes
-    líneas.append(f"- 8x8 con LED apagado: {fmt(64*S.i_base)} A / "
-                  f"{fmt(64*S.i_base*5,1)} W solo de base (MCU+LDO). Si el "
-                  f"reposo bajara a 2mA/px serian {fmt(64*0.002)} A / "
-                  f"{fmt(64*0.002*5,2)} W: el sleep manda en autonomia.")
+    líneas.append(f"- 8x8 con LED apagado y base dormida: "
+                  f"{fmt(64*S.i_base)} A / {fmt(64*S.i_base*5,2)} W "
+                  f"(antes, sin dormir a 15mA/px: 0,96 A / 4,80 W).")
     # Nivel bajo en el receptor con serie 1kΩ/lado y pull-up 10kΩ:
     # V_rx = 3,3 * 2k/(10k+2k) = 0,55 V (VIL ~0,99 V: margen 0,44 V).
     líneas.append(f"- Datos adoptados (pull-up 10kΩ, serie 1kΩ/lado, "
@@ -799,7 +800,7 @@ def extras() -> str:
                           f"efectivo {fmt(r_pu/1000,1)}kΩ, C_línea={c_pf}pF -> tau="
                           f"{fmt(tau*1e6)}µs, subida 10-90% ~{fmt(2.2*tau*1e6)}µs.")
     # Sensibilidad autonomia a tamano de celda
-    for mah in S.bat_mah:
+    for mah in S.bat_mah.values():
         líneas.append(f"- Autonomía 3x3 típico con 1 batería de {mah}mAh: "
                       f"{fmt(autonomia_h(9, S.i_tipico, 1, mah))} h; 5x5 típico: "
                       f"{fmt(autonomia_h(25, S.i_tipico, 1, mah))} h.")
@@ -838,9 +839,12 @@ def selftest() -> None:
     assert r.v_min < S.v_bus and r.i_borde_max > 0
     # Sin carga no hay caída
     assert abs(red_grid(3, 3, [(0, 0)], 0.0, 0.1).v_min - S.v_bus) < 1e-9
-    # Brillo: 3x3 con 500mA debe limitar la fuente a ~ (0,5/9-15mA)/60mA
-    b = brillo_maximo(3, 3, [(0, 0)], 0.1, 0.5)
-    assert b.factor_limitante == "fuente" and abs(b.brillo - 0.676) < 0.01, b
+    # Brillo V6+dormido: 5x5 con 500mA: (0,5/25-2mA)/36mA=50%
+    b = brillo_maximo(5, 5, [(0, 0)], 0.1, 0.5)
+    assert b.factor_limitante == "fuente" and abs(b.brillo - 0.50) < 0.01, b
+    assert abs(S.i_blanco_max - 0.038) < 1e-12 and abs(S.i_tipico - 0.01555) < 1e-4
+    assert abs(S.i_base - 0.002) < 1e-12
+    assert S.bat_mah == {"1x1": 180, "2x1": 650, "barra": 2600}
     # Simetría 180°: cada contacto se enfrenta a su misma función
     assert contactos_enfrentados() == [("+", "+"), ("GND", "GND"),
                                        ("D", "D"), ("GND", "GND"),
@@ -868,17 +872,17 @@ def selftest() -> None:
     r1 = red_con_barras(8, 8, [barra_lateral(8, 8, "sur", 0)],
                         S.i_blanco_max, 0.1)
     assert abs(sum(r1.i_inyeccion_segmento[0]) - r1.i_total) < 1e-9
-    assert abs(r1.i_por_barra[0] - 4.8) < 1e-9
+    assert abs(r1.i_por_barra[0] - 64*0.038) < 1e-9
     assert r1.i_inyeccion_segmento[0][-1] == 0.0  # segmento en voladizo
     assert r1.v_min > S.v_min_diseno and r1.i_inyeccion_borde_max < 0.7
     r2 = red_con_barras(8, 8, [barra_lateral(8, 8, "sur", 0),
                                barra_lateral(8, 8, "norte", 0)],
                         S.i_blanco_max, 0.1)
     assert abs(r2.i_por_barra[0] - r2.i_por_barra[1]) < 1e-9
-    assert abs(r2.i_por_barra[0] - 2.4) < 1e-9
+    assert abs(r2.i_por_barra[0] - 32*0.038) < 1e-9
     rcruz = red_con_barras(8, 8, [barra_cruzando(8, 8, 3)],
                            S.i_blanco_max, 0.1)
-    assert abs(sum(rcruz.i_inyeccion_segmento[0]) - 4.8) < 1e-9
+    assert abs(sum(rcruz.i_inyeccion_segmento[0]) - 64*0.038) < 1e-9
     assert rcruz.v_min > r1.v_min  # cruzando inyecta por los dos lados
     r_bus_fino = red_con_barras(8, 8, [barra_lateral(8, 8, "sur", 0)],
                                 S.i_blanco_max, 0.1, r_bus=0.001)

@@ -43,7 +43,7 @@ int main(void)
         /* Solo tras completar poll+tick: si algo se cuelga, el IWDG
          * (~2 s) resetea el píxel y vuelve con HELLO. */
         tacmag_hal_ch32v203_watchdog_feed();
-        /* WFI hasta SysTick (1 ms) o RX si no hay trabajo pendiente. */
+        /* WFI eco/tickless entre eventos (tacmag_idle.h). */
         tacmag_hal_ch32v203_idle();
     }
     return 0;

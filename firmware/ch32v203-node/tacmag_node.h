@@ -121,6 +121,7 @@ typedef struct {
     uint32_t boot_ms;
     uint32_t last_hello_ms;
     uint32_t last_heartbeat_ms;
+    uint32_t last_link_tx_ms; /* último HELLO/HEARTBEAT/ACK propio */
     /* Un solo mensaje pendiente de ACK en v0 (ver protocolo): propio
      * o reenviado (ACK salto a salto). Un pendiente propio no lo
      * pisa un reenvío; entre reenvíos se conserva el primero. */

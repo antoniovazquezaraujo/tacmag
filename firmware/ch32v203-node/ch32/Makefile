@@ -22,7 +22,7 @@ LDFLAGS := -march=rv32imac_zicsr_zifencei -mabi=ilp32 -nostartfiles \
            -Wl,-Map=$(TARGET).map -specs=nano.specs -specs=nosys.specs
 
 SRCS := ../main_ch32v203.c ../hal_ch32v203.c ../tacmag_node.c \
-        ../tacmag_light.c ../tacmag_touch.c \
+        ../tacmag_light.c ../tacmag_touch.c ../tacmag_idle.c \
         ../../common/tacmag_protocol.c \
         $(SDK)/SRC/Core/core_riscv.c \
         $(SDK)/USART/USART_HalfDuplex/User/system_ch32v20x.c \

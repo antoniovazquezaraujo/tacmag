@@ -20,8 +20,9 @@
  * colisión fina queda para validar con osciloscopio en placa.
  *
  * LED: WS2812B en PA8 por bit-bang con IRQ desactivadas ~30 µs
- * (solo al cambiar el color). Tiempos calculados para 96 MHz;
- * VALIDAR con osciloscopio. Alternativa futura: TIM1+DMA.
+ * (solo al cambiar el color). Tiempos para reloj eco 16 MHz
+ * (o 96 MHz si TACMAG_ENABLE_ECO_CLOCK=0); VALIDAR con
+ * osciloscopio. Alternativa futura: TIM1+DMA.
  *
  * TouchKey: PA1 = ADC canal 1, secuencia del ejemplo TKEY del SDK
  * (TKey1 CTLR1, IDATAR1/RDATAR). El filtrado (calibración, deriva,
@@ -30,14 +31,16 @@
  * tras difusor y signo de la desviación: VALIDAR.
  *
  * Watchdog: IWDG ~2 s nominal (LSI), alimentado solo desde el bucle
- * principal; DBGMCU lo congela con el depurador parado. Sueño: WFI
- * ligero entre IRQ si no hay RX/TX pendiente (nunca STOP: pararía
- * USART/SysTick y se perderían bytes y fase). Ver
- * docs/validacion-esclavo.md.
+ * principal; DBGMCU lo congela con el depurador parado. Sueño
+ * entre eventos (tacmag_idle.h): reloj eco 16 MHz + WFI
+ * eco/tickless si no hay RX/TX/ACK/animación pendiente, muestreo
+ * táctil/raíl adaptativo; nunca STOP (pararía USART y se
+ * perderían bytes). Ver docs/validacion-esclavo.md.
  */
 #include "hal_ch32v203.h"
 #include "board_config.h"
 #include "tacmag_touch.h"
+#include "tacmag_idle.h"
 
 #ifndef TACMAG_TARGET_CH32V203
 
@@ -100,13 +103,18 @@ static tacmag_touch_t tkey;
 static uint16_t tkey_last_raw, rail_last_raw;
 static uint32_t tkey_last_poll_ms, rail_last_poll_ms;
 static uint32_t g_sleep_count, g_adc_timeouts;
+static uint32_t g_last_activity_ms;
+static uint32_t g_touch_period_ms = TACMAG_IDLE_TOUCH_ECO_MS;
+static uint32_t g_rail_period_ms = TACMAG_IDLE_RAIL_ECO_MS;
+static volatile uint32_t g_tick_step_ms = 1;
 static bool g_reset_was_watchdog;
 
 void SysTick_Handler(void) __attribute__((interrupt("machine")));
 void SysTick_Handler(void)
 {
     SysTick->SR = 0;
-    g_ms++;
+    g_ms += g_tick_step_ms;
+    g_tick_step_ms = 1; /* tras un sueño tickless, volver a 1 ms */
 }
 
 static void link_rx_isr(tacmag_side_t side)
@@ -114,6 +122,7 @@ static void link_rx_isr(tacmag_side_t side)
     link_t *l = &links[side];
     if (USART_GetITStatus(l->usart, USART_IT_RXNE) != RESET) {
         uint8_t b = (uint8_t)USART_ReceiveData(l->usart);
+        g_last_activity_ms = g_ms;
         /* Eco propio: suprimir mientras transmitimos + guarda. */
         if (!l->tx_active && g_ms >= l->tx_guard_until_ms) {
             uint16_t next = (uint16_t)((l->rx_head + 1u) & RING_MASK);
@@ -160,14 +169,17 @@ static void ch32_tx(void *ctx, tacmag_side_t side, const uint8_t *bytes, size_t 
             return;
         }
     }
+    g_last_activity_ms = g_ms;
     for (i = 0; i < len; i++) {
         l->tx[l->tx_head] = bytes[i];
         l->tx_head = (uint16_t)((l->tx_head + 1u) & RING_MASK);
     }
 }
 
-/* WS2812B bit-bang en PA8. A 96 MHz: ~12 ciclos = 125 ns.
- * T0H ~0,35 µs, T1H ~0,7 µs, periodo ~1,25 µs. VALIDAR en placa. */
+/* WS2812B bit-bang en PA8. Eco 16 MHz: ciclo 62,5 ns, bucle
+ * ~3 ciclos/iteración; cuentas = las de 96 MHz / 6 aprox.
+ * T0H ~0,35 µs, T1H ~0,7 µs, periodo ~1,25 µs. VALIDAR en placa
+ * con osciloscopio (si no cuadra: TIM1+DMA o subir eco a 24). */
 static void ws2812_send(uint8_t r, uint8_t g, uint8_t b)
 {
     uint8_t data[3];
@@ -178,10 +190,18 @@ static void ws2812_send(uint8_t r, uint8_t g, uint8_t b)
         for (bit = 7; bit >= 0; bit--) {
             volatile int n;
             GPIOA->BSHR = GPIO_Pin_8;
+#if TACMAG_ENABLE_ECO_CLOCK
+            n = (data[i] & (1u << bit)) ? 4 : 1;
+#else
             n = (data[i] & (1u << bit)) ? 22 : 8;
+#endif
             while (n--) { __asm__ volatile("nop"); }
             GPIOA->BCR = GPIO_Pin_8;
+#if TACMAG_ENABLE_ECO_CLOCK
+            n = (data[i] & (1u << bit)) ? 2 : 5;
+#else
             n = (data[i] & (1u << bit)) ? 14 : 28;
+#endif
             while (n--) { __asm__ volatile("nop"); }
         }
     }
@@ -263,7 +283,7 @@ static void adc_touch_init(void)
     ADC_InitTypeDef adc = {0};
 
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_ADC1, ENABLE);
-    RCC_ADCCLKConfig(RCC_PCLK2_Div8);
+    RCC_ADCCLKConfig(RCC_PCLK2_Div8); /* eco: 16/8 = 2 MHz ADC */
 
     gpio.GPIO_Pin = GPIO_Pin_1 | GPIO_Pin_4; /* toque PA1, raíl PA4 */
     gpio.GPIO_Mode = GPIO_Mode_AIN;
@@ -333,6 +353,33 @@ void tacmag_hal_ch32v203_watchdog_feed(void)
 #endif
 }
 
+/* Reloj eco 16 MHz: SYSCLK = PLL(HSE 8 MHz x2), prescalers a 1.
+ * Se parte del SystemInit del SDK (96 MHz, HSE en marcha): pasar
+ * por HSE directo para poder reconfigurar el PLL. Si algo no
+ * cuadra en placa, TACMAG_ENABLE_ECO_CLOCK=0 vuelve a 96 MHz.
+ * VALIDAR: baud real 19200, SysTick 1 ms y WS2812 con osciloscopio. */
+static void eco_clock_init(void)
+{
+#if TACMAG_ENABLE_ECO_CLOCK
+    uint32_t spins;
+    RCC_SYSCLKConfig(RCC_SYSCLKSource_HSE);
+    spins = 100000u;
+    while (RCC_GetSYSCLKSource() != 0x04u && --spins) { } /* HSE */
+    RCC_PLLCmd(DISABLE);
+    RCC_PLLConfig(RCC_PLLSource_HSE_Div1, RCC_PLLMul_2);
+    RCC_PLLCmd(ENABLE);
+    spins = 100000u;
+    while (RCC_GetFlagStatus(RCC_FLAG_PLLRDY) == RESET && --spins) { }
+    RCC_HCLKConfig(RCC_SYSCLK_Div1);
+    RCC_PCLK1Config(RCC_HCLK_Div1);
+    RCC_PCLK2Config(RCC_HCLK_Div1);
+    RCC_SYSCLKConfig(RCC_SYSCLKSource_PLLCLK);
+    spins = 100000u;
+    while (RCC_GetSYSCLKSource() != 0x08u && --spins) { } /* PLL */
+    SystemCoreClock = TACMAG_ECO_HCLK_HZ;
+#endif
+}
+
 void tacmag_hal_ch32v203_init(tacmag_hal_t *hal, tacmag_node_t *node)
 {
     GPIO_InitTypeDef gpio = {0};
@@ -342,6 +389,7 @@ void tacmag_hal_ch32v203_init(tacmag_hal_t *hal, tacmag_node_t *node)
     g_reset_was_watchdog =
         RCC_GetFlagStatus(RCC_FLAG_IWDGRST) != RESET;
     RCC_ClearFlag();
+    eco_clock_init();
     /* Watchdog cuanto antes: también cubre cuelgues de esta init. */
     watchdog_init();
     tacmag_touch_init(&tkey, TACMAG_TOUCH_SIGN,
@@ -424,9 +472,11 @@ static void touch_poll(void)
 {
     uint16_t held_ms = 0;
     tacmag_touch_event_t event;
-    if (g_ms - tkey_last_poll_ms < TACMAG_TOUCH_SAMPLE_MS) return;
+    if (g_ms - tkey_last_poll_ms < g_touch_period_ms) return;
     tkey_last_poll_ms = g_ms;
     event = tacmag_touch_sample(&tkey, tkey_read(), g_ms, &held_ms);
+    if (event != TACMAG_TOUCH_EVENT_NONE)
+        g_last_activity_ms = g_ms;
     if (event == TACMAG_TOUCH_EVENT_PRESSED)
         tacmag_node_touch(g_node, true, 0);
     else if (event == TACMAG_TOUCH_EVENT_RELEASED)
@@ -446,9 +496,11 @@ void tacmag_hal_ch32v203_poll(void)
         link_poll_tx(l);
     }
     touch_poll();
-    /* Raíl cada 5 ms: la guarda anti-phantom exige detectar la
-     * caída del bus en ~5 ms y confirmar la subida en 20 ms. */
-    if (g_ms - rail_last_poll_ms >= 5u) {
+    /* Raíl adaptativo: 5 ms si la guarda está en transición,
+     * 25 ms eco / 100 ms deep con bus estable (la caída se
+     * detecta entonces en <=100 ms; el supervisor hardware de
+     * 2,93 V cubre el apagado inmediato). */
+    if (g_ms - rail_last_poll_ms >= g_rail_period_ms) {
         rail_last_poll_ms = g_ms;
         g_rail_raw = rail_read();
     }
@@ -475,17 +527,46 @@ uint16_t tacmag_hal_ch32v203_rail_mv(void)
     return (uint16_t)((uint32_t)g_rail_raw * 6600u / 4095u);
 }
 
-/* Sueño ligero entre IRQ. Solo si no hay RX encolado ni TX pendiente
- * (alimentar TXE cada 1 ms metería huecos entre bytes a 19200).
- * La comprobación va con IRQ globales desactivadas: si una IRQ
- * habilitada llega entre la comprobación y el WFI, queda pendiente
- * y el WFI debe retornar de inmediato (semántica RISC-V); y en el
- * peor caso el SysTick de 1 ms acota el sueño. VALIDAR en placa:
- * ráfaga RX en reposo sin overruns (rx_drops) y latencia de toque. */
+/* Sueño entre eventos según tacmag_idle_plan(): RUN no duerme;
+ * ECO duerme al tick de 1 ms; DEEP reprograma SysTick como
+ * temporizador tickless de max_sleep_ms (<=50 ms) y al despertar
+ * —por temporizador o por RX de USART— avanza g_ms con el tiempo
+ * real dormido leído del contador y restaura el tick de 1 ms.
+ * La comprobación va con IRQ desactivadas: una IRQ que llegue
+ * entre comprobación y WFI queda pendiente y el WFI retorna de
+ * inmediato (semántica RISC-V), sin perder el byte (queda en el
+ * anillo ISR). VALIDAR en placa: ráfaga RX en deep sin overruns
+ * (rx_drops), deriva de g_ms y latencia de toque en deep. */
 void tacmag_hal_ch32v203_idle(void)
 {
 #if TACMAG_ENABLE_SLEEP
+    tacmag_idle_input_t in;
+    tacmag_idle_plan_t plan;
     int side;
+    in.now_ms = g_ms;
+    in.last_activity_ms = g_last_activity_ms;
+    in.work_pending = g_node && g_node->ack_pending;
+    in.animating = g_node && g_node->light.mode != TACMAG_LIGHT_FIXED &&
+                   g_node->light.mode != TACMAG_LIGHT_OFF;
+    in.touch_active = false; /* el evento táctil marca actividad */
+    in.rail_unstable = g_node && g_node->rail_reported &&
+                       g_node->rail_candidate;
+    in.next_deadline_in_ms = 0;
+    if (g_node && g_node->ack_pending) {
+        int32_t d = (int32_t)(g_node->ack_deadline_ms - g_ms);
+        in.next_deadline_in_ms = d > 0 ? (uint32_t)d : 1u;
+    }
+    for (side = 0; side < (int)TACMAG_SIDE_COUNT; side++) {
+        link_t *l = &links[side];
+        if (l->rx_tail != l->rx_head || l->tx_tail != l->tx_head ||
+            l->tx_active)
+            in.work_pending = true;
+    }
+    plan = tacmag_idle_plan(&in);
+    g_touch_period_ms = plan.touch_sample_ms;
+    g_rail_period_ms = plan.rail_sample_ms;
+    if (plan.level == TACMAG_IDLE_RUN)
+        return;
     __disable_irq();
     for (side = 0; side < (int)TACMAG_SIDE_COUNT; side++) {
         link_t *l = &links[side];
@@ -496,7 +577,36 @@ void tacmag_hal_ch32v203_idle(void)
         }
     }
     g_sleep_count++;
-    __WFI();
+    if (plan.level == TACMAG_IDLE_DEEP && plan.max_sleep_ms > 1u) {
+        uint32_t hclk = SystemCoreClock;
+        uint32_t elapsed_ms;
+        g_tick_step_ms = plan.max_sleep_ms;
+        SysTick->SR = 0;
+        SysTick->CNT = 0;
+        SysTick->CMP = hclk / 1000u * plan.max_sleep_ms - 1u;
+        __WFI();
+        /* Tiempo real dormido según el contador (cuenta hacia
+         * arriba hasta CMP); si despertó el temporizador, la IRQ
+         * pendiente sumará g_tick_step_ms al habilitar: en ese
+         * caso no sumar aquí para no contar dos veces. */
+        elapsed_ms = SysTick->CNT / (hclk / 1000u);
+        if (SysTick->SR) {
+            /* Despertó el temporizador: la IRQ pendiente sumará
+             * g_tick_step_ms en la ISR (y lo restaurará a 1). */
+            SysTick->CNT = 0;
+            SysTick->CMP = hclk / 1000u - 1u;
+        } else {
+            /* Despertó un RX antes de tiempo. */
+            SysTick->CNT = 0;
+            SysTick->CMP = hclk / 1000u - 1u;
+            if (elapsed_ms > plan.max_sleep_ms)
+                elapsed_ms = plan.max_sleep_ms;
+            g_ms += elapsed_ms;
+            g_tick_step_ms = 1;
+        }
+    } else {
+        __WFI();
+    }
     __enable_irq();
 #endif
 }

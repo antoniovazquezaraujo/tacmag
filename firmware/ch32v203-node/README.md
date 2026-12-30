@@ -10,7 +10,7 @@ firmware **compila para el chip real** (2026-12-30, SDK oficial de
 WCH + xPack riscv gcc; ver `ch32/README.md`): `.bin` de 10.720 B de
 64 KB de flash, RAM estática ~4,3 KB de 20 KB, cero warnings. El
 HAL es real (4 USART half-duplex, TouchKey, WS2812B, SysTick, UID,
-watchdog IWDG ~2 s y sueño WFI entre IRQ) pero **nada está probado
+watchdog IWDG ~2 s, reloj eco 16 MHz y sueño WFI eco/tickless entre eventos, tacmag_idle.h) pero **nada está probado
 en hardware todavía**: falta placa (WeAct CH32V203C8T6 + WCH-LinkE)
 y osciloscopio. Validación software: `docs/validacion-esclavo.md`.
 
@@ -58,7 +58,7 @@ firmware/ch32v203-node/
 | Toque | TouchKey PA1 + filtro portable (calibración, deriva, histéresis, debounce 30 ms) | Compila; signo/sensibilidad por medir |
 | LED | WS2812B PA8 bit-bang ~30 µs IRQ off, solo al cambiar | Compila; tiempos por medir |
 | Vecinos | 4 USART half-duplex 1 hilo open-drain, 19200 8N1, pull-up 10 kΩ + serie 1 kΩ + aislamiento power-off por D, escuchar antes de transmitir + backoff, IRQ RX | Compila; eco/colisión por medir |
-| Energía | ADC de bus PA4 (divisor 47k/47k, muestreo 5 ms, guarda 4,00/3,70 V), watchdog IWDG ~2 s, sueño WFI entre IRQ | Compila; consumo por medir |
+| Energía | ADC de bus PA4 (divisor 47k/47k, muestreo adaptativo 5/25/100 ms, guarda 4,00/3,70 V), watchdog IWDG ~2 s, reloj eco 16 MHz, WFI eco/tickless (base estimada ~2 mA) | Compila; consumo/tiempos por medir |
 | Reloj | SysTick 1 ms → `hal.now_ms` + `tacmag_node_tick` | Compila |
 | Id | UID de fábrica → hash 32 bits ≠ 0 | Compila |
 

@@ -20,15 +20,15 @@
  * desde el bucle principal (sin reentradas en interrupción). */
 void tacmag_hal_ch32v203_init(tacmag_hal_t *hal, tacmag_node_t *node);
 /* Drenar RX hacia el nodo, transmitir colas TX escuchando antes de
- * hablar, muestrear TouchKey (10 ms) y raíl ADC (cada 5 ms, para
- * la guarda anti-phantom). Llamar en bucle. */
+ * hablar, muestrear TouchKey/raíl ADC con periodo adaptativo
+ * (tacmag_idle.h; raíl 5 ms solo en transición de la guarda). Llamar en bucle. */
 void tacmag_hal_ch32v203_poll(void);
 /* Alimentar el watchdog. Llamar en el bucle principal tras poll+tick
  * (nunca desde una ISR: enmascararía un cuelgue del bucle). */
 void tacmag_hal_ch32v203_watchdog_feed(void);
-/* Dormir en WFI hasta la próxima IRQ si no hay trabajo pendiente
- * (RX encolado o TX en curso lo impiden). Despiertan SysTick (1 ms)
- * y RX de cualquier USART; en el peor caso se duerme 1 ms. */
+/* Dormir entre eventos (tacmag_idle.h): WFI eco (tick 1 ms) o
+ * tickless (<=50 ms) si no hay RX/TX/ACK/animación pendiente.
+ * Despiertan RX de cualquier USART y el temporizador. */
 void tacmag_hal_ch32v203_idle(void);
 /* Diagnóstico para la validación en placa. */
 bool tacmag_hal_ch32v203_reset_was_watchdog(void);

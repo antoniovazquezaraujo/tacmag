@@ -29,24 +29,24 @@ int main(void)
     /* Sin energía = 0 (regla de producto). */
     CHECK(scenario(TACMAG_POWER_CPU_OFF, 0, 255, 255, 255, 4) == 0);
 
-    /* LED: reposo 0,8 mA; canal a 255 = 20 mA; blanco 255 = 60,8. */
-    CHECK(tacmag_power_led_ua(0, 0, 0) == 800);
-    CHECK(tacmag_power_led_ua(255, 0, 0) == 20800);
-    CHECK(tacmag_power_led_ua(255, 255, 255) == 60800);
-    /* Con el límite de brillo defecto (96) el blanco baja a 23,4 mA. */
-    CHECK(tacmag_power_led_ua(96, 96, 96) == 800 + 288 * 20000 / 255);
+    /* LED V6: reposo ~0; canal a 255 = 12 mA; blanco 255 = 36 mA. */
+    CHECK(tacmag_power_led_ua(0, 0, 0) == 10);
+    CHECK(tacmag_power_led_ua(255, 0, 0) == 12010);
+    CHECK(tacmag_power_led_ua(255, 255, 255) == 36010);
+    /* Con el límite de brillo defecto (96) el blanco baja a 13,6 mA. */
+    CHECK(tacmag_power_led_ua(96, 96, 96) == 10 + 288 * 12000 / 255);
 
-    /* Reposo con LED apagado: dormir entre IRQ (despierto ~3 % del
-     * tiempo: trabajo por tick de 1 ms) casi parte el consumo del
-     * MCU frente al bucle ocupado. */
+    /* Reposo con LED apagado: WFI eco 16 MHz (despierto ~3 %:
+     * ráfagas de tick/toque/heartbeat) deja la base en ~2 mA,
+     * frente a ~15 mA del supuesto anterior a 96 MHz sin dormir. */
     idle_busy = scenario(TACMAG_POWER_CPU_ACTIVE, 1000, 0, 0, 0, 0);
     idle_sleep = scenario(TACMAG_POWER_CPU_SLEEP, 30, 0, 0, 0, 0);
     printf("reposo LED off: ocupado %.1f mA, WFI %.1f mA\n",
            idle_busy / 1000.0, idle_sleep / 1000.0);
     /* +210 µA de defensa anti-phantom (bleed+divisor+supervisor). */
-    CHECK(idle_busy == 18000 + 50 + 210 + 800);
-    CHECK(idle_sleep == 9000 + 9000 * 30 / 1000 + 50 + 210 + 800);
-    CHECK(idle_sleep * 2 < idle_busy + 2000);
+    CHECK(idle_busy == 3000 + 50 + 210 + 10);
+    CHECK(idle_sleep == 1640 + (3000 - 1640) * 30 / 1000 + 50 + 210 + 10);
+    CHECK(idle_sleep > 1800 && idle_sleep < 2200); /* objetivo ~2 mA */
 
     /* Escenarios con luz (CPU en WFI entre ticks). */
     white96 = scenario(TACMAG_POWER_CPU_SLEEP, 30, 96, 96, 96, 0);
@@ -54,7 +54,7 @@ int main(void)
     red96 = scenario(TACMAG_POWER_CPU_SLEEP, 30, 96, 0, 0, 0);
     printf("blanco limite96 %.1f mA, blanco255 %.1f mA, rojo96 %.1f mA\n",
            white96 / 1000.0, white255 / 1000.0, red96 / 1000.0);
-    CHECK(white255 - white96 == 60800 - (800 + 288 * 20000 / 255));
+    CHECK(white255 - white96 == 36010 - (10 + 288 * 12000 / 255));
 
     /* Pull-ups: cada línea en bajo suma 3,3 V/10 kΩ = 0,33 mA
      * (valor adoptado con el aislamiento power-off; antes 4,7 kΩ);
@@ -62,12 +62,12 @@ int main(void)
     CHECK(scenario(TACMAG_POWER_CPU_SLEEP, 30, 0, 0, 0, 4) -
               idle_sleep == 4 * 330);
 
-    /* Malla: 64 píxeles en blanco al límite 96 superan una fuente
-     * USB de 5 V/2 A solo en LED+MCU; a 16 píxeles sobra margen.
-     * Es el límite que manda el presupuesto de brillo global. */
+    /* Malla: 64 píxeles en blanco al límite 96 con base dormida
+     * quedan bajo una fuente USB de 5 V/2 A; el límite global de
+     * brillo sigue mandando por corriente de borde/fuente. */
     printf("64 px blanco96: %.2f A; 16 px: %.2f A (fuente 2 A)\n",
            white96 * 64 / 1e6, white96 * 16 / 1e6);
-    CHECK(white96 * 64 > 2000000);
+    CHECK(white96 * 64 < 1100000);
     CHECK(white96 * 16 < 1000000);
 
     /* Animaciones (media): blink 50 % y breathe triángulo ~50 % del
