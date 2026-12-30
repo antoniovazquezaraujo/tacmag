@@ -42,6 +42,14 @@ else if (probe == "inter-hembra-hembra")
         rigid_pixel();
         translate([20, 0, 0]) rotate([0, 0, 180]) rigid_pixel();
     }
+else if (probe == "inter-bajos-altos")
+    // Esquinas del mismo píxel: elementos bajos (imanes oeste +
+    // acero este, z=1,75) contra altos (imanes norte + acero sur,
+    // z=5,25). Cubre los 4 cruces de esquina (NW imán-imán, NE/SW
+    // imán-acero, SE acero-acero): debe ser vacío (sin archivo STL).
+    // Con el diseño cilíndrico anterior a z=3,5 el cruce NW solo
+    // ya daba 23,026 mm3.
+    intersection() { rigid_elements_low(); rigid_elements_high(); }
 else if (probe == "pixel-huecos") rigid_pixel(full = true, holes = true);
 else if (probe == "inter-huecos-ew")
     // Pareja de huecos asentada a paso 20: solape debe ser 0.

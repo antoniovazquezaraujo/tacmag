@@ -43,6 +43,16 @@ extern "C" {
 #define TACMAG_HEARTBEAT_PERIOD_MS 1000u
 #define TACMAG_NEIGHBOR_TIMEOUT_MS 3500u
 #define TACMAG_ACK_TIMEOUT_MS 120u
+/* Señal de vida del dedo: el esclavo repite el TOUCH pulsado
+ * cada 200 ms sin ACK durante el primer segundo. El maestro
+ * exige refresco fresco (<350 ms) para derivar el toque largo
+ * de 600 ms: retirar el píxel pulsado lo deja sin energía, corta
+ * la repetición y no hay toque largo fantasma (p. ej. borrado
+ * accidental), aunque tarde segundos en notar la desaparición
+ * por timeout de vecino. Pasado ese segundo el toque largo ya
+ * disparó o no va a disparar, y repetir solo congestionaría. */
+#define TACMAG_TOUCH_REPEAT_MS 200u
+#define TACMAG_TOUCH_REPEAT_WINDOW_MS 1000u
 /* 7 reintentos x 120 ms: ventana ~1 s, cubre microcortes y
  * rebotes de contacto largos; el coste solo se paga al fallar. */
 #define TACMAG_ACK_MAX_RETRIES 7u
@@ -151,6 +161,10 @@ typedef struct {
     uint32_t report_repeat_ms;
     uint32_t last_report_ms;
     uint32_t last_refresh_ms;
+    bool touch_pressed;        /* dedo puesto según el HAL */
+    uint32_t touch_since_ms;
+    uint8_t touch_boot_epoch;  /* cambia en cada boot (payload TOUCH) */
+    uint32_t last_touch_repeat_ms;
     /* Diagnóstico */
     uint32_t stat_forwarded;
     uint32_t stat_forward_unicast;

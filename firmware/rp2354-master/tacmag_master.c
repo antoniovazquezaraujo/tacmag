@@ -748,9 +748,51 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
     case TACMAG_MSG_TOUCH:
         if (frame->payload_len >= 3) {
             bool pressed = frame->payload[0] != 0;
-            uint16_t held = (uint16_t)(frame->payload[1] |
-                                       (frame->payload[2] << 8));
+            uint16_t held_raw = (uint16_t)(frame->payload[1] |
+                                           (frame->payload[2] << 8));
+            uint16_t held = (uint16_t)(held_raw & 0x0FFFu);
             recompute_coords(master);
+            /* Época de arranque: si cambia, el esclavo reinició y
+             * su secuencia se resembró; el dedo anterior ya no
+             * existe. Tramas de la época anterior que lleguen
+             * reordenadas se ignoran por secuencia (abajo). */
+            {
+                uint8_t epoch = (uint8_t)(held_raw >> 12);
+                if (!src->touch_boot_epoch_valid ||
+                    epoch != src->touch_boot_epoch) {
+                    /* ¿Época nueva o trama vieja de la anterior?
+                     * Solo un pulsar nuevo (duración 0) o el primer
+                     * contacto estrenan época; una repetición o un
+                     * soltar de otra época son restos en vuelo. */
+                    if (src->touch_boot_epoch_valid &&
+                        !(pressed && held == 0))
+                        break;
+                    src->touch_boot_epoch = epoch;
+                    src->touch_boot_epoch_valid = true;
+                    src->last_touch_seq_valid = false;
+                    src->touch_pressed = false;
+                }
+            }
+            /* Trama TOUCH vieja reordenada (p. ej. una repetición
+             * en vuelo que llega tras el soltar): ignorarla, o
+             * resucitaría el dedo ya soltado. */
+            if (src->last_touch_seq_valid &&
+                (int16_t)(frame->seq - src->last_touch_seq) < 0)
+                break;
+            src->last_touch_seq = frame->seq;
+            src->last_touch_seq_valid = true;
+            /* Repetición de señal de vida (pulsado con duración
+             * >0): refresca, no es un toque nuevo ni cuenta como
+             * tal. Un pulsar nuevo lleva duración 0, así que se
+             * distingue aunque el soltar anterior se perdiera
+             * (corte, reinicio del esclavo). */
+            if (pressed && held > 0 && src->touch_pressed) {
+                src->last_touch_refresh_ms = now_of(master);
+                break;
+            }
+            if (pressed)
+                src->last_touch_refresh_ms = now_of(master);
+            src->touch_pressed = pressed;
             master->stat_touches++;
             if (master->hal.on_touch)
                 master->hal.on_touch(master->hal.ctx, src, pressed, held);
@@ -838,6 +880,11 @@ void tacmag_master_local_touch(tacmag_master_t *master, bool pressed,
 {
     tacmag_master_node_t *self = find_mut(master, master->id);
     recompute_coords(master);
+    if (self) {
+        self->touch_pressed = pressed;
+        if (pressed)
+            self->last_touch_refresh_ms = now_of(master);
+    }
     master->stat_touches++;
     if (self && master->hal.on_touch)
         master->hal.on_touch(master->hal.ctx, self, pressed, held_ms);

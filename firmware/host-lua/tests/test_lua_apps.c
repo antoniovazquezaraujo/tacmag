@@ -139,21 +139,29 @@ int main(void)
                                     "../../simulator/lua/temporizador.lua"));
     tacmag_lua_host_step(&host, 400);
     touch_at(&host, 0, 5, 0, 0);  /* izquierda: +30 s */
-    tacmag_lua_host_step(&host, 600);
+    tacmag_lua_host_step(&host, 200);
+    tacmag_lua_host_release(&host, id_at(0, 5));
+    tacmag_lua_host_step(&host, 400);
     snapshot(&host, 7, 6, 0, 0, a);
     CHECK(lit_count(a, 42) >= 8); /* "30" y barra llena */
     touch_at(&host, 6, 0, 0, 0);  /* derecha: arranca */
-    tacmag_lua_host_step(&host, 1600);
+    tacmag_lua_host_step(&host, 200);
+    tacmag_lua_host_release(&host, id_at(6, 0));
+    tacmag_lua_host_step(&host, 1400);
     snapshot(&host, 7, 6, 0, 0, c);
     CHECK(snap_diff(a, c, 42) >= 2); /* ya va por 29/28 */
     touch_at(&host, 6, 0, 0, 0);  /* pausa */
-    tacmag_lua_host_step(&host, 1200); /* que lleguen todas las órdenes */
+    tacmag_lua_host_step(&host, 200);
+    tacmag_lua_host_release(&host, id_at(6, 0));
+    tacmag_lua_host_step(&host, 1000); /* que lleguen todas las órdenes */
     snapshot(&host, 7, 6, 0, 0, a);
     tacmag_lua_host_step(&host, 1600);
     snapshot(&host, 7, 6, 0, 0, c);
     CHECK(snap_diff(a, c, 42) == 0); /* en pausa no cuenta */
     touch_at(&host, 6, 0, 0, 0);  /* reanuda hasta la alarma */
-    tacmag_lua_host_step(&host, 32000);
+    tacmag_lua_host_step(&host, 200);
+    tacmag_lua_host_release(&host, id_at(6, 0));
+    tacmag_lua_host_step(&host, 31800);
     {
         int i, red = 0;
         for (i = 0; i < 10 && !red; i++) {
@@ -164,7 +172,9 @@ int main(void)
         CHECK(red); /* alarma: parpadeo rojo */
     }
     touch_at(&host, 3, 3, 0, 0);  /* toque apaga la alarma */
-    tacmag_lua_host_step(&host, 800);
+    tacmag_lua_host_step(&host, 200);
+    tacmag_lua_host_release(&host, id_at(3, 3));
+    tacmag_lua_host_step(&host, 600);
     led_at(&host, 3, 3, 0, 0, &r, &g, &b);
     CHECK(!(r > 40 && r > g * 2));
     tacmag_lua_host_destroy(&host);
@@ -271,6 +281,9 @@ int main(void)
      * expiración, tocar (2,0) debe ciclar (cian), no pintar rosa. */
     tacmag_lua_host_remove(&host, id_at(1, 0));
     tacmag_lua_host_step(&host, 8000);
+    /* Retirar pulsado NO es un toque largo: lo pintado se conserva. */
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(r > g); /* (0,0) sigue rosa: no hubo borrado fantasma */
     touch_at(&host, 2, 0, 1, 1);
     tacmag_lua_host_step(&host, 300);
     led_at(&host, 2, 0, 1, 1, &r, &g, &b);

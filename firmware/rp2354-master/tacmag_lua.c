@@ -877,12 +877,16 @@ static void cb_touch(void *ctx, const tacmag_master_node_t *pixel,
     uint32_t now = app->master->hal.now_ms(app->master->hal.ctx);
     unsigned slot = pressed_slot(app, pixel->id, pressed);
     if (pressed) {
+        /* El núcleo del maestro ya filtra la repetición de señal
+         * de vida: cada pulsar que llega aquí es una transición
+         * (o un toque nuevo tras un soltar perdido). */
         if (slot < TACMAG_MASTER_MAX_NODES) {
             app->pressed[slot].id = pixel->id;
             app->pressed[slot].start_ms = now;
             app->pressed[slot].x = pixel->x;
             app->pressed[slot].y = pixel->y;
             app->pressed[slot].long_fired = false;
+            app->pressed[slot].last_refresh_ms = now;
         }
         call_pixel_handler(app, &app->touch_ref, &app->touch_strikes,
                            "on_touch", pixel, false, 0);
@@ -916,6 +920,24 @@ static void check_long_touches(tacmag_lua_app_t *app, uint32_t now_ms)
         held = now_ms - app->pressed[i].start_ms;
         if (held < TACMAG_LUA_LONG_TOUCH_MS)
             continue;
+        /* Sin señal de vida fresca no hay toque largo: el píxel
+         * pudo ser retirado con el dedo puesto (corta la
+         * repetición al quedarse sin energía) y aún no lo sabe
+         * el timeout de vecino. El píxel propio del maestro no
+         * repite: su dedo es local y no puede desaparecer. Si el
+         * refresco llega tarde, el toque largo dispara entonces. */
+        if (id != app->master->id) {
+            const tacmag_master_node_t *node = NULL;
+            unsigned n;
+            for (n = 0; n < TACMAG_MASTER_MAX_NODES; n++)
+                if (app->master->nodes[n].used &&
+                    app->master->nodes[n].id == id)
+                    node = &app->master->nodes[n];
+            if (!node || !node->touch_pressed ||
+                now_ms - node->last_touch_refresh_ms >
+                    TACMAG_LUA_TOUCH_FRESH_MS)
+                continue;
+        }
         app->pressed[i].long_fired = true;
         for (n = 0; n < TACMAG_MASTER_MAX_NODES; n++) {
             const tacmag_master_node_t *node = &app->master->nodes[n];

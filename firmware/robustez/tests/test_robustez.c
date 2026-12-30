@@ -735,7 +735,7 @@ int main(void)
         fr.dst = MASTER_ID;
         fr.seq = 0x7000;
         fr.ttl = 16;
-        fr.payload_len = (uint8_t)tacmag_payload_touch(fr.payload, true, 0);
+        fr.payload_len = (uint8_t)tacmag_payload_touch(fr.payload, true, 0, 1);
         tacmag_encode(&fr, wire, sizeof(wire), &wl);
         before = m->touches;
         rsim_inject_wire(&sim, slave_id(1, 0), TACMAG_SIDE_EAST,
@@ -747,12 +747,12 @@ int main(void)
         /* Reordenación press/release: hoy gana el último en llegar
          * (limitación documentada, sin orden por secuencia). */
         fr.seq = 0x7001;
-        fr.payload_len = (uint8_t)tacmag_payload_touch(fr.payload, true, 0);
+        fr.payload_len = (uint8_t)tacmag_payload_touch(fr.payload, true, 0, 1);
         tacmag_encode(&fr, wire, sizeof(wire), &wl);
         rsim_inject_wire(&sim, slave_id(1, 0), TACMAG_SIDE_EAST,
                          wire, wl, 300); /* press retardado */
         fr.seq = 0x7002;
-        fr.payload_len = (uint8_t)tacmag_payload_touch(fr.payload, false, 0);
+        fr.payload_len = (uint8_t)tacmag_payload_touch(fr.payload, false, 0, 1);
         tacmag_encode(&fr, wire, sizeof(wire), &wl);
         rsim_inject_wire(&sim, slave_id(1, 0), TACMAG_SIDE_EAST,
                          wire, wl, 0); /* release primero */

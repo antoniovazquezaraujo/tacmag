@@ -62,6 +62,9 @@ int main(void)
     /* Al volver la energía, boot + HELLO y el toque vuelve a llegar. */
     tacmag_sim_set_power(&sim, S2, true);
     tacmag_sim_step(&sim, 50);
+    tacmag_sim_touch(&sim, S3, false); /* suelta antes de re-tocar */
+    tacmag_sim_step(&sim, 100);
+    touches_before = m->m_touches;
     tacmag_sim_touch(&sim, S3, true);
     tacmag_sim_step(&sim, 100);
     CHECK(m->m_touches == touches_before + 1);
@@ -105,6 +108,9 @@ int main(void)
     CHECK(m->m_touches == 0);
     tacmag_sim_place(&sim, S1);
     tacmag_sim_step(&sim, 50);
+    tacmag_sim_touch(&sim, S2, false);
+    tacmag_sim_step(&sim, 100);
+    m->m_touches = 0;
     tacmag_sim_touch(&sim, S2, true);
     tacmag_sim_step(&sim, 100);
     CHECK(m->m_touches == 1 && m->m_last_touch_src == S2);

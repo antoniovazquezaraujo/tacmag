@@ -58,8 +58,16 @@ extern "C" {
 #define TACMAG_LUA_MAX_SCRIPT_BYTES       (64u * 1024u)
 #define TACMAG_LUA_MAX_LOG_CHARS          240u
 /* Toque largo: on_long_touch dispara una vez por pulsación cuando
- * el dedo lleva este tiempo sin soltar (derivado en el maestro). */
+ * el dedo lleva este tiempo sin soltar (derivado en el maestro).
+ * Solo dispara con señal de vida fresca: el esclavo repite el
+ * TOUCH pulsado cada TACMAG_TOUCH_REPEAT_MS (200 ms) mientras el
+ * dedo sigue puesto, y el maestro exige un refresco de menos de
+ * TACMAG_LUA_TOUCH_FRESH_MS. Retirar el píxel con el dedo puesto
+ * corta la repetición (se queda sin energía) mucho antes de que
+ * el timeout de vecino (3,5 s) note la desaparición: sin esta
+ * guarda, el toque largo fantasma borraba p. ej. el dibujo. */
 #define TACMAG_LUA_LONG_TOUCH_MS          600u
+#define TACMAG_LUA_TOUCH_FRESH_MS         350u
 
 /* Capacidades que una app puede declarar en su manifiesto. */
 enum {
@@ -110,6 +118,7 @@ typedef struct {
     struct {
         uint32_t id;         /* 0 = hueco libre */
         uint32_t start_ms;
+        uint32_t last_refresh_ms; /* último TOUCH repetido del esclavo */
         int16_t x, y;        /* celda al pulsar: para sintetizar el
                               * soltar si el píxel desaparece */
         bool long_fired;

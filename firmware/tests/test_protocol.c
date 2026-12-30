@@ -30,7 +30,7 @@ static tacmag_frame_t sample_frame(void)
     f.dst = 0x11223344u;
     f.seq = 0xBEEFu;
     f.ttl = TACMAG_TTL_DEFAULT;
-    f.payload_len = (uint8_t)tacmag_payload_touch(f.payload, true, 250);
+    f.payload_len = (uint8_t)tacmag_payload_touch(f.payload, true, 250, 1);
     return f;
 }
 

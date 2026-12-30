@@ -246,7 +246,8 @@ function createCoordinator(options) {
   const log = opts.log || (() => {});
   const handlers = { touch: [], release: [], longTouch: [], shape: [] };
   const LONG_TOUCH_MS = 600; // mismo umbral que el binding C
-  const pressed = new Map(); // id -> {startMs, longFired}
+  const TOUCH_FRESH_MS = 350; // señal de vida del dedo, como el maestro
+  const pressed = new Map(); // id -> {startMs, lastRefreshMs, longFired}
   const timers = [];
   let timerSeq = 0;
 
@@ -356,8 +357,15 @@ function createCoordinator(options) {
     touch(pixelId) {
       const pixel = pixels.find((p) => p.id === pixelId);
       if (!pixel) return false;
-      pressed.set(pixelId, { startMs: nowMs, longFired: false });
+      pressed.set(pixelId, { startMs: nowMs, lastRefreshMs: nowMs,
+                             longFired: false });
       for (const fn of handlers.touch) fn({ ...pixel });
+      return true;
+    },
+    refresh(pixelId) {
+      const entry = pressed.get(pixelId);
+      if (!entry) return false;
+      entry.lastRefreshMs = nowMs;
       return true;
     },
     release(pixelId) {
@@ -374,6 +382,7 @@ function createCoordinator(options) {
       // Toque largo derivado: dispara con el dedo aún puesto.
       for (const [id, entry] of pressed) {
         if (entry.longFired || nowMs - entry.startMs < LONG_TOUCH_MS) continue;
+        if (nowMs - entry.lastRefreshMs > TOUCH_FRESH_MS) continue;
         entry.longFired = true;
         const pixel = pixels.find((p) => p.id === id);
         if (pixel) {
@@ -725,29 +734,68 @@ tacmag.log("listo: toca la malla")`,
 -- end)
 `,
   dibujo:
-`-- Dibujo libre: tocar cicla el color y lo deja como pincel;
--- deslizar pinta con el pincel; toque largo borra el lienzo.
+`-- Dibujo libre: toque corto cicla el color y lo deja como
+-- pincel; deslizar pinta con el pincel desde la primera celda;
+-- toque largo borra el lienzo.
 local paleta = {"#ef4444", "#f59e0b", "#22c55e", "#06b6d4", "#a78bfa"}
 local paso = {}
 local pincel = paleta[1]
-local deslizando = false
+-- Dedos puestos ahora mismo. Al deslizar, el siguiente píxel
+-- pulsa antes de que suelte el anterior: si solo guardáramos un
+-- booleano, ese soltar lo pondría a false y la siguiente celda
+-- ciclaría de color en vez de pintar con el pincel.
+local dedos = {}
+-- Y al revés también pasa con sensores reales: el anterior
+-- suelta un instante antes de que pulse el siguiente. Un toque
+-- en otro píxel justo tras soltar (150 ms) es deslizamiento.
+local ultimo_soltado, ultimo_ms = nil, -1000
+-- Ciclar se decide al soltar: si el dedo deslizó a otra celda,
+-- era pintar, no cambiar de color. Así el arrastre pinta con el
+-- pincel también la primera celda.
+local candidato = nil   -- píxel que ciclará si suelta sin deslizar
+local borrado = false   -- el toque largo ya borró: no ciclar al soltar
+local generacion = 0    -- invalida el ciclado diferido si desliza
 
 tacmag.on_touch(function(pixel)
-  if deslizando then
-    tacmag.light(pixel, pincel)          -- pintar al deslizar
-  else
-    paso[pixel.id] = ((paso[pixel.id] or 0) % #paleta) + 1
-    pincel = paleta[paso[pixel.id]]
-    tacmag.light(pixel, pincel)          -- nuevo color de pincel
+  local deslizando = ultimo_soltado ~= nil
+      and ultimo_soltado ~= pixel.id
+      and tacmag.now_ms() - ultimo_ms <= 150
+  for id in pairs(dedos) do
+    if id ~= pixel.id then deslizando = true end
   end
-  deslizando = true
+  if deslizando then
+    candidato = nil
+    generacion = generacion + 1
+  else
+    candidato = pixel
+    borrado = false
+  end
+  tacmag.light(pixel, pincel)
+  dedos[pixel.id] = true
 end)
 
-tacmag.on_release(function()
-  deslizando = false
+tacmag.on_release(function(pixel, ms)
+  dedos[pixel.id] = nil
+  ultimo_soltado, ultimo_ms = pixel.id, tacmag.now_ms()
+  if candidato and candidato.id == pixel.id and not borrado
+      and ms < 600 then
+    -- Esperar la gracia de deslizamiento: si pulsa el vecino
+    -- enseguida era pintar, no ciclar.
+    local gen = generacion
+    local celda = pixel
+    tacmag.after(160, function()
+      if gen ~= generacion or borrado then return end
+      paso[celda.id] = ((paso[celda.id] or 0) % #paleta) + 1
+      pincel = paleta[paso[celda.id]]
+      tacmag.light(celda, pincel)        -- nuevo color de pincel
+    end)
+  end
+  if candidato and candidato.id == pixel.id then candidato = nil end
 end)
 
 tacmag.on_long_touch(function()
+  borrado = true
+  candidato = nil
   tacmag.clear()
   paso = {}
   tacmag.log("lienzo borrado")
@@ -1047,6 +1095,8 @@ if (typeof document !== 'undefined') {
   // Reloj del tutorial: temporizadores + toque largo + animaciones.
   setInterval(() => {
     now += 50;
+    // Señal de vida del dedo: repetir el pulsado, como el esclavo.
+    if (coordinator && pressedId != null) coordinator.refresh(pressedId);
     if (coordinator) coordinator.tick(now);
     paint();
   }, 50);

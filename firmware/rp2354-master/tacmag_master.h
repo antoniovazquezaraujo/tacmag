@@ -87,6 +87,16 @@ typedef struct {
     uint16_t rail_mv;
     uint32_t neighbor_id[TACMAG_MASTER_SIDE_COUNT]; /* 0 = ninguno */
     uint32_t last_seen_ms;
+    /* Dedo puesto y última señal de vida: el esclavo repite el
+     * TOUCH pulsado cada 200 ms; el callback on_touch solo se
+     * llama en transiciones, la repetición solo refresca esto.
+     * El toque largo exige refresco fresco (ver tacmag_lua.h). */
+    bool touch_pressed;
+    uint32_t last_touch_refresh_ms;
+    uint16_t last_touch_seq;   /* última trama TOUCH aceptada */
+    bool last_touch_seq_valid;
+    uint8_t touch_boot_epoch;  /* época del esclavo en curso */
+    bool touch_boot_epoch_valid;
     /* Coordenada de pantalla (solo píxeles alcanzables por
      * aristas píxel-píxel desde el maestro). */
     bool has_coord;
