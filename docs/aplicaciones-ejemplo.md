@@ -1,0 +1,54 @@
+# Aplicaciones de ejemplo
+
+Apps Lua en `simulator/lua/`, escritas solo contra la API real del
+binding C (`firmware/rp2354-master/lua-api.md`) y probadas en host
+contra esclavos virtuales (`firmware/host-lua`, `make test`, suite
+`test_lua_apps`). Cada una tiene espejo JS en el simulador web
+(`simulator/coordinated-apps.js`, botones en la interfaz) para
+probarla tocando sin hardware.
+
+| App | Panel | Qué hace | Toque |
+|---|---|---|---|
+| `intellilamp.lua` | 1 píxel | Interruptor/señalizador | Cicla modos |
+| `tres-en-raya.lua` | 3×3 | Juego con estado global | Coloca X/O |
+| `letras.lua` | 11×5+ | Texto centrado o en scroll | — |
+| `reloj.lua` | 7×5 | HH y MM alternando cada 2 s | Izquierda +1 h, derecha +1 min |
+| `temporizador.lua` | 7×6 | Cuenta atrás con barra y alarma | Izquierda +30 s, derecha arranca/pausa |
+| `dado.lua` | 3×3 | Tira un dado con animación | Tirar |
+| `semaforo.lua` | 1×3 o 3×3 | Verde→ámbar→rojo en ciclo | Botón de peatón: acorta el verde |
+| `dibujo.lua` | cualquiera | Lienzo por celdas | Cicla el color de la celda |
+| `simon.lua` | 2×2+ | Memoria de secuencia por cuadrantes | Empezar y repetir |
+| `metronomo.lua` | 7×5 | Péndulo, BPM y acento cada 4 | Izquierda −5 BPM, derecha +5 |
+
+Temporizador, Simon y metrónomo piden pitido con
+`tacmag.sound.note(...)`: sin módulo sonido devuelve `false` y la
+app sigue solo con luz, como manda la API.
+
+## Huecos de API descubiertos al escribirlas
+
+1. **No hay hora de pared.** `tacmag.now_ms()` es monótono módulo
+   2³²; no hay RTC ni fecha. `reloj.lua` arranca a las 12:00, se
+   pone a mano tocando y pierde la hora al apagar. Hace falta una
+   fuente de hora (RTC en el maestro, radio o USB) y algo como
+   `tacmag.time()` para que un reloj sea un reloj.
+2. **No hay entropía.** `math.random` existe en el sandbox, pero
+   tacmag no da semilla: dado y Simon siembran con `now_ms()` del
+   toque que empieza, que varía con el usuario pero no es una
+   garantía. Un `tacmag.random()` sembrado por el firmware (UID,
+   ruido del ADC/táctil) lo resolvería; el runtime JS del simulador
+   ya tiene `tacmag.random(min, max)` y el binding C no, así que
+   hoy las apps Lua y JS no pueden compartir ese código tal cual.
+3. **El toque no avisa al soltar.** Sin duración ni arrastre no hay
+   toque largo (borrar el lienzo, reset) ni pintar deslizando en
+   `dibujo.lua`: cada píxel se toca de uno en uno y el ciclo de
+   color es la única edición. El protocolo ya transporta soltar;
+   falta exponerlo en `on_touch` o un `on_release`.
+4. **Coordenadas JS absolutas.** En Lua los píxeles vienen relativos
+   a la forma; en el simulador JS `pixel.x/y` y `pixel_at` son
+   absolutos de la rejilla, así que el espejo JS convierte a local
+   a mano. Igualar el runtime JS a la API C evitaría esa fricción
+   en cada app nueva.
+
+Ninguno bloquea las apps: todas funcionan hoy en simulador y en el
+arnés host. Son la lista de lo que la API debería ganar antes de
+que el catálogo crezca.

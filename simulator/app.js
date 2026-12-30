@@ -47,7 +47,9 @@ function startCoordinator(appId) {
   coordinator = null;
   coordinatedApp = null;
   coordinatedSignature = '';
-  if (!['tres-en-raya', 'un-pixel', 'letras'].includes(appId)) return false;
+  const COORDINATED = ['tres-en-raya', 'un-pixel', 'letras', 'reloj',
+    'temporizador', 'dado', 'semaforo', 'dibujo', 'simon', 'metronomo'];
+  if (!COORDINATED.includes(appId)) return false;
   const pixels = coordinatedPixels();
   if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
   coordinator = createCoordinator({
@@ -60,12 +62,23 @@ function startCoordinator(appId) {
   });
   coordinatedSignature = pixels.map((p) => `${p.id}:${p.x},${p.y}:${p.type}`).join('|') +
     '#' + coordinatedModules().map((m) => `${m.id}:${m.type}`).join('|');
-  if (appId === 'tres-en-raya') coordinatedApp = coordinatedApps.tresEnRaya(coordinator.tacmag);
-  else if (appId === 'un-pixel') coordinatedApp = coordinatedApps.intelliLamp(coordinator.tacmag);
-  else coordinatedApp = coordinatedApps.letras(
-    coordinator.tacmag,
-    (document.getElementById('texto').value || 'HOLA').toUpperCase()
-  );
+  const factories = {
+    'tres-en-raya': coordinatedApps.tresEnRaya,
+    'un-pixel': coordinatedApps.intelliLamp,
+    reloj: coordinatedApps.reloj,
+    temporizador: coordinatedApps.temporizador,
+    dado: coordinatedApps.dado,
+    semaforo: coordinatedApps.semaforo,
+    dibujo: coordinatedApps.dibujo,
+    simon: coordinatedApps.simon,
+    metronomo: coordinatedApps.metronomo
+  };
+  if (appId === 'letras') {
+    coordinatedApp = coordinatedApps.letras(
+      coordinator.tacmag,
+      (document.getElementById('texto').value || 'HOLA').toUpperCase()
+    );
+  } else coordinatedApp = factories[appId](coordinator.tacmag);
   return true;
 }
 
@@ -126,7 +139,7 @@ function applyTool(x, y) {
     }
   }
   if (coordinator) syncCoordinator();
-  else if (['tres-en-raya', 'un-pixel', 'letras'].includes(currentApp)) startCoordinator(currentApp);
+  else if (currentApp !== 'intermitente' && currentApp !== 'onda') startCoordinator(currentApp);
   render();
 }
 

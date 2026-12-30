@@ -152,6 +152,71 @@ function expectedFromRows(rows, originX, originY) {
 // "HI" mide 7x5: H + separación + I.
 const HI_ROWS = ['1010111', '1010010', '1110010', '1010010', '1010111'];
 
+
+test('apps de ejemplo: reloj, temporizador, dado, semáforo, dibujo, Simon, metrónomo', () => {
+  const apps = require('../coordinated-apps.js');
+  function run(width, height, factory) {
+    const runtime = createCoordinator({
+      pixels: grid(width, height), font: FONT_3X5, sendLight: () => {}
+    });
+    const app = factory(runtime.tacmag);
+    let now = 0;
+    const advance = (ms, step = 25) => {
+      for (let t = 0; t < ms; t += step) { now += step; runtime.tick(now); }
+    };
+    return { runtime, app, advance };
+  }
+
+  let r = run(7, 5, apps.reloj);
+  r.runtime.touch('p-6-2'); // mitad derecha: +1 minuto
+  assert.equal(r.app.state().minute, 1);
+  assert.equal(r.app.state().showHours, false);
+
+  r = run(7, 6, apps.temporizador);
+  r.runtime.touch('p-0-5'); // +30 s
+  assert.equal(r.app.state().remaining, 30);
+  r.runtime.touch('p-6-0'); // arranca
+  r.advance(1000, 100);
+  assert.equal(r.app.state().remaining, 29);
+
+  r = run(3, 3, apps.dado);
+  r.runtime.touch('p-1-1');
+  r.advance(900, 90);
+  assert.ok(r.app.state().face >= 1 && r.app.state().face <= 6);
+  assert.equal(r.app.state().rolling, 0);
+
+  r = run(3, 3, apps.semaforo);
+  assert.equal(r.app.state().state, 'green');
+  r.advance(4100, 100);
+  assert.equal(r.app.state().state, 'amber');
+
+  r = run(3, 3, apps.semaforo);
+  r.runtime.touch('p-2-2'); // peatón acorta el verde
+  r.advance(600, 100);
+  assert.equal(r.app.state().state, 'amber');
+
+  r = run(3, 3, apps.dibujo);
+  r.runtime.touch('p-0-0');
+  assert.equal(r.app.state().painted, 1);
+  for (let i = 0; i < 4; i += 1) r.runtime.touch('p-0-0');
+  assert.equal(r.app.state().painted, 0); // ciclo completo hasta apagado
+
+  r = run(2, 2, apps.simon);
+  r.runtime.touch('p-0-0'); // empieza
+  r.advance(800, 100); // destello + apagado -> input
+  assert.equal(r.app.state().phase, 'input');
+  const cells = ['p-0-0', 'p-1-0', 'p-0-1', 'p-1-1'];
+  r.runtime.touch(cells[r.app.state().sequence[0] - 1]);
+  assert.equal(r.app.state().length, 2);
+  assert.equal(r.app.state().phase, 'playback');
+
+  r = run(7, 5, apps.metronomo);
+  r.advance(1100, 25);
+  assert.ok(r.app.state().beat >= 1);
+  r.runtime.touch('p-6-2');
+  assert.equal(r.app.state().bpm, 65);
+});
+
 test('texto: corto centrado en panel 11x9, sin scroll aunque cambie offset', () => {
   const pixels = grid(11, 9);
   // origen = (floor((11-7)/2), floor((9-5)/2)) = (2, 2)

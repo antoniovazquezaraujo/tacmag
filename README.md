@@ -103,6 +103,7 @@ Documentos para empezar:
 
 - [Tutorial: programar TacMag en Lua](docs/tutorial-api.md)
 - [Concepto](docs/concepto.md)
+- [Aplicaciones de ejemplo](docs/aplicaciones-ejemplo.md)
 - [Arquitectura v1: maestro Lua y esclavos fijos](docs/arquitectura-v1.md)
 - [Módulos: batería, sonido y radio](docs/modulos.md)
 - [Protocolo binario v0 entre píxeles](docs/protocolo-v0.md)

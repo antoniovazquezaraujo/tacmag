@@ -89,7 +89,269 @@
     };
   }
 
-  const api = { tresEnRaya, intelliLamp, letras };
+
+  // --- Aplicaciones de ejemplo nuevas: espejo JS de simulator/lua/*.lua ---
+  // En Lua el azar es math.random (sin entropía de tacmag) y las
+  // coordenadas son relativas a la forma; aquí tacmag.random y
+  // coordenadas absolutas de la rejilla, así que se pasa a local.
+  function localXY(tacmag, pixel) {
+    const s = tacmag.shape();
+    return { x: pixel.x - s.min_x, y: pixel.y - s.min_y };
+  }
+  function pixelLocal(tacmag, x, y) {
+    const s = tacmag.shape();
+    return tacmag.pixels().find((p) => p.x - s.min_x === x && p.y - s.min_y === y) || null;
+  }
+
+  function reloj(tacmag) {
+    let hour = 12; let minute = 0; let second = 0; let showHours = true;
+    const pad = (n) => String(n).padStart(2, '0');
+    function render() {
+      if (showHours) tacmag.text(pad(hour), 0, '#22d3ee');
+      else tacmag.text(pad(minute), 0, '#4ade80');
+    }
+    tacmag.every(1000, () => {
+      second += 1;
+      if (second >= 60) {
+        second = 0; minute += 1;
+        if (minute >= 60) { minute = 0; hour = (hour + 1) % 24; }
+        render();
+      }
+    });
+    tacmag.every(2000, () => { showHours = !showHours; render(); });
+    tacmag.on_touch((pixel) => {
+      const s = tacmag.shape();
+      if (localXY(tacmag, pixel).x * 2 < s.width) {
+        hour = (hour + 1) % 24; showHours = true;
+      } else {
+        minute = (minute + 1) % 60; second = 0; showHours = false;
+      }
+      render();
+    });
+    tacmag.on_shape(render);
+    render();
+    return { state: () => ({ hour, minute, showHours }) };
+  }
+
+  function temporizador(tacmag) {
+    let remaining = 0; let total = 0; let running = false; let alarm = false;
+    function render() {
+      if (alarm) {
+        for (const pixel of tacmag.pixels()) tacmag.blink(pixel, '#ef4444', 500);
+        return;
+      }
+      const label = remaining > 99 ? String(Math.ceil(remaining / 60)) : String(remaining);
+      tacmag.text(label, 0, running ? '#f59e0b' : '#e2e8f0');
+      const s = tacmag.shape();
+      if (s.height >= 6 && total > 0) {
+        const filled = Math.round(s.width * remaining / total);
+        for (let x = 0; x < s.width; x += 1) {
+          const pixel = pixelLocal(tacmag, x, s.height - 1);
+          if (pixel) {
+            if (x < filled) tacmag.light(pixel, '#f59e0b');
+            else tacmag.off(pixel);
+          }
+        }
+      }
+    }
+    tacmag.every(1000, () => {
+      if (!running || alarm) return;
+      remaining -= 1;
+      if (remaining <= 0) {
+        remaining = 0; running = false; alarm = true;
+        tacmag.sound.note(880, 400, 1);
+      }
+      render();
+    });
+    tacmag.on_touch((pixel) => {
+      if (alarm) { alarm = false; total = 0; render(); return; }
+      const s = tacmag.shape();
+      if (localXY(tacmag, pixel).x * 2 < s.width) {
+        remaining = Math.min(remaining + 30, 600);
+        total = remaining; running = false;
+      } else if (remaining > 0) running = !running;
+      render();
+    });
+    tacmag.on_shape(render);
+    render();
+    return { state: () => ({ remaining, running, alarm }) };
+  }
+
+  function dado(tacmag) {
+    const pips = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9],
+      [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]];
+    let face = 1; let rolling = 0;
+    function render() {
+      const s = tacmag.shape();
+      const ox = Math.max(0, Math.floor((s.width - 3) / 2));
+      const oy = Math.max(0, Math.floor((s.height - 3) / 2));
+      for (const pixel of tacmag.pixels()) {
+        const cell = tacmag.region_index(pixel, ox, oy, 3, 3);
+        if (cell != null && pips[face - 1].includes(cell + 1)) {
+          tacmag.light(pixel, '#e2e8f0');
+        } else tacmag.off(pixel);
+      }
+    }
+    tacmag.every(90, () => {
+      if (rolling <= 0) return;
+      rolling -= 1;
+      face = tacmag.random(1, 6);
+      render();
+    });
+    tacmag.on_touch(() => { if (rolling === 0) rolling = 8; });
+    tacmag.on_shape(render);
+    render();
+    return { state: () => ({ face, rolling }) };
+  }
+
+  function semaforo(tacmag) {
+    let state = 'green'; let elapsed = 0; let pedestrian = false;
+    const durations = { green: 4000, amber: 1000, red: 4000 };
+    const next = { green: 'amber', amber: 'red', red: 'green' };
+    const colors = { red: '#ef4444', amber: '#f59e0b', green: '#22c55e' };
+    const order = ['red', 'amber', 'green'];
+    function render() {
+      const s = tacmag.shape();
+      for (const pixel of tacmag.pixels()) {
+        const band = Math.min(3, Math.floor(localXY(tacmag, pixel).y * 3 / s.height) + 1);
+        const lamp = order[band - 1];
+        tacmag.light(pixel, colors[lamp], lamp === state ? 1 : 0.08);
+      }
+      if (pedestrian) {
+        const corner = pixelLocal(tacmag, 0, 0);
+        if (corner) tacmag.light(corner, '#ffffff');
+      }
+    }
+    tacmag.every(100, () => {
+      elapsed += 100;
+      let limit = durations[state];
+      if (state === 'green' && pedestrian) limit = Math.min(limit, 500);
+      if (elapsed >= limit) {
+        state = next[state]; elapsed = 0;
+        if (state === 'red') pedestrian = false;
+        render();
+      }
+    });
+    tacmag.on_touch(() => { pedestrian = true; render(); });
+    tacmag.on_shape(render);
+    render();
+    return { state: () => ({ state, pedestrian }) };
+  }
+
+  function dibujo(tacmag) {
+    const palette = [null, '#22d3ee', '#f472b6', '#4ade80', '#f59e0b'];
+    const canvas = new Map();
+    function render() {
+      for (const pixel of tacmag.pixels()) {
+        const { x, y } = localXY(tacmag, pixel);
+        const color = palette[canvas.get(`${x},${y}`) || 0];
+        if (color) tacmag.light(pixel, color);
+        else tacmag.off(pixel);
+      }
+    }
+    tacmag.on_touch((pixel) => {
+      const { x, y } = localXY(tacmag, pixel);
+      const key = `${x},${y}`;
+      canvas.set(key, ((canvas.get(key) || 0) + 1) % palette.length);
+      render();
+    });
+    tacmag.on_shape(render);
+    render();
+    return { state: () => ({ painted: [...canvas.values()].filter((v) => v > 0).length }) };
+  }
+
+  function simon(tacmag) {
+    const colors = ['#ef4444', '#22c55e', '#3b82f6', '#f59e0b'];
+    const notes = [330, 392, 494, 587];
+    let sequence = []; let phase = 'idle';
+    let playIndex = 0; let showing = false; let inputIndex = 0;
+    function quadrant(pixel) {
+      const s = tacmag.shape();
+      const { x, y } = localXY(tacmag, pixel);
+      return (x * 2 >= s.width ? 1 : 0) + (y * 2 >= s.height ? 2 : 0) + 1;
+    }
+    function render(flash) {
+      for (const pixel of tacmag.pixels()) {
+        const q = quadrant(pixel);
+        if (phase === 'over') tacmag.light(pixel, '#ef4444');
+        else tacmag.light(pixel, colors[q - 1], q === flash ? 1 : 0.12);
+      }
+    }
+    function startPlayback() {
+      phase = 'playback'; playIndex = 0; showing = false; render(null);
+    }
+    tacmag.every(400, () => {
+      if (phase !== 'playback') return;
+      if (showing) {
+        showing = false; playIndex += 1; render(null);
+        if (playIndex >= sequence.length) { phase = 'input'; inputIndex = 0; }
+      } else {
+        showing = true;
+        const q = sequence[playIndex];
+        render(q);
+        tacmag.sound.note(notes[q - 1], 250, 1);
+      }
+    });
+    tacmag.on_touch((pixel) => {
+      if (phase === 'idle' || phase === 'over') {
+        sequence = [tacmag.random(1, 4)];
+        startPlayback();
+        return;
+      }
+      if (phase !== 'input') return;
+      const q = quadrant(pixel);
+      render(q);
+      tacmag.sound.note(notes[q - 1], 200, 1);
+      if (q !== sequence[inputIndex]) { phase = 'over'; render(null); return; }
+      inputIndex += 1;
+      if (inputIndex >= sequence.length) {
+        sequence.push(tacmag.random(1, 4));
+        phase = 'playback'; playIndex = -1; showing = true; render(null);
+      }
+    });
+    tacmag.on_shape(() => render(null));
+    render(null);
+    return { state: () => ({ phase, length: sequence.length, sequence: [...sequence] }) };
+  }
+
+  function metronomo(tacmag) {
+    let bpm = 60; let beat = 0; let nextBeat = null;
+    const interval = () => Math.floor(60000 / bpm);
+    function render() {
+      tacmag.text(String(bpm), 0, '#e2e8f0');
+      const s = tacmag.shape();
+      if (s.width > 1) {
+        const span = s.width - 1;
+        let pos = beat % (2 * span);
+        if (pos > span) pos = 2 * span - pos;
+        const pixel = pixelLocal(tacmag, pos, 0);
+        if (pixel) tacmag.light(pixel, beat % 4 === 0 ? '#ef4444' : '#22d3ee');
+      }
+    }
+    tacmag.every(25, () => {
+      const now = tacmag.now_ms();
+      if (nextBeat == null) nextBeat = now + interval();
+      if (now >= nextBeat) {
+        beat += 1;
+        nextBeat += interval();
+        if (now >= nextBeat) nextBeat = now + interval();
+        tacmag.sound.note(beat % 4 === 0 ? 1200 : 800, 60, 1);
+        render();
+      }
+    });
+    tacmag.on_touch((pixel) => {
+      const s = tacmag.shape();
+      if (localXY(tacmag, pixel).x * 2 < s.width) bpm = Math.max(40, bpm - 5);
+      else bpm = Math.min(180, bpm + 5);
+      render();
+    });
+    tacmag.on_shape(render);
+    render();
+    return { state: () => ({ bpm, beat }) };
+  }
+
+  const api = { tresEnRaya, intelliLamp, letras,
+    reloj, temporizador, dado, semaforo, dibujo, simon, metronomo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.TacMagCoordinatedApps = api;
 })(typeof window !== 'undefined' ? window : globalThis);
