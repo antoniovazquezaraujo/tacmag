@@ -41,7 +41,12 @@ extern "C" {
 
 #define TACMAG_ID_BROADCAST 0u
 #define TACMAG_ID_UNASSIGNED 0u
-#define TACMAG_TTL_DEFAULT 16u
+/* 128 saltos: cubre el diámetro de cualquier malla que el maestro
+ * admite (TACMAG_MASTER_MAX_NODES = 128; una tira 1x100 o la
+ * diagonal de un 10x10, 18 saltos, ya no cabían en 16). La ruta por
+ * origen empaquetada a 2 bits/salto cabe en el payload de 48 B
+ * hasta ~156 saltos en la orden más ancha (BLINK/BREATHE). */
+#define TACMAG_TTL_DEFAULT 128u
 #define TACMAG_TTL_LINK_LOCAL 1u
 
 /* Flags (4 bits bajos del byte 0). */

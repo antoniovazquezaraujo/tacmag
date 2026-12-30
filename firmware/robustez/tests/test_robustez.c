@@ -788,26 +788,22 @@ int main(void)
         rsim_free(&sim);
     }
 
-    /* ---- Límite TTL: línea más larga que 16 saltos ---- */
+    /* ---- Alcance TTL 128: línea de 40 saltos (antes 16) ---- */
     {
         rsim_node_t *m;
         int before;
-        build_line(20, 1300);
-        rsim_step_ms(&sim, 8000);
+        build_line(40, 1300);
+        CHECK(wait_discovery(MASTER_ID, 41, 60000) >= 0);
         m = rsim_find(&sim, MASTER_ID);
         before = m->touches;
-        rsim_touch(&sim, slave_id(16, 0), true);
-        CHECK(wait_touch(MASTER_ID, before, 3000) >= 0);
-        before = m->touches;
-        rsim_touch(&sim, slave_id(17, 0), true);
-        rsim_step_ms(&sim, 1500);
-        CHECK(m->touches == before);
-        rsim_master_light(&sim, MASTER_ID, slave_id(20, 0),
+        rsim_touch(&sim, slave_id(40, 0), true);
+        CHECK(wait_touch(MASTER_ID, before, 10000) >= 0);
+        CHECK(m->last_touch_src == slave_id(40, 0));
+        rsim_master_light(&sim, MASTER_ID, slave_id(40, 0),
                           255, 0, 0, 255);
-        rsim_step_ms(&sim, 1500);
-        CHECK(led_is(slave_id(20, 0), 0, 0, 0));
-        printf("MEDIDA TTL 16: salto 16 alcanza, 17+ no (forma %d)\n",
-               shape_count(MASTER_ID));
+        CHECK(wait_led(slave_id(40, 0), 96, 0, 0, 10000) >= 0);
+        printf("MEDIDA TTL 128: salto 40 alcanza en ambos sentidos "
+               "(forma %d)\n", shape_count(MASTER_ID));
         rsim_free(&sim);
     }
 

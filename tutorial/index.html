@@ -340,7 +340,16 @@ function createCoordinator(options) {
   return {
     tacmag,
     setPixels(next) {
+      const previous = new Map(pixels.map((p) => [p.id, p]));
       pixels = (next || []).map((p) => ({ ...p }));
+      // Píxel retirado con el dedo puesto: sintetizar su soltar.
+      const present = new Set(pixels.map((p) => p.id));
+      for (const [id, entry] of [...pressed]) {
+        if (present.has(id)) continue;
+        pressed.delete(id);
+        const pixel = previous.get(id);
+        if (pixel) for (const fn of handlers.release) fn({ ...pixel }, nowMs - entry.startMs);
+      }
       const s = shape();
       for (const fn of handlers.shape) fn(s);
     },
@@ -880,9 +889,11 @@ if (typeof document !== 'undefined') {
     const pixel = pixels.find((p) => p.x === x && p.y === y);
     if (!pixel || !coordinator) return;
     if (pressedId === pixel.id) return;
-    if (pressedId != null) coordinator.release(pressedId);
+    // Deslizar: pulsar el siguiente antes de soltar el anterior.
+    const previousId = pressedId;
     pressedId = pixel.id;
     coordinator.touch(pixel.id);
+    if (previousId != null) coordinator.release(previousId);
   }
   function releasePressed() {
     if (pressedId != null && coordinator) coordinator.release(pressedId);

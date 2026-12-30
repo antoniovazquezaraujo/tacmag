@@ -453,6 +453,11 @@ void tacmag_lua_host_release(tacmag_lua_host_t *host, uint32_t id)
         tacmag_sim_touch(&host->sim, id, false);
 }
 
+void tacmag_lua_host_remove(tacmag_lua_host_t *host, uint32_t id)
+{
+    tacmag_sim_remove(&host->sim, id);
+}
+
 void tacmag_lua_host_led(tacmag_lua_host_t *host, uint32_t id,
                          uint8_t *r, uint8_t *g, uint8_t *b)
 {

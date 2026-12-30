@@ -54,7 +54,7 @@ origen, no el vecino físico por el que llega). `0x08` reservado.
 
 | Tipo | Nombre | Dirección | TTL típico | Payload |
 | ---: | --- | --- | ---: | --- |
-| `0x01` | `HELLO` | cualquiera → vecinos (maestro: anuncio reenviado) | 1 (maestro 16) | rol (0 esclavo, 1 maestro, 2 USB), versión FW mayor/menor, máscara de vecinos |
+| `0x01` | `HELLO` | cualquiera → vecinos (maestro: anuncio reenviado) | 1 (maestro 128) | rol (0 esclavo, 1 maestro, 2 USB), versión FW mayor/menor, máscara de vecinos |
 | `0x02` | `HEARTBEAT` | cualquiera → vecinos | 1 | uptime s (u32 LE), máscara de vecinos |
 | `0x03` | `ACK` | vecino → vecino | 1 | secuencia confirmada (u16 LE), origen confirmado (u32 LE) |
 | `0x04` | `NEIGHBOR` | esclavo → maestro | 16 | lado (0 N, 1 E, 2 S, 3 O), conectado 0/1, id del vecino (u32 LE) |
@@ -74,7 +74,7 @@ origen, no el vecino físico por el que llega). `0x08` reservado.
 
 1. Al arrancar, cada esclavo envía `HELLO` por los cuatro lados y luego
    cada 5 s; `HEARTBEAT` cada 1 s. Ambos con TTL 1: no se reenvían. El
-   `HELLO` del maestro es un anuncio del coordinador con TTL 16 que sí
+   `HELLO` del maestro es un anuncio del coordinador con TTL 128 que sí
    se reenvía (con flag `0x04`), para que lo aprendan nodos lejanos.
 2. Solo una trama de enlace local sin flag de reenviada
    (`HELLO`/`HEARTBEAT`/`ACK`) marca ese lado como ocupado por el `src`
@@ -109,9 +109,17 @@ origen, no el vecino físico por el que llega). `0x08` reservado.
   una copia tardía no reaplica una orden vieja, pero sí se re-ACKa. La
   secuencia se siembra al boot para no reutilizar `(src, seq)` tras un
   reinicio.
-- La deduplicación corta los bucles de la malla; el TTL (16 por defecto)
-  es la segunda red de seguridad. Una malla de más de 16 saltos de diámetro
-  necesitaría subirlo.
+- La deduplicación corta los bucles de la malla; el TTL (128 por
+  defecto, subido desde 16 el 2026-12-30) es la segunda red de
+  seguridad y cubre el diámetro de cualquier malla que el maestro
+  admite (128 nodos): una tira 1×100 o la diagonal de un 10×10
+  (18 saltos) ya no cabían en 16. La ruta por origen empaquetada a
+  2 bits/salto cabe en el payload de 48 B hasta ~156 saltos en la
+  orden más ancha. El coste es latencia, no alcance: a 19200
+  baudios cada salto añade ~10 ms, así que el extremo de una tira
+  larga responde en ~1 s; las órdenes dirigidas van por ruta BFS,
+  no inundando, y la caché de dedup (128 entradas, 10 s) sigue
+  acotando las inundaciones de broadcast.
 - Al reenviar se pone el flag de reenviada (`0x04`) y se **conserva**
   `ACK_REQUESTED`: el ACK es salto a salto (ver abajo). El destino del
   reenvío, por orden de preferencia: ruta por origen adjunta a la orden

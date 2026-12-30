@@ -243,6 +243,9 @@
     const canvas = new Map();
     const held = new Set();
     let brush = 1; // cian
+    let lastReleaseId = null;
+    let lastReleaseMs = -1000;
+    const SLIDE_GRACE_MS = 150; // soltar puede llegar antes que pulsar
     function render() {
       for (const pixel of tacmag.pixels()) {
         const { x, y } = localXY(tacmag, pixel);
@@ -254,7 +257,9 @@
     tacmag.on_touch((pixel) => {
       const { x, y } = localXY(tacmag, pixel);
       const key = `${x},${y}`;
-      const sliding = [...held].some((id) => id !== pixel.id);
+      const sliding = [...held].some((id) => id !== pixel.id)
+        || (lastReleaseId !== null && lastReleaseId !== pixel.id
+            && tacmag.now_ms() - lastReleaseMs <= SLIDE_GRACE_MS);
       if (sliding) {
         canvas.set(key, brush); // deslizando: pintar con el pincel
       } else {
@@ -264,7 +269,11 @@
       held.add(pixel.id);
       render();
     });
-    tacmag.on_release((pixel) => { held.delete(pixel.id); });
+    tacmag.on_release((pixel) => {
+      held.delete(pixel.id);
+      lastReleaseId = pixel.id;
+      lastReleaseMs = tacmag.now_ms();
+    });
     tacmag.on_long_touch(() => { canvas.clear(); render(); });
     tacmag.on_shape(render);
     render();

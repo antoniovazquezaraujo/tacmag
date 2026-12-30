@@ -110,6 +110,8 @@ typedef struct {
     struct {
         uint32_t id;         /* 0 = hueco libre */
         uint32_t start_ms;
+        int16_t x, y;        /* celda al pulsar: para sintetizar el
+                              * soltar si el píxel desaparece */
         bool long_fired;
     } pressed[TACMAG_MASTER_MAX_NODES];
     /* Temporizadores every/after: lista simple revisada en tick.

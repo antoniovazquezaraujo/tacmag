@@ -120,9 +120,14 @@ function applyTool(x, y) {
     const node = mesh.nodeAt(x, y);
     if (coordinator && node && node.powered) {
       if (touchedId !== node.id) {
-        releaseTouched();
+        // Deslizar: pulsar el siguiente ANTES de soltar el anterior,
+        // como hace un dedo real sobre dos sensores vecinos. Si se
+        // suelta primero, la app ve un toque nuevo y, p. ej., dibujo
+        // cicla el color en vez de pintar con el pincel.
+        const previousId = touchedId;
         coordinator.touch(node.id);
         touchedId = node.id;
+        if (previousId !== null) coordinator.release(previousId);
       }
     } else mesh.touchAt(x, y);
   } else if (tool === 'retirar') {

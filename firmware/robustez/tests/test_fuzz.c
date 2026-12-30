@@ -52,7 +52,7 @@ static size_t make_frame(uint8_t *wire, uint8_t type, uint32_t src,
 static bool same_as_reference(const tacmag_frame_t *fr)
 {
     return fr->type == TACMAG_MSG_TOUCH && fr->src == 0x2001u &&
-           fr->dst == 0x1000u && fr->seq == 42 && fr->ttl == 16 &&
+           fr->dst == 0x1000u && fr->seq == 42 && fr->ttl == TACMAG_TTL_DEFAULT &&
            fr->payload_len == 3 && fr->payload[0] == 5 &&
            fr->payload[1] == 42 && fr->payload[2] == 79;
 }
