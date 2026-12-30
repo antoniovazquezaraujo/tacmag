@@ -397,3 +397,87 @@ diseñar la carcasa habrá que escalonar cotas por orientación, miterar
 bolsillos o aceptar Ø4×2 N52 (5,4–6,6 N estimados) como compromiso.
 La fuerza real, la holgura imprimible y la resistencia de contacto
 siguen exigiendo impresión y medición.
+
+## Extracción de un píxel central (2026-12-30)
+
+Problema detectado por Antonio: en una malla grande, ¿cambiar un píxel
+central estropeado obliga a quitar toda una fila o columna? Con la
+geometría rígida anterior, **sí, era un problema real**:
+
+- **En vertical bloquea**: la lengüeta macho mide 3 mm de alto
+  (z de 2,0 a 5,0) y la ranura hembra tiene labio por arriba y por
+  abajo con solo 0,3 mm de holgura por lado. Levantar el píxel central
+  perpendicular al plano lo atasca a los 0,3 mm.
+- **En el plano también**: deslizar hacia el este extraería la
+  lengüeta oeste propia, pero clavaría más la lengüeta oeste del
+  vecino este en la ranura este propia; y simétrico en las cuatro
+  direcciones. Cada dirección la cierra la lengüeta opuesta.
+- **Pelando tampoco de forma fiable**: inclinar el centro hace que las
+  esquinas de las cuatro lengüetas/ranuras se acuñen entre sí; solo
+  saldría flexionando la malla vecina, con riesgo para contactos y
+  difusores. La versión bisagra tiene el mismo problema: la cuna
+  hembra está cerrada por abajo, así que el cilindro del vecino no
+  puede «hundirse» en la cuna propia al levantar el centro.
+
+### Solución: lengüeta y ranura a toda la altura
+
+La lengüeta macho y la ranura hembra pasan a ocupar **toda la altura**
+de la pieza (7 mm en el esclavo), como una cola de milano vista en
+planta: el encaje sigue alineando y guiando en el plano, pero ya no
+hay labio en z, así que el píxel central **desliza en vertical** y
+sale sin tocar a sus vecinos. Implementado en `cad/tacmag.scad` como
+variantes `rigido-extraible` (pareja) y `extraccion-central` (3×3 con
+el centro levantado `extract_lift` mm, validación visual); las
+variantes rígidas anteriores quedan intactas para comparar.
+
+Detalles del diseño extraíble:
+
+- Lengüeta de 11,6 mm de largo × 1,2 mm de saliente × 7 mm de alto,
+  con el chaflán de punta como guía de entrada; ranura de 1,9 mm de
+  profundidad abierta por arriba y por abajo, con bocas abocardadas
+  (+0,4 mm en los últimos 1,2 mm) para insertar a ciegas desde arriba.
+- **Pads hembra como tiras verticales a toda la altura**: al extraer,
+  la punta de cada pogo recorre su propio pad sin puentear al vecino
+  ni tocar el yugo de acero (que también va a toda la altura tras los
+  pads). El contacto eléctrico se mantiene los primeros ~3,5 mm de
+  levantamiento y luego se abre limpio; el protocolo ya tolera la
+  desaparición de un vecino. Aun así, cambiar en caliente debe
+  validarse eléctricamente (microcortes al deslizar).
+- **Registro en z**: ya no lo da un labio, lo dan los imanes Ø4×3
+  contra las placas de acero en D, que centran en z como un detente
+  magnético, más el apoyo si la malla va sobre mesa. La planitud
+  entre caras vecinas (objetivo ±0,3–0,5 mm) pasa a depender de esa
+  fuerza de centrado: a medir en prototipo. En panel vertical, la
+  fricción magnética por interfaz (μ·N ≈ 0,3 × 7 N ≈ 2 N) sobra
+  frente al peso de una pieza (~0,05 N).
+- **Fuerza de extracción estimada**: fricción de 4 interfaces
+  (4 × 6,8–8,3 N normales × μ 0,25–0,4 ≈ 7–13 N) más el arrastre de
+  20 pogo (≤0,25 N axiales cada uno, ≈1–1,5 N de fricción): del
+  orden de **8–15 N** tirando en vertical, sujetando la malla para
+  que no se levante entera. Es fuerza de mano razonable, pero la cara
+  superior queda a ras y no hay de dónde agarrar: hace falta una
+  vía de agarre (ventosa pequeña sobre el difusor, chaflán perimetral
+  superior que deje meter la uña entre piezas, o herramienta de
+  extracción). Queda como detalle a diseñar en la carcasa hueca.
+- **Precio a pagar**: la ranura abierta recoge más polvo y la lengüeta
+  del perímetro se ve a toda la altura; la pared lateral este/sur
+  queda reducida a los postes de esquina (la estructura la llevan
+  ellos y la pared interior tras el yugo); y el balanceo entre piezas
+  baja de ~14° teóricos a ~5° (la lengüeta alta se acuña antes al
+  inclinar), lo cual para una pantalla plana es incluso bueno, pero
+  hace la malla menos conformable. Separar una pieza del borde pasa
+  a ser levantarla en vertical en vez de pelarla.
+- Peso/coste: lengüeta y yugo a toda la altura añaden plástico y
+  chapa despreciables frente a imanes y pogo; no cambian imanes,
+  contactos ni interfaz eléctrica.
+
+Verificación con OpenSCAD real: la pareja extraíble y el 3×3 con el
+centro levantado renderizan sin error, y el volumen del 3×3 es
+exactamente 9× el volumen de un píxel extraíble (24.646,30 mm³) con
+el centro levantado 0, 2,5, 5 y 7 mm, es decir, solape cero con los
+vecinos en todo el recorrido de salida. La misma comprobación con la
+geometría anterior (centro levantado solo 1 mm) pierde 23,58 mm³ de
+volumen: la lengüeta ya está chocando con el labio de la ranura,
+como se esperaba. A validar físicamente: fuerza
+real de extracción, registro en z entre caras, desgaste de pads por
+el recorrido del pogo y agarre (ventosa/uña/herramienta).
