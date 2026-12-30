@@ -206,3 +206,25 @@ test('texto: ajuste exacto, paridad y recorte con alto menor que 5', () => {
   assert.deepEqual(litText(grid(11, 4), 'HI', 0),
     expectedFromRows(HI_ROWS.slice(1), 2, 0));
 });
+test('runtime coordinado: soltar con duración y toque largo', () => {
+  const runtime = createCoordinator({ pixels: grid(3, 3) });
+  const events = [];
+  runtime.tacmag.on_touch((p) => events.push(`press ${p.x},${p.y}`));
+  runtime.tacmag.on_release((p, ms) => events.push(`release ${p.x},${p.y} ${ms}`));
+  runtime.tacmag.on_long_touch((p, ms) => events.push(`long ${p.x},${p.y} ${ms}`));
+
+  runtime.tick(1000);
+  runtime.touch('p-0-0');
+  runtime.tick(1120);
+  runtime.release('p-0-0');
+  assert.deepEqual(events, ['press 0,0', 'release 0,0 120']);
+
+  runtime.touch('p-2-2');
+  runtime.tick(1600); // 480 ms: aún no
+  assert.equal(events.filter((e) => e.startsWith('long')).length, 0);
+  runtime.tick(1800); // 680 ms sin soltar: toque largo, una vez
+  runtime.tick(2600);
+  assert.deepEqual(events.filter((e) => e.startsWith('long')), ['long 2,2 680']);
+  runtime.release('p-2-2');
+  assert.equal(events.at(-1), 'release 2,2 1480');
+});

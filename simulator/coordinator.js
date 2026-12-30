@@ -19,7 +19,9 @@
     // de pantalla; se anuncian aparte (docs/modulos.md).
     let modules = (opts.modules || []).map((mod) => ({ ...mod }));
     let power = { level: null, charging: true, ...(opts.power || {}) };
-    const handlers = { touch: [], shape: [], neighbor: [], capability: [] };
+    const handlers = { touch: [], release: [], longTouch: [], shape: [], neighbor: [], capability: [] };
+    const LONG_TOUCH_MS = 600; // mismo umbral que el binding C
+    const pressed = new Map(); // id -> {startMs, longFired}
     const timers = [];
     let timerSeq = 0;
 
@@ -61,6 +63,8 @@
 
     const tacmag = {
       on_touch(fn) { handlers.touch.push(fn); },
+      on_release(fn) { handlers.release.push(fn); },
+      on_long_touch(fn) { handlers.longTouch.push(fn); },
       on_shape(fn) { handlers.shape.push(fn); },
       on_neighbor(fn) { handlers.neighbor.push(fn); },
       on_capability(fn) { handlers.capability.push(fn); },
@@ -182,7 +186,17 @@
       touch(pixelId) {
         const pixel = pixels.find((p) => p.id === pixelId);
         if (!pixel) return false;
+        pressed.set(pixelId, { startMs: nowMs, longFired: false });
         for (const fn of handlers.touch) fn({ ...pixel });
+        return true;
+      },
+      release(pixelId) {
+        const pixel = pixels.find((p) => p.id === pixelId);
+        if (!pixel) return false;
+        const entry = pressed.get(pixelId);
+        pressed.delete(pixelId);
+        const heldMs = entry ? nowMs - entry.startMs : 0;
+        for (const fn of handlers.release) fn({ ...pixel }, heldMs);
         return true;
       },
       neighbor(event) {
@@ -204,6 +218,15 @@
       },
       tick(nextNowMs) {
         nowMs = nextNowMs;
+        // Toque largo derivado: dispara con el dedo aún puesto.
+        for (const [id, entry] of pressed) {
+          if (entry.longFired || nowMs - entry.startMs < LONG_TOUCH_MS) continue;
+          entry.longFired = true;
+          const pixel = pixels.find((p) => p.id === id);
+          if (pixel) {
+            for (const fn of handlers.longTouch) fn({ ...pixel }, nowMs - entry.startMs);
+          }
+        }
         const due = timers.filter((timer) => timer.next <= nowMs);
         for (const timer of due) {
           if (timer.every > 0) timer.next = nowMs + timer.every;

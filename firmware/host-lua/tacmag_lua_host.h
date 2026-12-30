@@ -104,6 +104,8 @@ bool tacmag_lua_host_boot_from_store(tacmag_lua_host_t *host,
 void tacmag_lua_host_step(tacmag_lua_host_t *host, uint32_t ms);
 /* Toque en un esclavo (por el protocolo) o en el propio maestro. */
 void tacmag_lua_host_touch(tacmag_lua_host_t *host, uint32_t id);
+/* Soltar el dedo de ese píxel (TOUCH pulsado=0 por el protocolo). */
+void tacmag_lua_host_release(tacmag_lua_host_t *host, uint32_t id);
 /* Módulos de capacidad: inyecta HELLO extendido / POWER /
  * HEARTBEAT reales (reenviados, sin ocupar celda). Quitar el
  * módulo = dejar de anunciar y esperar la expiración (6 s). */
