@@ -16,7 +16,7 @@ probarla tocando sin hardware.
 | `temporizador.lua` | 7×6 | Cuenta atrás con barra y alarma | Izquierda +30 s, derecha arranca/pausa |
 | `dado.lua` | 3×3 | Tira un dado con animación | Tirar |
 | `semaforo.lua` | 1×3 o 3×3 | Verde→ámbar→rojo en ciclo | Botón de peatón: acorta el verde |
-| `dibujo.lua` | cualquiera | Lienzo por celdas | Cicla el color de la celda |
+| `dibujo.lua` | cualquiera | Lienzo por celdas | Tocar cicla color/pincel, deslizar pinta, toque largo borra |
 | `simon.lua` | 2×2+ | Memoria de secuencia por cuadrantes | Empezar y repetir |
 | `metronomo.lua` | 7×5 | Péndulo, BPM y acento cada 4 | Izquierda −5 BPM, derecha +5 |
 
@@ -38,11 +38,11 @@ app sigue solo con luz, como manda la API.
    ruido del ADC/táctil) lo resolvería; el runtime JS del simulador
    ya tiene `tacmag.random(min, max)` y el binding C no, así que
    hoy las apps Lua y JS no pueden compartir ese código tal cual.
-3. **El toque no avisa al soltar.** Sin duración ni arrastre no hay
-   toque largo (borrar el lienzo, reset) ni pintar deslizando en
-   `dibujo.lua`: cada píxel se toca de uno en uno y el ciclo de
-   color es la única edición. El protocolo ya transporta soltar;
-   falta exponerlo en `on_touch` o un `on_release`.
+3. ~~**El toque no avisa al soltar.**~~ Resuelto: la API expone
+   `on_release(pixel, ms)` y `on_long_touch(pixel, ms)` (600 ms sin
+   soltar, derivado en el maestro) en el binding C y en el runtime
+   JS. `dibujo.lua` ya pinta deslizando con pincel y borra el
+   lienzo con toque largo.
 4. **Coordenadas JS absolutas.** En Lua los píxeles vienen relativos
    a la forma; en el simulador JS `pixel.x/y` y `pixel_at` son
    absolutos de la rejilla, así que el espejo JS convierte a local

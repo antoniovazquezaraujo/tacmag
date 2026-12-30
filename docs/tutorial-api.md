@@ -56,7 +56,12 @@ end)
 Qué pasa aquí:
 
 - `tacmag.on_touch(fn)` registra tu función. El maestro la llama cada
-  vez que alguien pulsa un píxel (al pulsar; soltar aún no avisa).
+  vez que alguien pulsa un píxel. El dedo tiene ciclo completo:
+  `tacmag.on_release(fn)` avisa al soltar, con la duración en ms como
+  segundo argumento, y `tacmag.on_long_touch(fn)` dispara cuando el
+  dedo lleva 600 ms sin soltar (sin esperar a que suelte), una sola
+  vez por pulsación. Deslizar es pulsar el píxel siguiente sin haber
+  soltado el anterior: así pinta `dibujo.lua` y borra con toque largo.
 - `pixel` es una tabla `{id, x, y, type}`: identidad única de la
   pieza y su celda actual en la malla. El `id` es de la pieza física:
   si la mueves de sitio, sigue siendo ella pero cambia su `x,y`.

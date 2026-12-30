@@ -241,6 +241,8 @@
   function dibujo(tacmag) {
     const palette = [null, '#22d3ee', '#f472b6', '#4ade80', '#f59e0b'];
     const canvas = new Map();
+    const held = new Set();
+    let brush = 1; // cian
     function render() {
       for (const pixel of tacmag.pixels()) {
         const { x, y } = localXY(tacmag, pixel);
@@ -252,9 +254,18 @@
     tacmag.on_touch((pixel) => {
       const { x, y } = localXY(tacmag, pixel);
       const key = `${x},${y}`;
-      canvas.set(key, ((canvas.get(key) || 0) + 1) % palette.length);
+      const sliding = [...held].some((id) => id !== pixel.id);
+      if (sliding) {
+        canvas.set(key, brush); // deslizando: pintar con el pincel
+      } else {
+        canvas.set(key, ((canvas.get(key) || 0) + 1) % palette.length);
+        brush = canvas.get(key);
+      }
+      held.add(pixel.id);
       render();
     });
+    tacmag.on_release((pixel) => { held.delete(pixel.id); });
+    tacmag.on_long_touch(() => { canvas.clear(); render(); });
     tacmag.on_shape(render);
     render();
     return { state: () => ({ painted: [...canvas.values()].filter((v) => v > 0).length }) };
