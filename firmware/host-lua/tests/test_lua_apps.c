@@ -292,17 +292,17 @@ int main(void)
     tacmag_lua_host_step(&host, 100);
     tacmag_lua_host_destroy(&host);
 
-    /* --- Simon 2x2: repetir bien crece; fallar pone todo rojo --- */
+    /* --- Simon 2x2 juguete: reposo negro, luz al pulsar, crece; fallo rojo breve --- */
     grid(&host, 2, 2, 0, 0);
     CHECK(tacmag_lua_host_load_file(&host, "../../simulator/lua/simon.lua"));
     tacmag_lua_host_step(&host, 300);
     {
-        /* Modo atracción: sin tocar, un cuadrante luce y va rotando. */
+        /* Atracción: destello, negro, destello del siguiente. */
         int attract_first = simon_flash(&host);
         CHECK(attract_first >= 1 && attract_first <= 4);
-        tacmag_lua_host_step(&host, 500);
-        CHECK(simon_flash(&host) != 0);
-        CHECK(simon_flash(&host) != attract_first);
+        simon_wait_dim(&host);
+        CHECK(simon_flash(&host) == 0); /* reposo en negro */
+        CHECK(simon_wait_flash(&host) != attract_first);
     }
     touch_at(&host, 0, 0, 0, 0); /* empieza */
     tacmag_lua_host_release(&host, MASTER);
@@ -316,6 +316,15 @@ int main(void)
         tacmag_lua_host_step(&host, 500); /* fin de playback -> input */
         touch_at(&host, cells[first - 1][0], cells[first - 1][1], 0, 0);
         tacmag_lua_host_step(&host, 300);
+        /* Pulsado: su cuadrante luce y se mantiene encendido. */
+        CHECK(simon_flash(&host) == first);
+        tacmag_lua_host_release(&host,
+            (cells[first - 1][0] == 0 && cells[first - 1][1] == 0)
+                ? MASTER
+                : id_at(cells[first - 1][0], cells[first - 1][1]));
+        tacmag_lua_host_step(&host, 100);
+        /* Soltado: todo el panel en negro antes de la ronda 2. */
+        CHECK(simon_flash(&host) == 0);
         /* Ronda 2: el primer destello repite el de la ronda 1. */
         CHECK(simon_wait_flash(&host) == first);
     }
@@ -333,9 +342,17 @@ int main(void)
         simon_wait_dim(&host);
         tacmag_lua_host_step(&host, 500);
         touch_at(&host, cells[wrong - 1][0], cells[wrong - 1][1], 0, 0);
-        tacmag_lua_host_step(&host, 400);
+        tacmag_lua_host_step(&host, 300);
+        CHECK(simon_flash(&host) == wrong); /* luce mientras se pulsa */
+        tacmag_lua_host_release(&host,
+            (cells[wrong - 1][0] == 0 && cells[wrong - 1][1] == 0)
+                ? MASTER
+                : id_at(cells[wrong - 1][0], cells[wrong - 1][1]));
+        tacmag_lua_host_step(&host, 200);
         led_at(&host, 1, 1, 0, 0, &r, &g, &b);
-        CHECK(r > g && r > 40); /* fallo: todo rojo */
+        CHECK(r > g && r > 40); /* fallo al soltar: todo rojo */
+        tacmag_lua_host_step(&host, 800);
+        CHECK(simon_flash(&host) == 0); /* y vuelta a negro, no fijo */
     }
     tacmag_lua_host_destroy(&host);
 
