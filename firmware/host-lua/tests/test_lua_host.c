@@ -260,6 +260,40 @@ int main(void)
     }
     tacmag_lua_host_destroy(&host);
 
+    /* --- Soltar y toque largo: on_release / on_long_touch --- */
+    grid(&host, 3, 3, 1, 1);
+    CHECK(tacmag_lua_host_load_string(&host, "soltar",
+        "tacmag.on_touch(function(p) tacmag.log('press '..p.x..','..p.y) end)\n"
+        "tacmag.on_release(function(p, ms) tacmag.log('release '..p.x..','..p.y..' '..ms) end)\n"
+        "tacmag.on_long_touch(function(p, ms) tacmag.log('long '..p.x..','..p.y..' '..ms) end)"));
+    tacmag_lua_host_step(&host, 100);
+    /* Toque corto en esclavo: press y release con duración breve. */
+    tacmag_lua_host_touch(&host, id_at(0, 0));
+    tacmag_lua_host_step(&host, 120);
+    tacmag_lua_host_release(&host, id_at(0, 0));
+    tacmag_lua_host_step(&host, 120);
+    CHECK(strstr(host.log_history, "press 0,0") != NULL);
+    CHECK(strstr(host.log_history, "release 0,0") != NULL);
+    CHECK(strstr(host.log_history, "long") == NULL);
+    /* Toque largo: dispara a los 600 ms SIN soltar, una sola vez. */
+    tacmag_lua_host_touch(&host, id_at(2, 2));
+    tacmag_lua_host_step(&host, 500);
+    CHECK(strstr(host.log_history, "long 2,2") == NULL);
+    tacmag_lua_host_step(&host, 400);
+    CHECK(strstr(host.log_history, "long 2,2") != NULL);
+    tacmag_lua_host_step(&host, 800);
+    {
+        const char *first = strstr(host.log_history, "long 2,2");
+        CHECK(first && strstr(first + 1, "long 2,2") == NULL);
+    }
+    tacmag_lua_host_release(&host, id_at(2, 2));
+    tacmag_lua_host_step(&host, 150);
+    CHECK(strstr(host.log_history, "release 2,2") != NULL);
+    /* Soltar sin pulsar antes no rompe nada. */
+    tacmag_lua_host_release(&host, id_at(0, 2));
+    tacmag_lua_host_step(&host, 100);
+    tacmag_lua_host_destroy(&host);
+
     printf("test_lua_host: %d checks, %d fallos\n", checks, failures);
     return failures ? 1 : 0;
 }

@@ -57,6 +57,9 @@ extern "C" {
 #define TACMAG_LUA_MAX_TIMER_MS           (7u * 24u * 3600u * 1000u)
 #define TACMAG_LUA_MAX_SCRIPT_BYTES       (64u * 1024u)
 #define TACMAG_LUA_MAX_LOG_CHARS          240u
+/* Toque largo: on_long_touch dispara una vez por pulsación cuando
+ * el dedo lleva este tiempo sin soltar (derivado en el maestro). */
+#define TACMAG_LUA_LONG_TOUCH_MS          600u
 
 /* Capacidades que una app puede declarar en su manifiesto. */
 enum {
@@ -96,9 +99,19 @@ typedef struct {
     tacmag_lua_limits_t limits;
     uint16_t granted_capabilities;
     int touch_ref;       /* LUA_NOREF si la app no registró handler */
+    int release_ref;
+    int long_touch_ref;
     int shape_ref;
     int capability_ref;
-    uint8_t touch_strikes, shape_strikes, capability_strikes;
+    uint8_t touch_strikes, release_strikes, long_touch_strikes;
+    uint8_t shape_strikes, capability_strikes;
+    /* Dedos actualmente pulsados: para duración al soltar y para
+     * derivar el toque largo en tick sin esperar a soltar. */
+    struct {
+        uint32_t id;         /* 0 = hueco libre */
+        uint32_t start_ms;
+        bool long_fired;
+    } pressed[TACMAG_MASTER_MAX_NODES];
     /* Temporizadores every/after: lista simple revisada en tick.
      * repeat distingue every de after (period_ms=0 ya no es
      * centinela: every(0) es error, no un after encubierto). */

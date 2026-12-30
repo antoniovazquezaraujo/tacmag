@@ -330,6 +330,20 @@ static int l_on_touch(lua_State *lua)
     return register_handler(lua, &app->touch_ref, &app->touch_strikes);
 }
 
+static int l_on_release(lua_State *lua)
+{
+    tacmag_lua_app_t *app = app_of(lua);
+    return register_handler(lua, &app->release_ref,
+                            &app->release_strikes);
+}
+
+static int l_on_long_touch(lua_State *lua)
+{
+    tacmag_lua_app_t *app = app_of(lua);
+    return register_handler(lua, &app->long_touch_ref,
+                            &app->long_touch_strikes);
+}
+
 static int l_on_shape(lua_State *lua)
 {
     tacmag_lua_app_t *app = app_of(lua);
@@ -783,6 +797,8 @@ static int l_unavailable(lua_State *lua)
 
 static const luaL_Reg tacmag_funcs[] = {
     {"on_touch", l_on_touch},
+    {"on_release", l_on_release},
+    {"on_long_touch", l_on_long_touch},
     {"on_shape", l_on_shape},
     {"on_capability", l_on_capability},
     {"every", l_every},
@@ -825,20 +841,90 @@ static void note_strike(tacmag_lua_app_t *app, int *ref,
     }
 }
 
+/* Dedos pulsados: seguimiento para duración y toque largo. */
+static unsigned pressed_slot(tacmag_lua_app_t *app, uint32_t id,
+                             bool create)
+{
+    unsigned i, free_slot = TACMAG_MASTER_MAX_NODES;
+    for (i = 0; i < TACMAG_MASTER_MAX_NODES; i++) {
+        if (app->pressed[i].id == id)
+            return i;
+        if (!app->pressed[i].id && free_slot == TACMAG_MASTER_MAX_NODES)
+            free_slot = i;
+    }
+    return create ? free_slot : TACMAG_MASTER_MAX_NODES;
+}
+
+static void call_pixel_handler(tacmag_lua_app_t *app, int *ref,
+                               uint8_t *strikes, const char *what,
+                               const tacmag_master_node_t *pixel,
+                               bool with_held, uint32_t held_ms)
+{
+    int result;
+    if (*ref == LUA_NOREF || !event_reserve_ok(app))
+        return;
+    push_pixel(app->lua, app->master, pixel);
+    if (with_held)
+        lua_pushinteger(app->lua, (lua_Integer)held_ms);
+    result = call_ref(app, *ref, with_held ? 2 : 1);
+    note_strike(app, ref, strikes, result, what);
+}
+
 static void cb_touch(void *ctx, const tacmag_master_node_t *pixel,
                      bool pressed, uint16_t held_ms)
 {
     tacmag_lua_app_t *app = (tacmag_lua_app_t *)ctx;
-    int result;
-    (void)held_ms;
-    if (!pressed || app->touch_ref == LUA_NOREF)
-        return; /* la API v0 avisa al pulsar; soltar, a decidir */
-    if (!event_reserve_ok(app))
+    uint32_t now = app->master->hal.now_ms(app->master->hal.ctx);
+    unsigned slot = pressed_slot(app, pixel->id, pressed);
+    if (pressed) {
+        if (slot < TACMAG_MASTER_MAX_NODES) {
+            app->pressed[slot].id = pixel->id;
+            app->pressed[slot].start_ms = now;
+            app->pressed[slot].long_fired = false;
+        }
+        call_pixel_handler(app, &app->touch_ref, &app->touch_strikes,
+                           "on_touch", pixel, false, 0);
+    } else {
+        /* Duración: la que mide el esclavo si la manda; si no
+         * (held_ms=0), la que ha visto el maestro desde el pulsar. */
+        uint32_t held = held_ms;
+        if (!held && slot < TACMAG_MASTER_MAX_NODES)
+            held = now - app->pressed[slot].start_ms;
+        if (slot < TACMAG_MASTER_MAX_NODES)
+            app->pressed[slot].id = 0;
+        call_pixel_handler(app, &app->release_ref,
+                           &app->release_strikes, "on_release",
+                           pixel, true, held);
+    }
+}
+
+/* Toque largo derivado en el maestro: dispara en tick, con el
+ * dedo aún puesto, una sola vez por pulsación. */
+static void check_long_touches(tacmag_lua_app_t *app, uint32_t now_ms)
+{
+    unsigned i;
+    if (app->long_touch_ref == LUA_NOREF)
         return;
-    push_pixel(app->lua, app->master, pixel);
-    result = call_ref(app, app->touch_ref, 1);
-    note_strike(app, &app->touch_ref, &app->touch_strikes, result,
-                "on_touch");
+    for (i = 0; i < TACMAG_MASTER_MAX_NODES; i++) {
+        uint32_t id = app->pressed[i].id;
+        uint32_t held;
+        unsigned n;
+        if (!id || app->pressed[i].long_fired)
+            continue;
+        held = now_ms - app->pressed[i].start_ms;
+        if (held < TACMAG_LUA_LONG_TOUCH_MS)
+            continue;
+        app->pressed[i].long_fired = true;
+        for (n = 0; n < TACMAG_MASTER_MAX_NODES; n++) {
+            const tacmag_master_node_t *node = &app->master->nodes[n];
+            if (node->used && node->id == id) {
+                call_pixel_handler(app, &app->long_touch_ref,
+                                   &app->long_touch_strikes,
+                                   "on_long_touch", node, true, held);
+                break;
+            }
+        }
+    }
 }
 
 static void cb_shape(void *ctx, const tacmag_shape_t *shape)
@@ -960,6 +1046,8 @@ tacmag_lua_app_t *tacmag_lua_app_create_with_limits(
     app->limits = normalize_limits(limits_in);
     app->granted_capabilities = TACMAG_APP_CAP_ALL;
     app->touch_ref = LUA_NOREF;
+    app->release_ref = LUA_NOREF;
+    app->long_touch_ref = LUA_NOREF;
     app->shape_ref = LUA_NOREF;
     app->capability_ref = LUA_NOREF;
     for (i = 0; i < TACMAG_LUA_MAX_TIMERS; i++)
@@ -1125,6 +1213,7 @@ void tacmag_lua_app_tick(tacmag_lua_app_t *app, uint32_t now_ms)
     uint32_t tick_used = 0;
     if (!app)
         return;
+    check_long_touches(app, now_ms);
     for (i = 0; i < TACMAG_LUA_MAX_TIMERS; i++) {
         if (!app->timers[i].used)
             continue;

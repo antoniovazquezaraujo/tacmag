@@ -9,15 +9,24 @@ API que implementa `tacmag_lua.c` sobre la lógica portable de
 ## Eventos
 
 ```lua
-tacmag.on_touch(function(pixel) end)        -- pixel = {id,x,y,type}
+tacmag.on_touch(function(pixel) end)        -- al pulsar; pixel = {id,x,y,type}
+tacmag.on_release(function(pixel, ms) end)  -- al soltar; ms = duración
+tacmag.on_long_touch(function(pixel, ms) end) -- 600 ms sin soltar, una vez
 tacmag.on_shape(function(shape) end)        -- {width,height,count,is_rectangle}
 tacmag.on_capability(function(cap, present) end) -- "sound"|"radio"|"battery"
 tacmag.every(ms, function() end)
 tacmag.after(ms, function() end)
 ```
 
-`on_touch` avisa al pulsar. Avisar también al soltar (con duración)
-queda por decidir; el protocolo ya transporta ambas cosas.
+El dedo tiene ciclo completo: `on_touch` al pulsar, `on_release`
+al soltar con la duración en ms (la que mide el esclavo, o la que
+ha visto el maestro si el esclavo no la manda) y `on_long_touch`
+cuando lleva 600 ms pulsado sin soltar — dispara en el tick del
+maestro, con el dedo aún puesto, una sola vez por pulsación.
+Deslizar el dedo es la secuencia natural: pulsar en un píxel,
+pulsar en el siguiente sin haber soltado el anterior, soltar el
+anterior; `dibujo.lua` pinta así con pincel y borra con toque
+largo. El runtime JS del simulador imita los tres eventos.
 
 Temporizadores: máximo 16, `every` con periodo ≥10 ms, plazos
 hasta 7 días; `after(0)` dispara en el siguiente tick. Un
