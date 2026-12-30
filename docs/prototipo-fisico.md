@@ -1,205 +1,208 @@
-# Prototipo físico TacMag: dos piezas con ESP32-C3
+# Prototipo físico TacMag: CH32V203 + Pico 2, rígido primero
 
-Objetivo: dejar todo preparado para que, cuando lleguen las placas, la
-primera prueba sea cablear y grabar, no diseñar. Prototipo feo y grande:
-dos placas ESP32-C3 SuperMini (o equivalentes), un LED WS2812B y un sensor
-táctil por pieza, unidos por cables que simulan un lado de contactos
-`+ D GND D +`. Sin imanes ni carcasa hasta que el enlace funcione.
+Actualizado 2026-12-29. Objetivo: validar con placas de desarrollo y
+cables, antes de carcasa e imanes, que las piezas elegidas hacen lo que
+el diseño promete. Prototipo feo y grande; la miniaturización a 2×2 cm
+viene después con PCB a medida.
 
-Decisiones ya tomadas que esto respeta: mismo chip para maestro y
-esclavos (ESP32-C3), maestro coordina y mantiene el estado global,
-esclavos con firmware fijo, sin maestro/USB el fragmento queda apagado,
-funciona desde un píxel, tres en raya sí y ajedrez aparcado.
+Decisiones que esto respeta:
 
-## Hallazgo importante: el ESP32-C3 no tiene tacto capacitivo propio
+- **Esclavo CH32V203C8T6**: TouchKey capacitivo integrado, 4 USART,
+  sin radio, ~0,47 $ el chip. Firmware fijo de nodo.
+- **Maestro RP2354A** en producto; prototipo con **Pico 2** (RP2350,
+  520 KB RAM, flash externa): ejecuta la aplicación Lua y mantiene el
+  estado global. Sin radio ni batería integradas (módulos externos).
+- **Mecánica rígida primero**: macho norte/oeste, hembra este/sur,
+  orientación fija, píxeles pegados. La bisagra giratoria, después.
+- Sin USB ni batería encendida, el fragmento queda apagado: no se
+  enciende ni responde al toque.
+- Funciona desde un píxel (maestro solo = lamparita); tres en raya sí,
+  ajedrez aparcado.
 
-A diferencia del ESP32 clásico, S2 y S3, el ESP32-C3 **no lleva periférico
-de sensor táctil capacitivo**; `touchRead()` no existe para él. Opciones:
+Lista de compra y fases: `presupuesto-prototipo.md`. Elección de chips
+y fuentes: `microcontroladores.md`. Mecánica rígida/bisagra:
+`peso-y-mecanica.md`.
 
-1. **Módulo táctil externo tipo TTP223 por píxel** (elegido para el
-   prototipo): barato, salida digital, funciona a través de plástico fino.
-   Se alimenta a **3,3 V** para que su salida sea lógica de 3,3 V.
-2. Medida capacitiva por software con ADC y resistencia grande: posible,
-   pero frágil y sensible a ruido del LED y de la alimentación.
-3. Cambiar de chip (S3 tiene tacto, pero es más grande/caro y rompe la
-   decisión de mismo chip barato).
+## Qué cambia respecto al prototipo ESP32-C3 anterior
 
-Consecuencia para el producto: cada píxel llevaría un chip táctil extra
-(TTP223 o similar, céntimos en volumen, pero ocupa sitio en 2×2 cm) o hay
-que reabrir la elección de microcontrolador. A decidir con datos del
-prototipo: si el TTP223 responde bien a través del difusor, el coste es
-asumible.
+- Ya **no hace falta TTP223 por píxel**: el CH32V203 trae TouchKey. Solo
+  quedan 2–3 TTP223 como respaldo para el tacto del maestro.
+- Ya no es el mismo chip en maestro y esclavos: dos firmware (nodo
+  CH32 en C/RISC-V y maestro RP2350 con Lua), dos herramientas
+  (WCH-LinkE/MounRiver o gcc RISC-V; Pico SDK).
+- El esclavo tiene **un UART hardware por vecino** (4 USART): no hay
+  que bit-banguear cuatro lados como en el plan C3, si el pinmux deja
+  sacar los 4 USART a la vez junto a TouchKey y LED (a verificar).
+- El maestro pierde el tacto integrado: hay que probar detección
+  capacitiva por software en el RP2350 (carga/descarga GPIO+ADC) o
+  TTP223 solo en él.
 
-## Mapa de pines (ESP32-C3 SuperMini)
+## Asignación de funciones a verificar en el pinmux
 
-La SuperMini expone 13 GPIO (0–10, 20, 21) más `5V`, `GND` y `3V3`. El USB
-nativo va por GPIO18/19 y no sale al borde. Pines a evitar:
+No fijar pines hasta contrastar datasheet y placa concreta (WeAct
+BluePill Plus CH32V203C8T6 y Pico 2). Funciones necesarias:
 
-- **GPIO2, GPIO8, GPIO9**: strapping, se leen al reset. GPIO9 bajo al
-  arrancar entra en modo descarga; GPIO8 además suele llevar el LED azul
-  de la placa; GPIO2 debe estar alto al reset. Nada de contactos de vecino
-  ni sensores que puedan tirar de ellos durante el arranque.
-- **GPIO18/19**: USB nativo (grabación y consola). No tocar.
-- **GPIO20/21**: UART0 (consola y grabación por serie). Reservados para
-  depurar; el chip escupe mensajes de arranque por GPIO21.
-- **GPIO11–17**: flash interna en los módulos con flash en el encapsulado.
-  No usar.
-- **GPIO4–7**: JTAG. Se pueden usar si la depuración se hace por USB
-  Serial/JTAG, como será el caso. Si algún día hace falta JTAG externo,
-  hay que reasignar.
+### Esclavo CH32V203C8T6
 
-Asignación propuesta (en `firmware/esp32c3-node/tacmag_config.h`):
+| Función | Necesidad | A verificar |
+| --- | --- | --- |
+| Vecino norte/este/sur/oeste | 4 USART, half-duplex 1 hilo por lado si el USART lo soporta (modo single-wire/open-drain) o TX+RX unidos con resistencia | Que los 4 USART coexistan con TouchKey, LED y USB; niveles y pull-ups |
+| Toque | 1 canal TouchKey a electrodo de cobre bajo difusor | Canal libre tras asignar USART; sensibilidad tras 1–3 mm de plástico |
+| LED | WS2812B (timer/DMA o bit-bang) o RGB PWM | Que no rompa la recepción USART (interrupciones) |
+| Depuración | WCH-LinkE (SWD-like de WCH) + USB si queda libre | Pines de depuración no robados por vecinos |
+| Energía | Medida de raíl por ADC (opcional) | Divisor y canal ADC libre |
 
-| Función | GPIO | Notas |
-| --- | ---: | --- |
-| LED WS2812B (DIN) | 10 | pin libre sin funciones especiales |
-| Toque (salida TTP223) | 3 | ADC1 por si se prueba medida analógica |
-| Vecino norte (datos) | 6 | open-drain emulado + pull-up externo |
-| Vecino este (datos) | 7 | idem |
-| Vecino sur (datos) | 0 | idem |
-| Vecino oeste (datos) | 1 | idem |
-| Medida raíl 5 V (opcional) | 4 | ADC1 con divisor resistivo |
-| Reserva | 5 | ADC2/JTAG; no usar para analógico fiable |
+### Maestro Pico 2 (RP2350)
 
-Incertidumbres a verificar con la placa concreta que llegue:
-
-- Las SuperMini son clones de muchos fabricantes: confirmar serigrafía,
-  pin del LED azul y que `5V` es entrada/salida de VBUS sin diodo que
-  impida alimentar la placa desde el pin `5V`.
-- Corriente máxima del regulador de 3,3 V de la placa (suele ser un
-  regulador pequeño): el esclavo se alimenta por `5V` y usa su propio
-  regulador; no alimentar esclavos desde el `3V3` del maestro.
-- Si el clon expone GPIO20/21 como TX/RX y si la grabación por USB-C
-  funciona con "USB CDC On Boot" activado.
-- Tensión real del pin `5V` cuando la placa se alimenta por USB (caída en
-  el cable y en cualquier diodo de protección).
+| Función | Necesidad | A verificar |
+| --- | --- | --- |
+| Vecinos | PIO para 4 enlaces serie half-duplex (o UART hardware + PIO) | PIO suficiente junto a WS2812 |
+| Toque propio | GPIO+ADC por software (electrodo + resistencia ~1 MΩ) o TTP223 | Fiabilidad tras difusor, falsos toques, ruido del LED |
+| LED | WS2812B por PIO | — |
+| Lua | Intérprete + API `tacmag` en sandbox, apps en flash | Tamaño, heap por app, límites de instrucciones |
+| USB | Instalación de apps y consola | Convivencia con alimentación de esclavos |
 
 ## Alimentación y protección
 
-- Raíl común de **5 V** entre piezas (contactos `+` duplicados) y masa
-  común. Cada placa regula sus 3,3 V localmente. El WS2812B se alimenta
-  también a 5 V; su entrada de datos acepta lógica de 3,3 V en la práctica
-  (a verificar: la hoja de datos pide 0,7·VDD ≈ 3,5 V; si un LED concreto
-  falla, bajar su alimentación a ~4,5 V con un diodo o usar un conversor
-  de nivel).
-- El maestro se alimenta por USB-C. El esclavo recibe 5 V del maestro por
-  el cable de unión. **No conectar el USB del esclavo a la vez** en la
-  primera prueba: dos fuentes de 5 V en paralelo pueden pelearse y
-  realimentar el puerto del ordenador.
-- Protección mínima por pieza: fusible rearmable (polyfuse) de ~500 mA en
-  la entrada de 5 V del esclavo, condensador de 100 µF + 100 nF cerca del
-  LED, resistencia serie de 330 Ω en DIN del WS2812B.
-- Datos de vecino: pull-up de 4,7 kΩ a 3,3 V en cada lado y resistencia
-  serie de 100–220 Ω entre el GPIO y el contacto. La serie limita la
-  corriente si un contacto toca donde no debe y da algo de protección ESD;
-  los contactos expuestos se tocan con los dedos.
-- Ojo con la **realimentación por los datos**: si una pieza sin energía
-  queda unida a otra encendida, los pull-ups y las protecciones internas
-  del GPIO pueden alimentar parcialmente su raíl de 3,3 V. Con la
-  resistencia serie el efecto se limita, pero hay que comprobar que una
-  pieza sin maestro no se enciende "a medias" ni responde: es una regla
-  del producto, no solo un detalle eléctrico.
-- Corriente del LED: un WS2812B a blanco máximo ronda 60 mA. El firmware
-  limita el brillo a 96/255 por defecto. Con cinco piezas y brillo alto, el
-  USB del ordenador (500 mA) se queda corto: usar cargador de 5 V/2 A o
-  fuente con límite de corriente para las pruebas de alimentación.
+- Raíl común de **5 V** entre piezas (contactos `+` duplicados en el
+  borde `+ D GND D +`) y masa común; cada placa regula sus 3,3 V.
+  WS2812B a 5 V; su DIN acepta lógica de 3,3 V en la práctica (la hoja
+  pide ~3,5 V: si un LED falla, bajar su alimentación o conversor).
+- Maestro alimentado por USB; esclavos reciben 5 V del maestro por el
+  cable de unión. **No conectar el USB de un esclavo a la vez** que
+  recibe 5 V del maestro: dos fuentes en paralelo se pelean y pueden
+  realimentar el puerto del ordenador. Para grabar un esclavo con
+  WCH-LinkE, desconectarlo de la malla o acordar quién alimenta.
+- Protección mínima por esclavo: polyfuse ~500 mA en su entrada de 5 V,
+  100 µF + 100 nF cerca del LED, 330 Ω en serie con DIN.
+- Datos de vecino: pull-up 4,7 kΩ a 3,3 V por lado y serie 100–220 Ω
+  entre pin y contacto (limita corriente ante cortos/ESD en contactos
+  expuestos que se tocan con los dedos).
+- **Realimentación por datos**: una pieza sin energía unida a otra
+  encendida no debe encenderse «a medias» por los pull-ups/protecciones
+  del pin. Es regla de producto: comprobarlo explícitamente.
+- Un WS2812B a blanco máximo ~60 mA; limitar brillo por firmware. Con
+  5 piezas, el USB del ordenador (500 mA) se queda corto: cargador
+  5 V/2 A o fuente con límite de corriente.
 
-## Cableado paso a paso: dos piezas
+## Cableado de la primera prueba (1 maestro + 2 esclavos)
 
-Material por pieza: placa ESP32-C3 SuperMini, LED WS2812B (o un trozo de
-tira recortado), módulo TTP223, resistencias (330 Ω, 4× 4,7 kΩ,
-4× 100–220 Ω), condensadores (100 µF, 100 nF), polyfuse 500 mA (esclavo),
-cables.
+Por pieza: placa (Pico 2 o WeAct CH32V203), LED WS2812B, electrodo de
+cobre bajo lámina translúcida, resistencias/condensadores de arriba;
+polyfuse en cada esclavo.
 
-En cada pieza:
-
-1. `3V3` de la placa → VCC del TTP223. `GND` → GND del TTP223.
-   Salida del TTP223 → GPIO3.
-2. `5V` de la placa → VCC del WS2812B. `GND` → GND del WS2812B.
-   GPIO10 → resistencia 330 Ω → DIN del WS2812B.
-   Condensadores 100 µF y 100 nF entre VCC y GND del LED, cerca de él.
-3. Por cada lado de vecino que se vaya a usar (en la prueba de dos piezas,
-   un lado por placa): GPIO del lado → resistencia serie 100–220 Ω →
-   contacto `D`; y pull-up 4,7 kΩ entre ese GPIO y `3V3`.
-4. En el esclavo: el `5V` que llega del maestro entra a través del
-   polyfuse antes de llegar al pin `5V` de su placa.
-
-Unión entre maestro (lado este, GPIO7) y esclavo (lado oeste, GPIO1),
-simulando el borde `+ D GND D +`:
+Unión maestro↔esclavo simulando un borde `+ D GND D +` (tres cables
+bastan al principio; el `+` y el `D` duplicados se prueban con
+contactos físicos en la fase 2):
 
 | Maestro | Esclavo | Notas |
 | --- | --- | --- |
-| `5V` | `5V` (vía polyfuse) | los dos contactos `+` en el producto final |
-| GPIO7 vía serie | GPIO1 vía serie | datos `D`; en el producto, duplicado |
-| `GND` | `GND` | masa común, imprescindible |
+| 5 V (VBUS) | 5 V vía polyfuse | Alimentación del esclavo |
+| Pin vecino vía serie | Pin vecino vía serie | Datos `D`, pull-up 4,7 kΩ a 3,3 V en cada lado |
+| GND | GND | Masa común imprescindible |
 
-Solo tres cables para la primera prueba. El segundo `D` y el segundo `+`
-del borde simétrico se prueban cuando haya contactos físicos.
-
-Antes de conectar la alimentación: revisar con el multímetro que no hay
-cortocircuito entre `5V` y `GND` en ninguna pieza, y que el TTP223 está a
-3,3 V y no a 5 V.
+Antes de alimentar: multímetro entre 5 V y GND en cada pieza (sin
+corto), y revisar que ningún electrodo/LED está a 5 V por error.
 
 ## Firmware
 
-- `firmware/common/`: codec del protocolo v0 en C99 portable, con tests.
-- `firmware/esp32c3-node/`: sketch Arduino del nodo. Mismo código para
-  maestro y esclavo; el rol se fija con `TACMAG_IS_MASTER` en
-  `tacmag_config.h` antes de grabar cada placa.
-- El maestro actual es una demo mínima (toque en un esclavo → cambia su
-  color; toque en el maestro → cambia el suyo). Lua va encima después.
-- Detalles de compilación y qué no está verificado: `firmware/README.md`.
+- `firmware/common/`: codec del protocolo v0 en C99 portable con tests
+  (reutilizable en CH32 y RP2350).
+- Nodo esclavo CH32V203: a escribir (TouchKey, 4 USART, LED,
+  reenvío/deduplicación, animaciones primitivas). El sketch ESP32-C3
+  anterior queda como referencia histórica.
+- Maestro RP2350: Pico SDK + Lua sandbox + API `tacmag`; al principio,
+  demo mínima (toque en esclavo → cambia su color) y luego las apps
+  Lua de ejemplo (tres en raya, IntelliLamp, letras).
 
-## Plan de pruebas en orden
+## Plan de pruebas paso a paso
 
-1. **Una placa sola, sin nada conectado**: grabar firmware esclavo y
-   maestro; comprobar consola serie por USB y que no entra en modo
-   descarga al resetear.
-2. **LED solo**: orden local de color; verificar que DIN a 3,3 V funciona
-   con el LED concreto y que el límite de brillo actúa.
-3. **Toque solo**: TTP223 con el dedo y a través de una lámina de plástico
-   de 1–3 mm; falsos toques al agarrar la placa; calibración al encender
-   sin tocar.
-4. **Dos placas, solo datos y masa** (cada una con su USB, sin unir 5 V):
-   `HELLO`/`HEARTBEAT` en consola, vecino detectado, toque en el esclavo
-   cambia su color por orden del maestro. Medir errores de trama.
-5. **Dos placas, esclavo alimentado por el maestro** (sin USB en el
-   esclavo): arranque al unir, comportamiento al separar y volver a unir
-   en caliente, tensión en el esclavo, calentamiento, resets.
-6. **Regla de oro**: esclavo solo, sin maestro ni USB: no se enciende, no
-   responde al toque, no hace nada. Y unido a una pieza encendida sin
-   energía propia, tampoco se realimenta "a medias".
-7. **Tres en línea**: el toque del extremo llega al maestro por reenvío;
-   la orden de luz vuelve por el mismo camino; deduplicación sin tormentas.
-8. **2×2**: bucles de reenvío controlados, descubrimiento de los cuatro
-   lados, tiempos toque→luz.
-9. **Contactos e imanes**: recién aquí, pogo pins/láminas e imanes,
-   flexión, microcortes, suciedad, polaridad simétrica `+ D GND D +`.
-10. **Batería en el maestro** y medida de consumo real por estado.
+### Fase 1a — Una placa de cada, solas
 
-## Riesgos eléctricos principales
+1. **Esclavo solo**: grabar con WCH-LinkE, consola/depuración viva,
+   parpadeo LED local. Confirmar herramientas (MounRiver/gcc) y tiempos.
+2. **TouchKey solo**: electrodo de cobre + lámina 1–3 mm; toque con
+   dedo, falsos toques al agarrar, calibración al encender sin tocar,
+   con LED encendido al lado (ruido).
+3. **Maestro solo**: Pico 2 con Lua mínimo y API `tacmag` recortada;
+   IntelliLamp de un píxel. Medir tamaño intérprete+API y heap.
+4. **Tacto del maestro por software**: electrodo + ~1 MΩ, medida
+   carga/descarga GPIO+ADC tras difusor; si no es fiable, TTP223 y
+   anotar el coste en sitio/céntimos solo en el maestro.
 
-- Realimentación entre piezas por datos o por USB simultáneo.
-- Caída de tensión y resets al conectar en caliente (condensadores,
-  polyfuse y arranque suave lo mitigan; medirlo).
-- DIN del WS2812B justo de nivel con lógica de 3,3 V.
-- Corriente por contacto al crecer la malla: los contactos `+` duplicados
-  ayudan, pero hay que medir calentamiento y caída por salto.
-- ESD y cortocircuitos en contactos expuestos tocados con los dedos.
-- El regulador de 3,3 V de los clones SuperMini puede ser débil; el
-  maestro con Wi-Fi encendido es el caso peor.
+### Fase 1b — Dos y tres piezas con cables
 
-## Checklist de compra final (antes de pedir)
+5. **Maestro + 1 esclavo, solo datos y masa** (cada uno con su USB):
+   HELLO/HEARTBEAT, vecino detectado, toque en esclavo → orden de luz
+   del maestro. Contar errores de trama a 19.200 baudios.
+6. **Esclavo alimentado por el maestro** (sin USB en el esclavo):
+   arranque al unir, separar/reunir en caliente, tensión en el
+   esclavo, calentamiento, resets.
+7. **Regla de oro**: esclavo solo sin maestro/USB/batería: apagado, no
+   responde. Unido a pieza encendida sin energía propia: tampoco se
+   realimenta a medias.
+8. **Tres en línea** (maestro + 2 esclavos): el toque del extremo
+   llega por reenvío; la orden vuelve; sin tormentas de duplicados.
+9. **4 USART a la vez**: esclavo central con vecinos en varios lados
+   (o 2×2 con la cuarta placa): descubrimiento por lado, orientación
+   macho/hembra coherente, tiempos toque→luz, subir velocidad si sobra
+   margen.
+10. **Lua de verdad**: tres en raya y letras corriendo en el maestro
+    sobre la malla cableada; instalar una app por USB; límites del
+    sandbox (una app que se cuelga no tumba el maestro).
 
-- [ ] 5× ESP32-C3 SuperMini USB-C (confirmar serigrafía y que `5V` admite
-      alimentación externa).
-- [ ] **5× módulo táctil TTP223** (nuevo: el C3 no tiene tacto propio) +
-      repuestos.
-- [ ] Tira o módulo WS2812B recortable, 5 V.
-- [ ] Resistencias: 330 Ω, 4,7 kΩ, 100–220 Ω (lote surtido sirve).
-- [ ] Condensadores 100 µF y 100 nF.
-- [ ] Polyfuses ~500 mA.
-- [ ] Placa perforada/protoboard, cables Dupont, estaño.
-- [ ] Cargador/fuente 5 V ≥ 2 A (o fuente de laboratorio con límite).
-- [ ] Después, si el enlace funciona: imanes, pogo pins, difusor/carcasa,
-      batería y módulo de carga para el maestro.
+### Fase 2 — Carcasas rígidas
+
+11. Imprimir 2 carcasas rígidas (`variant = "rigido"` en el CAD),
+    imanes Ø3×2 en el macho, acero en la hembra, pads/pogo de
+    contacto: fuerza de acople, pelado, presión de contacto, guía del
+    nervio con holgura 0,2 mm, separar a mano sin arrancar difusores.
+12. Repetir pruebas 5–8 con piezas en carcasa: TouchKey tras el
+    difusor real, microcortes al acoplar torcido, cortos entre pads,
+    ciclos de acople hasta que un contacto falle.
+13. 3×3 rígido si hay placas: consumo total, caída de tensión por
+    salto, calentamiento de contactos `+`.
+
+### Después
+
+14. Módulo batería externo (carga USB-C, pulsación larga enciende/
+    apaga el sistema, varias en paralelo) con consumo ya medido.
+15. Módulos radio y sonido; bisagra giratoria como segunda mecánica.
+
+## Riesgos principales
+
+- **Pinmux CH32V203**: que 4 USART + TouchKey + LED + depuración no
+  quepan a la vez en la placa C8T6 (mitigación: la variante es la de
+  48 pines; si un lado va por software, que sea uno solo).
+- **TouchKey tras difusor real**: sensibilidad, falsos toques al
+  agarrar la malla, deriva con temperatura/humedad, ruido del LED.
+- **Tacto del maestro** sin periférico: el método por software puede
+  ser frágil; plan B TTP223 en el maestro o maestro ESP32-S3.
+- **Herramientas WCH**: ecosistema menor que RP/STM32; WCH-LinkE y
+  MounRiver/gcc deben encajar en el flujo antes de enamorarse del chip.
+- **Realimentación y cortos** al acoplar: datos, USB simultáneo,
+  contactos expuestos tocados con dedos, acople torcido en la rígida.
+- **Corriente por contacto** y caída al crecer la malla; DIN del
+  WS2812B justo de nivel con 3,3 V.
+- **Fuerza imán Ø3 contra acero**: puede quedarse corta para presión
+  de contacto/pelado (objetivos en `peso-y-mecanica.md`); palancas:
+  imanes mayores, más cerca de esquinas, láminas elásticas.
+- **Lua en RP2350**: tamaño/heap y sandbox; si aprieta, bytecode
+  precompilado y límites más estrictos antes que cambiar de chip.
+- **Disponibilidad**: placas WeAct y WCH-LinkE vienen de AliExpress/UE
+  con plazos; pedir repuestos en la misma compra.
+
+## Checklist antes de pedir (fase 1)
+
+- [ ] 4–5× placa WeAct CH32V203**C8T6** (no G6) USB-C.
+- [ ] 1× WCH-LinkE.
+- [ ] 1–2× Raspberry Pi Pico 2 (sin W: la radio es módulo externo).
+- [ ] Tira/módulo WS2812B 5 V recortable.
+- [ ] Resistencias 330 Ω / 4,7 kΩ / 100–220 Ω / 1 MΩ, condensadores
+      100 µF y 100 nF, polyfuses ~500 mA.
+- [ ] Cables Dupont, placa perforada/protoboard, estaño.
+- [ ] Cinta/lámina de cobre + lámina translúcida 1–3 mm.
+- [ ] 2–3× TTP223 de respaldo (solo maestro).
+- [ ] Cargador/fuente 5 V ≥2 A o fuente con límite de corriente.
+- [ ] Fase 2 después: imanes Ø3×2, acero fino, pogo/láminas,
+      material o servicio de impresión de carcasas rígidas.
