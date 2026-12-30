@@ -1,0 +1,7 @@
+# Dependencias descargables y binarios de test
+tools/lua/
+tools/lua-*.tar.gz
+firmware/**/test_*
+firmware/**/demo_mesh_sim
+firmware/**/lua_binding.o
+!firmware/**/tests/
