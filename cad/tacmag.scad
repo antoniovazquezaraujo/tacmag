@@ -19,11 +19,15 @@
 //   "bisagra-0" / "bisagra-45" / "bisagra-90"  lo mismo con ángulo fijo
 //   "rigido"   dos píxeles macho/hembra SIN giro, caras pegadas (paso 20)
 //   "rigido-3x3"  malla 3x3 rígida, paso 20, sin huecos entre piezas
+//   "rigido-extraible" pareja con lengüeta/ranura a toda la altura:
+//              un píxel central se extrae en vertical (ver abajo)
+//   "extraccion-central" 3x3 extraíble con el centro levantado
+//              extract_lift mm: validación visual de la extracción
 //
 // Unidades: milímetros. Eje Z hacia arriba (cara luminosa en +Z).
 
 /* [Variante] */
-variant = "esclavo"; // [esclavo, maestro, usb, bateria, sonido, radio, explotada, 3x3, modulos, bisagra, bisagra-0, bisagra-45, bisagra-90, rigido, rigido-3x3]
+variant = "esclavo"; // [esclavo, maestro, usb, bateria, sonido, radio, explotada, 3x3, modulos, bisagra, bisagra-0, bisagra-45, bisagra-90, rigido, rigido-3x3, rigido-extraible, extraccion-central]
 show_internals = true;   // PCB, LED, batería, altavoz, imanes y contactos
 show_shell = true;       // carcasa
 shell_alpha = 0.92;      // 1 = opaca; baja para ver el interior
@@ -143,6 +147,20 @@ rigid_steel_chord = 6.35;// cuerda del recorte en D: |y| >= 6,35, fuera
 rigid_magnet_pocket_clear = 0.15; // holgura del bolsillo del imán
 rigid_steel_pocket_clear = 0.10;  // holgura del bolsillo del acero
 rigid_face_gap = 0;      // hueco diseñado entre caras acopladas
+// Extracción central (2026-12-30, problema detectado por Antonio):
+// con lengüeta de 3 mm en ranura con labio arriba y abajo, un píxel
+// central no puede salir en vertical (bloquea a los 0,3 mm de juego)
+// ni deslizar en el plano (cada dirección la cierra la lengüeta
+// opuesta): cambiarlo obligaría a desmontar una fila/columna.
+// Solución: lengüeta y ranura A TODA LA ALTURA (cola de milano en
+// planta). El encaje sigue alineando en el plano y los imanes dan el
+// registro en z; el píxel central desliza en vertical contra la
+// fricción magnética y los pogo recorren pads verticales sin puentear.
+extract_mouth_flare = 0.4; // abocardado en y de la boca sup./inf. de
+                           // la ranura, en los últimos extract_mouth_h
+extract_mouth_h = 1.2;     // alto del abocardado de boca
+extract_lift = 5;          // cuánto se levanta el centro en la variante
+                           // de validación (7 = totalmente fuera)
 
 /* [USB-C] */
 usbc_w = 9.0;
@@ -542,20 +560,24 @@ module hinge_pair(angle) {
 // cuerda queda fuera del paso del nervio para que las caras cierren.
 // Orientación fija,
 // igual que la bisagra: macho norte/oeste, hembra este/sur.
-module rigid_male_west() {
+module rigid_male_west(full = false) {
     // Nervio somero sobresaliendo de la cara oeste, con chaflán de
     // entrada en la punta (hull base->punta reducida en largo/alto).
+    // full=true: lengüeta a toda la altura (extracción vertical);
+    // el chaflán de punta queda en los extremos z como guía de entrada.
+    rib_z0 = full ? 0 : rigid_rib_z - rigid_rib_h/2;
+    rib_h  = full ? slave_h : rigid_rib_h;
     color(concat(shell_color("esclavo"), [shell_alpha]))
     hull() {
         translate([-pixel_size/2 - (rigid_rib_out - rigid_rib_chamfer),
-                   -rigid_rib_len/2, rigid_rib_z - rigid_rib_h/2])
+                   -rigid_rib_len/2, rib_z0])
             cube([rigid_rib_out - rigid_rib_chamfer + 0.6,
-                  rigid_rib_len, rigid_rib_h]);
+                  rigid_rib_len, rib_h]);
         translate([-pixel_size/2 - rigid_rib_out,
                    -(rigid_rib_len/2 - rigid_rib_chamfer),
-                   rigid_rib_z - rigid_rib_h/2 + rigid_rib_chamfer])
+                   rib_z0 + rigid_rib_chamfer])
             cube([0.2, rigid_rib_len - 2*rigid_rib_chamfer,
-                  rigid_rib_h - 2*rigid_rib_chamfer]);
+                  rib_h - 2*rigid_rib_chamfer]);
     }
     // Contactos elásticos + GND D GND +: pogo de baja fuerza (o lámina
     // equivalente con el mismo recorrido) empotrado en el nervio.
@@ -587,8 +609,26 @@ module rigid_male_west() {
 
 // Ranura hembra del borde este (hueco a restar de la carcasa), con
 // boca abocardada para autocentrar el nervio al acoplar a ciegas.
-module rigid_female_cut_east() {
-    hull() {
+module rigid_female_cut_east(full = false) {
+    if (full) {
+        // Ranura a toda la altura, abierta por arriba y por abajo:
+        // sin labio en z, la lengüeta vecina desliza en vertical.
+        // Bocas abocardadas en y para guiar la entrada a ciegas.
+        slot_half = rigid_rib_len/2 + rigid_groove_clear;
+        translate([pixel_size/2 - rigid_groove_depth, -slot_half, -eps])
+            cube([rigid_groove_depth + eps, 2*slot_half, slave_h + 2*eps]);
+        for (top = [true, false])
+            hull() {
+                translate([pixel_size/2 - rigid_groove_depth, -slot_half,
+                           top ? slave_h - extract_mouth_h : 0])
+                    cube([rigid_groove_depth + eps, 2*slot_half, 0.01]);
+                translate([pixel_size/2 - rigid_groove_depth,
+                           -(slot_half + extract_mouth_flare),
+                           top ? slave_h - 0.01 : -eps])
+                    cube([rigid_groove_depth + eps,
+                          2*(slot_half + extract_mouth_flare), 0.01 + eps]);
+            }
+    } else hull() {
         // Fondo de la ranura (sección nominal + holgura por lado)
         translate([pixel_size/2 - rigid_groove_depth,
                    -(rigid_rib_len/2 + rigid_groove_clear),
@@ -614,24 +654,29 @@ module rigid_female_cut_east() {
 // en D a ras de la cara. La cuerda del recorte en D queda fuera del
 // paso del nervio: el nervio (con su juego lateral máximo) nunca
 // toca el acero, y las caras pueden cerrar a rigid_face_gap.
-module rigid_female_lining_east() {
+module rigid_female_lining_east(full = false) {
     // Yugo de acero en el fondo (respalda los pads; en la carcasa real
     // debería unirse por dentro a las placas en D como retorno de flujo)
     color([0.55, 0.58, 0.62])
         translate([pixel_size/2 - rigid_groove_depth, -rigid_rib_len/2,
-                   rigid_rib_z - rigid_rib_h/2])
-            cube([rigid_yoke_t, rigid_rib_len, rigid_rib_h]);
+                   full ? 0 : rigid_rib_z - rigid_rib_h/2])
+            cube([rigid_yoke_t, rigid_rib_len,
+                  full ? slave_h : rigid_rib_h]);
     // Pads + GND D GND + enfrentados a los pogo del nervio. Su cara está
     // a groove_depth - yoke_t - pad_t = 1,4 mm tras el plano de cara;
     // la punta del pogo comprimida llega a rib_out + proud = 1,4 mm
     // del plano macho: contacto exacto con compresión 0,35 mm.
     for (i = [-2 : 2]) {
         w = (abs(i) == 1) ? rigid_track_w * 1.2 : rigid_track_w; // GND
+        // full=true: pad como tira vertical a toda la altura; al
+        // extraer, la punta del pogo recorre su propio pad (sin
+        // puentear vecinos ni tocar el yugo) hasta salir por arriba.
         color(hinge_track_color(i))
             translate([pixel_size/2 - rigid_groove_depth + rigid_yoke_t,
                        i * rigid_track_pitch - w/2,
-                       rigid_rib_z - rigid_rib_h/2 + 0.3])
-                cube([rigid_pad_t, w, rigid_rib_h - 0.6]);
+                       full ? 0 : rigid_rib_z - rigid_rib_h/2 + 0.3])
+                cube([rigid_pad_t, w,
+                      full ? slave_h : rigid_rib_h - 0.6]);
     }
     // Placas de acero en D a ras de la cara, frente a los imanes.
     color([0.55, 0.58, 0.62])
@@ -653,13 +698,13 @@ module rigid_female_lining_east() {
 
 // Píxel esclavo rígido (maqueta: sin PCB ni internos, difusor completo
 // y punto rojo en la esquina noroeste como marca de orientación).
-module rigid_pixel(center = false) {
+module rigid_pixel(center = false, full = false) {
     color(concat(center ? shell_color("maestro") : shell_color("esclavo"),
                  [shell_alpha]))
     difference() {
         rounded_plate(pixel_size, pixel_size, slave_h, rigid_corner_r);
-        rigid_female_cut_east();                    // este hembra
-        rotate([0, 0, -90]) rigid_female_cut_east(); // sur hembra
+        rigid_female_cut_east(full);                    // este hembra
+        rotate([0, 0, -90]) rigid_female_cut_east(full); // sur hembra
     }
     color([1.0, 0.97, 0.88, 0.85])
         translate([0, 0, slave_h - 0.28])
@@ -669,16 +714,16 @@ module rigid_pixel(center = false) {
     // que hacía bailar la pieza apoyada cara abajo)
     color([0.85, 0.20, 0.20])
         translate([-6, 6, slave_h - 0.28]) cylinder(h = 0.3, r = 1.1);
-    rigid_male_west();                       // oeste macho
-    rotate([0, 0, -90]) rigid_male_west();   // norte macho
-    rigid_female_lining_east();                    // pistas este
-    rotate([0, 0, -90]) rigid_female_lining_east(); // pistas sur
+    rigid_male_west(full);                       // oeste macho
+    rotate([0, 0, -90]) rigid_male_west(full);   // norte macho
+    rigid_female_lining_east(full);                    // pistas este
+    rotate([0, 0, -90]) rigid_female_lining_east(full); // pistas sur
 }
 
 // Dos píxeles pegados este(hembra)-oeste(macho): paso = pixel_size.
-module rigid_pair() {
-    translate([-pixel_size/2, 0, 0]) rigid_pixel();
-    translate([ pixel_size/2, 0, 0]) rigid_pixel();
+module rigid_pair(full = false) {
+    translate([-pixel_size/2, 0, 0]) rigid_pixel(full = full);
+    translate([ pixel_size/2, 0, 0]) rigid_pixel(full = full);
     echo(str("Rigido corregido: paso=", pixel_size,
              " hueco_entre_caras=", rigid_face_gap,
              " nervio=", rigid_rib_len, "x", rigid_rib_h,
@@ -692,11 +737,12 @@ module rigid_pair() {
 
 // Malla 3x3 rígida sin huecos (centro tintado como maestro, mismo grosor
 // para que las caras sigan pegadas).
-module rigid_3x3() {
+module rigid_3x3(full = false, center_lift = 0) {
     for (x = [-1 : 1])
         for (y = [-1 : 1])
-            translate([x * pixel_size, y * pixel_size, 0])
-                rigid_pixel(x == 0 && y == 0);
+            translate([x * pixel_size, y * pixel_size,
+                       (x == 0 && y == 0) ? center_lift : 0])
+                rigid_pixel(x == 0 && y == 0, full);
 }
 
 // ---------- selección ----------
@@ -709,6 +755,9 @@ else if (variant == "bisagra-45") hinge_pair(45);
 else if (variant == "bisagra-90") hinge_pair(90);
 else if (variant == "rigido") rigid_pair();
 else if (variant == "rigido-3x3") rigid_3x3();
+else if (variant == "rigido-extraible") rigid_pair(full = true);
+else if (variant == "extraccion-central")
+    rigid_3x3(full = true, center_lift = extract_lift);
 else module_piece(variant);
 
 // Comprobaciones de cordura (se ven en la consola de OpenSCAD)
@@ -750,3 +799,11 @@ assert(rigid_spring_deflection > 0.15
        "Compresión nominal sin margen de tolerancias");
 assert(rigid_rib_out < rigid_groove_depth - rigid_yoke_t,
        "El nervio rígido toca el fondo antes que las caras");
+// Extracción central: la ranura extraíble no tiene labio en z (va de
+// 0 a slave_h) y la lengüeta cabe con la misma holgura en planta que
+// la rígida; si alguien acorta la lengüeta o cierra la boca, el píxel
+// central vuelve a quedar atrapado.
+assert(extract_mouth_flare > 0 && extract_mouth_h < slave_h/2,
+       "Boca de extracción sin abocardado útil");
+assert(rigid_rib_len + 2*rigid_groove_clear < pixel_size,
+       "La lengüeta extraíble no cabe en el borde");
