@@ -40,7 +40,9 @@ Hardware: LED, electrodo capacitivo, imanes, contactos laterales
 ## API Lua propuesta
 
 ```lua
-tacmag.on_touch(function(pixel) end)
+tacmag.on_touch(function(pixel) end)             -- al pulsar
+tacmag.on_release(function(pixel, ms) end)       -- al soltar, con duración
+tacmag.on_long_touch(function(pixel, ms) end)    -- 600 ms sin soltar, una vez
 tacmag.on_shape(function(shape) end)
 tacmag.on_neighbor(function(event) end)
 tacmag.every(ms, function() end)

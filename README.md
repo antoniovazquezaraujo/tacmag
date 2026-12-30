@@ -79,16 +79,22 @@ componente sin energía permanece apagada, como en el diseño real.
 También hay una vista 3D interactiva en `3d/index.html` y el CAD paramétrico
 en `cad/tacmag.scad` (OpenSCAD).
 
+Para aprender a programarlo, abre el
+[tutorial visual](tutorial/index.html): seis lecciones tocables y un modo
+libre, ejecutando Lua de verdad en el navegador (el mismo código que iría
+al maestro), con el dedo completo: pulsar, deslizar, soltar y toque largo.
+
 Tests del simulador (con Node):
 
 ```bash
-node --test simulator/tests/
+node --test simulator/tests/*.test.js
 ```
 
 ## Estructura del repositorio
 
 ```text
 simulator/   Simulador web, runtime coordinado y ejemplos Lua
+tutorial/    Tutorial visual interactivo con Lua real y modo libre
 firmware/    Maestro RP2354, esclavo CH32V203, protocolo común,
              emulador de malla en PC, arnés Lua en host y robustez
 docs/        Concepto, arquitectura, módulos, protocolo, validación,
@@ -101,9 +107,10 @@ scripts/     Verificadores (p. ej. pinmux)
 
 Documentos para empezar:
 
+- [Tutorial visual interactivo](tutorial/index.html) (Lua real, modo libre)
 - [Tutorial: programar TacMag en Lua](docs/tutorial-api.md)
-- [Concepto](docs/concepto.md)
 - [Aplicaciones de ejemplo](docs/aplicaciones-ejemplo.md)
+- [Concepto](docs/concepto.md)
 - [Arquitectura v1: maestro Lua y esclavos fijos](docs/arquitectura-v1.md)
 - [Módulos: batería, sonido y radio](docs/modulos.md)
 - [Protocolo binario v0 entre píxeles](docs/protocolo-v0.md)
