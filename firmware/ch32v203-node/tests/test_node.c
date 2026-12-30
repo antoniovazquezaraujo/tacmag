@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "tacmag_idle.h"
 #include "tacmag_node.h"
 
 static int failures;
@@ -343,6 +344,61 @@ int main(void)
     tx_clear(&f);
     f.now += 1000; tacmag_node_set_rail_mv(&node, 5000);
     CHECK(node.state == TACMAG_NODE_OFF && tx_count(&f, 0) == 0);
+
+    /* Regresión latido adaptativo por lado (2026-12-30): tráfico
+     * con ACK por el oeste cada 200 ms no debe suprimir el
+     * heartbeat hacia el este; si no, el vecino del este nos da
+     * por desaparecidos a los 3,5 s (falsa desconexión). */
+    setup(&node, &f, &hal);
+    tacmag_node_set_power(&node, true);
+    tx_clear(&f);
+    { int k, hb_east = 0;
+      for (k = 0; k < 20; k++) {
+          f.now += 200;
+          plen = tacmag_payload_light(payload, 255, 0, 0, 255);
+          fr = mkframe(TACMAG_MSG_LIGHT, 0x1111, 0xAABBCC01u,
+                       (uint16_t)(100 + k), 16,
+                       TACMAG_FLAG_ACK_REQUESTED, payload, (uint8_t)plen);
+          inject(&node, TACMAG_SIDE_WEST, &fr);
+          tacmag_node_tick(&node);
+      }
+      for (k = 0; tx_frame(&f, TACMAG_SIDE_EAST, k, &fr); k++)
+          if (fr.type == TACMAG_MSG_HEARTBEAT)
+              hb_east++;
+      CHECK(hb_east >= 3); }
+
+    /* Regresión DEEP (2026-12-30): 60 s solo con mantenimiento
+     * (heartbeat del vecino cada 1 s, latidos/HELLO propios) no
+     * es actividad de usuario: la inactividad debe superar los
+     * 10 s y el plan de sueño llegar a DEEP. Antes cada RX/TX
+     * marcaba actividad y DEEP no se activaba nunca. Una orden
+     * de luz sí es actividad y devuelve a ECO. */
+    setup(&node, &f, &hal);
+    tacmag_node_set_power(&node, true);
+    { int k; tacmag_idle_input_t in = {0};
+      for (k = 0; k < 600; k++) {
+          f.now += 100;
+          if (k % 10 == 9) {
+              plen = tacmag_payload_heartbeat(payload, 0, 0);
+              fr = mkframe(TACMAG_MSG_HEARTBEAT, 0x2222,
+                           TACMAG_ID_BROADCAST, (uint16_t)(200 + k),
+                           1, 0, payload, (uint8_t)plen);
+              inject(&node, TACMAG_SIDE_WEST, &fr);
+          }
+          tacmag_node_tick(&node);
+          tx_clear(&f); /* no acumular 60 s de latidos */
+      }
+      CHECK(f.now - node.last_user_activity_ms >=
+            TACMAG_IDLE_DEEP_AFTER_MS);
+      in.now_ms = f.now;
+      in.last_activity_ms = node.last_user_activity_ms;
+      CHECK(tacmag_idle_plan(&in).level == TACMAG_IDLE_DEEP);
+      plen = tacmag_payload_light(payload, 0, 255, 0, 255);
+      fr = mkframe(TACMAG_MSG_LIGHT, 0x1111, 0xAABBCC01u, 999, 16,
+                   0, payload, (uint8_t)plen);
+      inject(&node, TACMAG_SIDE_WEST, &fr);
+      in.last_activity_ms = node.last_user_activity_ms;
+      CHECK(tacmag_idle_plan(&in).level == TACMAG_IDLE_ECO); }
 
     printf("%d checks, %d fallos\n", checks, failures);
     return failures ? 1 : 0;

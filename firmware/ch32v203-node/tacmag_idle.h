@@ -21,10 +21,12 @@
  *        (el byte queda en el anillo ISR) o el temporizador.
  * STOP/STANDBY no se usan: paran USART y se perderían bytes.
  *
- * Heartbeat adaptativo: el periodo de protocolo se mantiene en
- * 1 s (timeout de vecino 3,5 s), pero se suprime si hubo tráfico
- * de enlace local (HELLO/ACK) hace <700 ms, porque ese tráfico
- * ya marca liveness en el vecino (docs/protocolo-v0.md).
+ * Heartbeat adaptativo POR LADO: el periodo de protocolo se
+ * mantiene en 1 s (timeout de vecino 3,5 s), pero por cada lado
+ * se suprime si por ese lado hubo tráfico de enlace local
+ * (HELLO/ACK/latido) hace <700 ms, porque ese tráfico ya marca
+ * liveness en ese vecino. La supresión global causaba falsas
+ * desconexiones en los demás lados (docs/protocolo-v0.md).
  */
 #ifndef TACMAG_IDLE_H
 #define TACMAG_IDLE_H
@@ -54,7 +56,10 @@ typedef enum {
 
 typedef struct {
     uint32_t now_ms;
-    uint32_t last_activity_ms; /* último RX/TX/toque/orden */
+    uint32_t last_activity_ms; /* última actividad de usuario/aplicación:
+                               * toque u orden, NO mantenimiento
+                               * HELLO/HEARTBEAT/ACK (si contara,
+                               * DEEP nunca se activaría) */
     bool work_pending;         /* RX encolado, TX en curso o ACK */
     bool animating;            /* blink/breathe/patrón en marcha */
     bool touch_active;         /* dedo presente o muestreo fino */

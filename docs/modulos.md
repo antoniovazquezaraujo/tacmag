@@ -993,3 +993,37 @@ defecto **96/255**, techo dinámico (8×8 esquina cargador 3 A:
 Pendiente de hardware: medir base real dormida, baud/SysTick/
 WS2812 a 16 MHz con osciloscopio, ráfaga RX en tickless sin
 overruns y latencia táctil en deep (≤50 ms + debounce).
+
+### Corrección 2026-12-30 (revisión externa): DEEP inalcanzable y latido global
+
+Una revisión externa del commit `288495c` encontró dos bugs reales,
+reproducidos con tests y corregidos (sin subir aún):
+
+1. **DEEP nunca se activaba**: el HAL marcaba actividad con cada
+   byte RX/TX, incluido el heartbeat propio y el del vecino cada
+   1 s; la inactividad máxima era ~1 s < 10 s exigidos. Ahora la
+   actividad que gobierna el sueño es solo de usuario/aplicación
+   (toque u orden no-mantenimiento, `last_user_activity_ms` en el
+   nodo portable); HELLO/HEARTBEAT/ACK no cuentan. Test de
+   regresión: 60 s solo con mantenimiento → DEEP; una orden de
+   luz → ECO.
+2. **Falsas desconexiones por latido adaptativo global**: la
+   supresión del heartbeat se decidía con una marca única por
+   nodo; tráfico con ACK por un lado silenciaba el latido hacia
+   los demás y ese vecino nos daba por desaparecidos a los 3,5 s.
+   Ahora la marca y la supresión son **por lado**
+   (`last_link_tx_ms[4]`, latido solo a los lados en silencio
+   ≥700 ms). Test de regresión: órdenes con ACK por el oeste cada
+   200 ms durante 4 s → el este sigue recibiendo su heartbeat.
+
+**Efecto en autonomía: las cifras de arriba se sostienen.** La
+base ~2 mA sale de la corriente Sleep a 16 MHz (1,64 mA datasheet),
+común a ECO y DEEP (ambos WFI; DEEP solo reduce despertares:
+tick 1 ms → tickless ≤50 ms, muestreo táctil/raíl más espaciado).
+Que DEEP no se activara no invalidaba la estimación, y ahora que
+se activa las ráfagas en reposo largo bajan, no suben. El latido
+por lado añade como mucho una trama/s por lado en silencio
+(~1 % de duty): despreciable. Salvedades que siguen: es estimación
+sin medir, y la base es la del **esclavo**; el maestro RP2354
+consumirá más, así que la cifra de 1 píxel (que es maestro) es
+optimista hasta medirlo por separado.

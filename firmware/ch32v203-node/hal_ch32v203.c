@@ -103,7 +103,6 @@ static tacmag_touch_t tkey;
 static uint16_t tkey_last_raw, rail_last_raw;
 static uint32_t tkey_last_poll_ms, rail_last_poll_ms;
 static uint32_t g_sleep_count, g_adc_timeouts;
-static uint32_t g_last_activity_ms;
 static uint32_t g_touch_period_ms = TACMAG_IDLE_TOUCH_ECO_MS;
 static uint32_t g_rail_period_ms = TACMAG_IDLE_RAIL_ECO_MS;
 static volatile uint32_t g_tick_step_ms = 1;
@@ -122,7 +121,6 @@ static void link_rx_isr(tacmag_side_t side)
     link_t *l = &links[side];
     if (USART_GetITStatus(l->usart, USART_IT_RXNE) != RESET) {
         uint8_t b = (uint8_t)USART_ReceiveData(l->usart);
-        g_last_activity_ms = g_ms;
         /* Eco propio: suprimir mientras transmitimos + guarda. */
         if (!l->tx_active && g_ms >= l->tx_guard_until_ms) {
             uint16_t next = (uint16_t)((l->rx_head + 1u) & RING_MASK);
@@ -169,7 +167,6 @@ static void ch32_tx(void *ctx, tacmag_side_t side, const uint8_t *bytes, size_t 
             return;
         }
     }
-    g_last_activity_ms = g_ms;
     for (i = 0; i < len; i++) {
         l->tx[l->tx_head] = bytes[i];
         l->tx_head = (uint16_t)((l->tx_head + 1u) & RING_MASK);
@@ -475,8 +472,7 @@ static void touch_poll(void)
     if (g_ms - tkey_last_poll_ms < g_touch_period_ms) return;
     tkey_last_poll_ms = g_ms;
     event = tacmag_touch_sample(&tkey, tkey_read(), g_ms, &held_ms);
-    if (event != TACMAG_TOUCH_EVENT_NONE)
-        g_last_activity_ms = g_ms;
+    /* El toque marca actividad de usuario dentro del nodo. */
     if (event == TACMAG_TOUCH_EVENT_PRESSED)
         tacmag_node_touch(g_node, true, 0);
     else if (event == TACMAG_TOUCH_EVENT_RELEASED)
@@ -544,7 +540,11 @@ void tacmag_hal_ch32v203_idle(void)
     tacmag_idle_plan_t plan;
     int side;
     in.now_ms = g_ms;
-    in.last_activity_ms = g_last_activity_ms;
+    /* Actividad de usuario/aplicación, no mantenimiento: contar
+     * cada RX/TX (heartbeat propio y del vecino cada 1 s) hacía
+     * imposible alcanzar los 10 s de inactividad de DEEP. La
+     * marca la lleva el nodo portable (tacmag_node.c). */
+    in.last_activity_ms = g_node ? g_node->last_user_activity_ms : 0;
     in.work_pending = g_node && g_node->ack_pending;
     in.animating = g_node && g_node->light.mode != TACMAG_LIGHT_FIXED &&
                    g_node->light.mode != TACMAG_LIGHT_OFF;

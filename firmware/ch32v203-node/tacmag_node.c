@@ -76,10 +76,12 @@ static void send_hello(tacmag_node_t *node)
              TACMAG_TTL_LINK_LOCAL, 0, payload, (uint8_t)len,
              TACMAG_ALL_SIDES_MASK);
     node->last_hello_ms = now_of(node);
-    node->last_link_tx_ms = node->last_hello_ms;
+    { int side;
+      for (side = 0; side < (int)TACMAG_SIDE_COUNT; side++)
+          node->last_link_tx_ms[side] = node->last_hello_ms; }
 }
 
-static void send_heartbeat(tacmag_node_t *node)
+static void send_heartbeat(tacmag_node_t *node, uint8_t side_mask)
 {
     uint8_t payload[8];
     uint32_t uptime_s = (now_of(node) - node->boot_ms) / 1000u;
@@ -87,9 +89,12 @@ static void send_heartbeat(tacmag_node_t *node)
                                           tacmag_node_neighbor_mask(node));
     send_own(node, TACMAG_MSG_HEARTBEAT, TACMAG_ID_BROADCAST,
              TACMAG_TTL_LINK_LOCAL, 0, payload, (uint8_t)len,
-             TACMAG_ALL_SIDES_MASK);
+             side_mask);
     node->last_heartbeat_ms = now_of(node);
-    node->last_link_tx_ms = node->last_heartbeat_ms;
+    { int side;
+      for (side = 0; side < (int)TACMAG_SIDE_COUNT; side++)
+          if (side_mask & (uint8_t)(1u << side))
+              node->last_link_tx_ms[side] = node->last_heartbeat_ms; }
 }
 
 static bool parent_present(const tacmag_node_t *node)
@@ -168,7 +173,7 @@ static void send_ack(tacmag_node_t *node, tacmag_side_t side,
     send_own(node, TACMAG_MSG_ACK, acked->src, TACMAG_TTL_LINK_LOCAL,
              TACMAG_FLAG_IS_ACK, payload, (uint8_t)len,
              (uint8_t)(1u << side));
-    node->last_link_tx_ms = now_of(node);
+    node->last_link_tx_ms[side] = now_of(node);
 }
 
 static uint16_t payload_u16(const uint8_t *p)
@@ -413,6 +418,13 @@ static void handle_frame(tacmag_node_t *node, tacmag_side_t side,
         return; /* eco propio en bucle, origen nulo o TTL agotado */
     if (frame->src == node->coordinator_id)
         node->coordinator_last_seen_ms = now; /* sigue vivo */
+    /* Actividad de usuario/aplicación para el sueño: todo menos
+     * mantenimiento de enlace (HELLO/HEARTBEAT/ACK). Contar el
+     * mantenimiento impedía llegar nunca a DEEP. */
+    if (frame->type != TACMAG_MSG_HELLO &&
+        frame->type != TACMAG_MSG_HEARTBEAT &&
+        frame->type != TACMAG_MSG_ACK)
+        node->last_user_activity_ms = now;
 
     learn_route(node, frame->src, side, frame->seq, true, now);
     if (frame->type == TACMAG_MSG_NEIGHBOR && frame->payload_len >= 6 &&
@@ -604,8 +616,9 @@ static void node_boot(tacmag_node_t *node)
         node->boot_ms - (node->id * 2654435761u >> 8) %
                             TACMAG_REPORT_REFRESH_MS;
     node->last_report_ms = node->boot_ms;
+    node->last_user_activity_ms = node->boot_ms;
     send_hello(node);
-    send_heartbeat(node);
+    send_heartbeat(node, TACMAG_ALL_SIDES_MASK);
 }
 
 static bool rail_ok(const tacmag_node_t *node)
@@ -683,6 +696,7 @@ void tacmag_node_touch(tacmag_node_t *node, bool pressed, uint16_t held_ms)
     uint32_t dst;
     if (node->state != TACMAG_NODE_ACTIVE)
         return;
+    node->last_user_activity_ms = now_of(node);
     len = tacmag_payload_touch(payload, pressed, held_ms);
     dst = node->coordinator_id ? node->coordinator_id
                                : TACMAG_ID_BROADCAST;
@@ -704,13 +718,23 @@ void tacmag_node_tick(tacmag_node_t *node)
 
     if (now - node->last_hello_ms >= TACMAG_HELLO_PERIOD_MS)
         send_hello(node);
-    /* Heartbeat adaptativo: si hubo tráfico de enlace local hace
-     * <700 ms (HELLO/ACK), el vecino ya nos marcó vivos; se
-     * difiere el latido sin tocar el periodo de protocolo (1 s,
-     * timeout de vecino 3,5 s). */
-    if (now - node->last_heartbeat_ms >= TACMAG_HEARTBEAT_PERIOD_MS &&
-        now - node->last_link_tx_ms >= 700u)
-        send_heartbeat(node);
+    /* Heartbeat adaptativo POR LADO: si por un lado hubo tráfico
+     * de enlace local hace <700 ms (HELLO/ACK/latido), ese vecino
+     * ya nos marcó vivos y ese lado se salta; los demás lados
+     * reciben su latido igual. La supresión global anterior
+     * silenciaba todos los lados por el tráfico de uno y el
+     * vecino de otro lado nos daba por desaparecidos a los 3,5 s
+     * (falsa desconexión, 2026-12-30). Periodo de protocolo
+     * intacto (1 s, timeout de vecino 3,5 s): en el peor caso un
+     * lado espera <2 s desde su último tráfico de enlace. */
+    if (now - node->last_heartbeat_ms >= TACMAG_HEARTBEAT_PERIOD_MS) {
+        uint8_t due_mask = 0;
+        for (side = 0; side < (int)TACMAG_SIDE_COUNT; side++)
+            if (now - node->last_link_tx_ms[side] >= 700u)
+                due_mask |= (uint8_t)(1u << side);
+        if (due_mask)
+            send_heartbeat(node, due_mask);
+    }
 
     for (side = 0; side < (int)TACMAG_SIDE_COUNT; side++) {
         tacmag_neighbor_t *nb = &node->neighbors[side];
