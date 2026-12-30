@@ -15,7 +15,11 @@
     const sendLight = opts.sendLight || (() => {});
     const log = opts.log || (() => {});
     const font = opts.font || {};
-    const handlers = { touch: [], shape: [], neighbor: [] };
+    // Módulos de capacidad (batería/sonido/radio): no ocupan celda
+    // de pantalla; se anuncian aparte (docs/modulos.md).
+    let modules = (opts.modules || []).map((mod) => ({ ...mod }));
+    let power = { level: null, charging: true, ...(opts.power || {}) };
+    const handlers = { touch: [], shape: [], neighbor: [], capability: [] };
     const timers = [];
     let timerSeq = 0;
 
@@ -59,6 +63,28 @@
       on_touch(fn) { handlers.touch.push(fn); },
       on_shape(fn) { handlers.shape.push(fn); },
       on_neighbor(fn) { handlers.neighbor.push(fn); },
+      on_capability(fn) { handlers.capability.push(fn); },
+      power: {
+        level() { return power.level; },
+        charging() { return Boolean(power.charging); },
+        sources() {
+          const sources = modules
+            .filter((mod) => mod.type === 'bateria')
+            .map((mod) => ({ type: 'bateria', id: mod.id, level: mod.level ?? null }));
+          if (power.charging) sources.unshift({ type: 'usb', level: null });
+          return sources;
+        }
+      },
+      sound: {
+        available() { return modules.some((mod) => mod.type === 'sonido'); },
+        note() { return false; },
+        tone() { return false; },
+        stop() { return false; }
+      },
+      radio: {
+        available() { return modules.some((mod) => mod.type === 'radio'); },
+        send() { return false; }
+      },
       every(ms, fn) {
         timers.push({ id: ++timerSeq, every: ms, next: nowMs + ms, fn });
       },
@@ -136,6 +162,20 @@
       },
       neighbor(event) {
         for (const fn of handlers.neighbor) fn(event);
+      },
+      setModules(nextModules) {
+        const before = new Set(modules.map((mod) => mod.type));
+        modules = (nextModules || []).map((mod) => ({ ...mod }));
+        const after = new Set(modules.map((mod) => mod.type));
+        const names = { bateria: 'battery', sonido: 'sound', radio: 'radio' };
+        for (const type of Object.keys(names)) {
+          if (before.has(type) !== after.has(type)) {
+            for (const fn of handlers.capability) fn(names[type], after.has(type));
+          }
+        }
+      },
+      setPower(nextPower) {
+        power = { ...power, ...(nextPower || {}) };
       },
       tick(nextNowMs) {
         nowMs = nextNowMs;

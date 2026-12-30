@@ -22,18 +22,23 @@ let coordinatedApp = null;
 let coordinatedSignature = '';
 
 function coordinatedPixels() {
-  return mesh.snapshot()
-    .filter((node) => node.powered)
-    .map((node) => ({ id: node.id, x: node.position.x, y: node.position.y, type: node.type }));
+  return mesh.screenPixels();
+}
+
+function coordinatedModules() {
+  return mesh.modules();
 }
 
 function syncCoordinator() {
   if (!coordinator) return;
   const pixels = coordinatedPixels();
-  const signature = pixels.map((p) => `${p.id}:${p.x},${p.y}:${p.type}`).join('|');
+  const modules = coordinatedModules();
+  const signature = pixels.map((p) => `${p.id}:${p.x},${p.y}:${p.type}`).join('|') +
+    '#' + modules.map((m) => `${m.id}:${m.type}`).join('|');
   if (signature !== coordinatedSignature) {
     coordinatedSignature = signature;
     coordinator.setPixels(pixels);
+    coordinator.setModules(modules);
   }
 }
 
@@ -47,12 +52,14 @@ function startCoordinator(appId) {
   if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
   coordinator = createCoordinator({
     pixels,
+    modules: coordinatedModules(),
     font: FONT_3X5,
     nowMs: mesh.now,
     sendLight: (id, order) => mesh.setExternalOrder(id, order),
     log: (message) => mesh.log(message)
   });
-  coordinatedSignature = pixels.map((p) => `${p.id}:${p.x},${p.y}:${p.type}`).join('|');
+  coordinatedSignature = pixels.map((p) => `${p.id}:${p.x},${p.y}:${p.type}`).join('|') +
+    '#' + coordinatedModules().map((m) => `${m.id}:${m.type}`).join('|');
   if (appId === 'tres-en-raya') coordinatedApp = coordinatedApps.tresEnRaya(coordinator.tacmag);
   else if (appId === 'un-pixel') coordinatedApp = coordinatedApps.intelliLamp(coordinator.tacmag);
   else coordinatedApp = coordinatedApps.letras(
@@ -128,8 +135,11 @@ window.addEventListener('pointerup', () => { painting = false; });
 const HELP = {
   tocar: 'Pulsa un píxel para tocarlo. En el intermitente lo enciende o apaga; en la onda el toque se propaga; en tres en raya coloca X u O por turnos; en un píxel, cada toque cambia de modo.',
   esclavo: 'Pulsa o arrastra sobre celdas vacías para añadir píxeles esclavos durante la ejecución.',
-  maestro: 'Añade un píxel maestro con batería y Wi-Fi. La aplicación entra por él y se propaga a los vecinos.',
+  maestro: 'Añade un píxel maestro alimentado por USB: ejecuta la aplicación Lua. Sin USB necesitaría módulos batería.',
   usb: 'Añade un píxel alimentado por USB. También sirve como puerta de entrada de la aplicación.',
+  bateria: 'Añade un módulo batería: alimenta la malla sin ocupar celda de pantalla. Pueden ponerse varias.',
+  sonido: 'Añade un módulo sonido: capacidad anunciada al maestro, no ocupa celda de pantalla.',
+  radio: 'Añade un módulo radio Bluetooth/Wi-Fi opcional: no ocupa celda de pantalla.',
   retirar: 'Pulsa un píxel para retirarlo en caliente y ver cómo se reorganiza la malla.'
 };
 
@@ -261,17 +271,19 @@ function render() {
       continue;
     }
     cell.classList.add('pixel', node.type);
+    if (node.isModule) cell.classList.add('modulo');
     if (!node.powered) cell.classList.add('sin-energia');
     if (node.light.on) cell.classList.add('encendido');
     if (selected && selected.x === x && selected.y === y) cell.classList.add('seleccionada');
     cell.style.background = node.light.on ? node.light.color : (node.powered ? '#111827' : '#030712');
     cell.style.color = node.light.color;
-    coordEl.textContent = node.coord ? `${node.coord.x},${node.coord.y}` : '';
-    typeEl.textContent = node.type === 'maestro' ? 'M' : (node.type === 'usb' ? '⏚' : '');
+    coordEl.textContent = !node.isModule && node.coord ? `${node.coord.x},${node.coord.y}` : '';
+    typeEl.textContent = { maestro: 'M', usb: '⏚', bateria: '🔋', sonido: '🔊', radio: '📶' }[node.type] || '';
     cell.title = `${node.id} · ${node.typeLabel}${node.powered ? '' : ' · sin alimentación'}`;
   }
 
-  document.getElementById('stat-pixeles').textContent = mesh.nodes.size;
+  document.getElementById('stat-pixeles').textContent =
+    `${mesh.screenPixels().length} + ${mesh.modules().length} módulos`;
   document.getElementById('stat-mensajes').textContent = mesh.messagesSent;
   document.getElementById('stat-tiempo').textContent =
     `${(mesh.now / 1000).toFixed(1).replace('.', ',')} s`;
@@ -282,12 +294,14 @@ function render() {
       const s = node.snapshot();
       infoEl.textContent = [
         `${s.id} · ${s.typeLabel}`,
-        `Alimentación: ${s.powered ? 'sí' : 'no (sin maestro/USB en su componente)'}`,
-        `Coordenada aprendida: ${s.coord ? `(${s.coord.x}, ${s.coord.y})` : '—'}`,
+        `Alimentación: ${s.powered ? 'sí' : 'no (sin USB ni batería en su componente)'}`,
+        s.isModule
+          ? 'Capacidad, no celda de pantalla'
+          : `Coordenada aprendida: ${s.coord ? `(${s.coord.x}, ${s.coord.y})` : '—'}`,
         `Vecinos: ${s.neighbors.length ? s.neighbors.join(', ') : 'ninguno'}`,
-        `Aplicación: ${s.app.id} (v${s.app.version})`,
+        s.isModule ? 'Aplicación: — (releva mensajes)' : `Aplicación: ${s.app.id} (v${s.app.version})`,
         `Nodos conocidos por gossip: ${s.knownCount}`,
-        s.bounds ? `Forma aprendida: ${s.bounds.width}×${s.bounds.height}` : 'Forma aprendida: —',
+        !s.isModule && s.bounds ? `Forma aprendida: ${s.bounds.width}×${s.bounds.height}` : 'Forma aprendida: —',
         `Mensajes enviados por este píxel: ${s.messageCount}`
       ].join('\n');
     } else {
