@@ -285,6 +285,7 @@
     const notes = [330, 392, 494, 587];
     let sequence = []; let phase = 'idle';
     let playIndex = 0; let showing = false; let inputIndex = 0;
+    let attract = 1;
     function quadrant(pixel) {
       const s = tacmag.shape();
       const { x, y } = localXY(tacmag, pixel);
@@ -301,6 +302,11 @@
       phase = 'playback'; playIndex = 0; showing = false; render(null);
     }
     tacmag.every(400, () => {
+      if (phase === 'idle') {
+        attract = attract % 4 + 1;
+        render(attract);
+        return;
+      }
       if (phase !== 'playback') return;
       if (showing) {
         showing = false; playIndex += 1; render(null);
@@ -329,9 +335,9 @@
         phase = 'playback'; playIndex = -1; showing = true; render(null);
       }
     });
-    tacmag.on_shape(() => render(null));
-    render(null);
-    return { state: () => ({ phase, length: sequence.length, sequence: [...sequence] }) };
+    tacmag.on_shape(() => render(phase === 'idle' ? attract : null));
+    render(attract);
+    return { state: () => ({ phase, length: sequence.length, sequence: [...sequence], attract }) };
   }
 
   function metronomo(tacmag) {
