@@ -325,7 +325,9 @@ function project(p){
   const y2=p[1]*cp-z1*sp,   z2=p[1]*sp+z1*cp;
   const radius=SCENES[sceneId].radius;
   const scale=Math.min(W,H)*0.40/radius*cam.zoom;
-  const persp=9/(9+z2*0.55);
+  /* z2 crece hacia la cámara (pintor y culling lo tratan así):
+     lo cercano debe verse más grande, no más pequeño. */
+  const persp=9/(9-z2*0.55);
   return {x:W/2+x1*scale*persp, y:H/2-y2*scale*persp+H*0.02, z:z2, scale:scale*persp};
 }
 function rotateVec(v){
