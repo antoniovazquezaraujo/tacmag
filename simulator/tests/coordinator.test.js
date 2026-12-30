@@ -97,3 +97,24 @@ test('adaptador: órdenes del coordinador llegan a píxeles de la malla', () => 
   assert.equal(corner.light.on, true);
   assert.equal(corner.light.color, '#22d3ee');
 });
+
+test('runtime coordinado: capacidades y energía de módulos externos', () => {
+  const events = [];
+  const runtime = createCoordinator({
+    pixels: grid(3, 3),
+    modules: [{ id: 'bat', type: 'bateria', level: 0.5 }]
+  });
+  runtime.tacmag.on_capability((cap, present) => events.push([cap, present]));
+  assert.equal(runtime.tacmag.sound.available(), false);
+  assert.equal(runtime.tacmag.sound.note(440, 100), false);
+  assert.equal(runtime.tacmag.radio.available(), false);
+  assert.deepEqual(runtime.tacmag.power.sources().map((s) => s.type),
+    ['usb', 'bateria']);
+  runtime.setModules([
+    { id: 'bat', type: 'bateria', level: 0.5 },
+    { id: 'snd', type: 'sonido' }
+  ]);
+  assert.equal(runtime.tacmag.sound.available(), true);
+  assert.deepEqual(events, [['sound', true]]);
+  assert.equal(runtime.tacmag.shape().count, 9, 'el módulo no ocupa celda');
+});

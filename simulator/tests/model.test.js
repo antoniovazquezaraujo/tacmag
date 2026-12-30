@@ -237,3 +237,30 @@ test('un solo píxel maestro funciona como interruptor y señalizador', () => {
   advance(mesh, 50);
   assert.equal(mesh.snapshot()[0].light.on, false);
 });
+
+test('módulos externos: batería alimenta sin ocupar celda; sonido/radio no son pantalla', () => {
+  const mesh = new Mesh();
+  mesh.addPixel(0, 0, 'maestro', 'M');
+  mesh.addPixel(1, 0, 'esclavo', 'A');
+  mesh.addPixel(2, 0, 'bateria', 'BAT');
+  mesh.addPixel(0, 1, 'sonido', 'SND');
+  mesh.addPixel(1, 1, 'radio', 'RAD');
+  advance(mesh, 800);
+  assert.deepEqual(mesh.screenPixels().map((p) => p.id).sort(), ['A', 'M']);
+  assert.deepEqual(mesh.modules().map((m) => m.type).sort(),
+    ['bateria', 'radio', 'sonido']);
+  const master = mesh.snapshot().find((n) => n.id === 'M');
+  assert.equal(master.bounds.count, 2, 'la forma solo cuenta píxeles');
+  assert.equal(mesh.touchAt(2, 0).light.on, false, 'la batería no es celda táctil');
+
+  // Sin maestro, la batería mantiene alimentado el fragmento;
+  // sin batería ni USB, el esclavo se apaga del todo.
+  mesh.removePixel(0, 0);
+  advance(mesh, 300);
+  assert.equal(mesh.snapshot().find((n) => n.id === 'A').powered, true);
+  mesh.removePixel(2, 0);
+  advance(mesh, 300);
+  const slave = mesh.snapshot().find((n) => n.id === 'A');
+  assert.equal(slave.powered, false);
+  assert.equal(slave.light.on, false);
+});
