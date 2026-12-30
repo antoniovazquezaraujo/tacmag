@@ -46,14 +46,15 @@ siguiente `0x00`. El parser de referencia (`tacmag_parser_feed`) consume
 byte a byte, descarta tramas corruptas y cuenta buenas/malas para
 diagnóstico.
 
-Flags: `0x01` = se pide ACK de enlace; `0x02` = esta trama es un ACK.
-`0x04` y `0x08` reservados, a cero en v0.
+Flags: `0x01` = se pide ACK de enlace; `0x02` = esta trama es un ACK;
+`0x04` = trama reenviada por un nodo intermedio (su `src` es el
+origen, no el vecino físico por el que llega). `0x08` reservado.
 
 ## Tipos de mensaje
 
 | Tipo | Nombre | Dirección | TTL típico | Payload |
 | ---: | --- | --- | ---: | --- |
-| `0x01` | `HELLO` | cualquiera → vecinos | 1 | rol (0 esclavo, 1 maestro, 2 USB), versión FW mayor/menor, máscara de vecinos |
+| `0x01` | `HELLO` | cualquiera → vecinos (maestro: anuncio reenviado) | 1 (maestro 16) | rol (0 esclavo, 1 maestro, 2 USB), versión FW mayor/menor, máscara de vecinos |
 | `0x02` | `HEARTBEAT` | cualquiera → vecinos | 1 | uptime s (u32 LE), máscara de vecinos |
 | `0x03` | `ACK` | vecino → vecino | 1 | secuencia confirmada (u16 LE), origen confirmado (u32 LE) |
 | `0x04` | `NEIGHBOR` | esclavo → maestro | 16 | lado (0 N, 1 E, 2 S, 3 O), conectado 0/1, id del vecino (u32 LE) |
@@ -71,36 +72,40 @@ Flags: `0x01` = se pide ACK de enlace; `0x02` = esta trama es un ACK.
 
 ## Descubrimiento de vecinos y coordinador
 
-1. Al arrancar, cada nodo envía `HELLO` por los cuatro lados y luego cada
-   5 s; `HEARTBEAT` cada 1 s. Ambos con TTL 1: no se reenvían.
-2. Recibir cualquier trama válida por un lado marca ese lado como ocupado
-   por el `src` de la trama y refresca su temporizador.
+1. Al arrancar, cada esclavo envía `HELLO` por los cuatro lados y luego
+   cada 5 s; `HEARTBEAT` cada 1 s. Ambos con TTL 1: no se reenvían. El
+   `HELLO` del maestro es un anuncio del coordinador con TTL 16 que sí
+   se reenvía (con flag `0x04`), para que lo aprendan nodos lejanos.
+2. Solo una trama de enlace local sin flag de reenviada
+   (`HELLO`/`HEARTBEAT`/`ACK`) marca ese lado como ocupado por el `src`
+   y refresca su temporizador. Una trama reenviada conserva el `src`
+   del origen lejano: tomarlo por vecino inventa aristas falsas
+   (cazado en el arnés host, ver `firmware/host-lua/README.md`).
 3. Sin tramas durante 3,5 s, el vecino se da por perdido. El nodo avisa al
    maestro con `NEIGHBOR` (cuando el reenvío esté activo) y, si el perdido
    era el coordinador, olvida su id hasta el siguiente `HELLO` de maestro.
-4. El esclavo aprende quién es el coordinador del `HELLO` con rol maestro
-   o USB. Los toques se dirigen a ese id; si aún no lo conoce, van en
-   broadcast.
-
-Limitación conocida de v0: `HELLO`/`HEARTBEAT` solo llegan al vecino
-directo, así que un esclavo a dos saltos del maestro no aprende el id del
-coordinador por `HELLO`. Mientras tanto sus toques van en broadcast y el
-maestro los recibe igual por reenvío. Solución prevista: que el maestro
-anuncie su presencia con un mensaje reenviado (TTL 16) o que cada nodo
-propague "coordinador conocido" en su `HELLO`. A decidir tras la primera
-prueba con tres piezas en línea.
+4. El esclavo aprende quién es el coordinador del anuncio `HELLO` con
+   rol maestro o USB, y recuerda el lado de llegada con mayor TTL como
+   lado padre (camino más corto al maestro). Al aprenderlo reporta sus
+   vecinos con `NEIGHBOR` dirigido por el padre; los toques también
+   suben dirigidos por el padre. Sin coordinador conocido, el toque va
+   en broadcast y el `NEIGHBOR` se espera a aprenderlo: en una malla
+   densa, reportar vecinos en broadcast inunda la red y el
+   descubrimiento no completa (panel 11×5 en el arnés host).
 
 ## Reenvío, deduplicación y TTL
 
 - Un nodo procesa una trama si va dirigida a él o es broadcast.
 - Si no va dirigida solo a él, queda TTL > 1 y **no la había visto antes**
-  (caché de deduplicación por `(src, seq)`, 32 entradas en anillo), la
+  (caché de deduplicación por `(src, seq)`, 128 entradas en anillo), la
   reenvía por todos los lados excepto el de llegada, con TTL−1.
 - La deduplicación corta los bucles de la malla; el TTL (16 por defecto)
   es la segunda red de seguridad. Una malla de más de 16 saltos de diámetro
   necesitaría subirlo.
-- Al reenviar se quita el flag de ACK: el ACK es solo entre vecinos
-  directos, no extremo a extremo.
+- Al reenviar se quita el flag de ACK (es solo entre vecinos directos,
+  no extremo a extremo) y se pone el flag de reenviada (`0x04`). Una
+  trama dirigida al coordinador se reenvía solo por el lado padre, sin
+  inundar; el resto, por todos los lados excepto el de llegada.
 
 ## ACK y reintentos
 
