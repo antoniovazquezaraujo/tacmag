@@ -168,6 +168,44 @@ las letras: cambia la energía o el sonido disponible, no la pantalla.
 - Quitar la última fuente apaga el fragmento; la aplicación debe poder
   pausarse o terminar con gracia, según declare cada aplicación.
 
+
+## Consumo y autonomía (estimación)
+
+Cifras orientativas habladas el 2026-12-29, a validar midiendo el
+prototipo; el LED manda sobre el microcontrolador:
+
+- **Por píxel**: microcontrolador ~10–20 mA + LED a brillo moderado
+  ~10–30 mA → **~25 mA típicos**; a blanco máximo, **60 mA o más**.
+- **3×3** (9 píxeles): ~225 mA a 5 V, algo más de **1 W**.
+- **5×5** (25 píxeles): ~625 mA a 5 V, unos **3 W**. Un 8×8 se iría
+  a ~1,6 A a ese ritmo: corriente seria para contactos magnéticos.
+- **Módulo batería** de 2×2 cm × ~12 mm de grosor: celda LiPo de
+  **500–800 mAh** (2–3 Wh) dejando sitio a PCB, imanes, contactos y
+  USB-C. Autonomía estimada: **~2 h en un 3×3** a brillo moderado y
+  **media hora larga en un 5×5** con una sola batería.
+- Regla práctica: **una batería por cada 9–16 píxeles**, repartidas
+  por la malla (reparten corriente y peso, sin punto caliente), antes
+  que un módulo doble 2×4 cm con el doble de celda.
+- El maestro aplica un **límite global de brillo** según la energía
+  disponible (además del límite local de cada píxel): es la palanca
+  principal de autonomía y de corriente por contacto.
+
+### El módulo batería lleva micro y firmware
+
+No es solo conectar la celda: cada módulo batería lleva un
+microcontrolador pequeño (puede ser el mismo CH32 de ~0,47 $ o uno
+menor; mismo firmware de nodo sin LED de pantalla ni aplicación) que:
+
+- detecta la **pulsación larga** de su botón táctil;
+- ejecuta el **apagado/encendido de todo el sistema** (avisa a las
+  demás baterías conectadas para que apaguen/despierten a la vez);
+- anuncia su **nivel de carga** al coordinador (y lo muestra en su
+  indicador al pulsar corto);
+- se **reparte la corriente** con las demás fuentes sin pelearse
+  (sin corrientes inversas);
+- **protege la celda**: no descargar de más, cargar bien por su
+  USB-C, límite de corriente y temperatura.
+
 ## API Lua propuesta para batería, sonido y radio
 
 La aplicación corre en el maestro y usa la API `tacmag`. Propuesta
