@@ -743,7 +743,7 @@ static int l_print(lua_State *lua)
 
 /* tacmag.power / sound / radio: capacidades, no celdas. Sin módulo
  * —o sin permiso en el manifiesto— devuelven false/nil y la
- * aplicación sigue (docs/modulos.md). */
+ * aplicación sigue (docs/actual/modulos.md). */
 static int l_power_level(lua_State *lua)
 {
     tacmag_lua_app_t *app = app_of(lua);

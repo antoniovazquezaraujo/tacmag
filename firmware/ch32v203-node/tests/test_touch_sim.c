@@ -7,7 +7,7 @@
  * los números impresos son reproducibles. Esto valida el filtro,
  * no el electrodo: la desviación real tras el difusor, su signo y
  * la escala de cuentas solo se saben en hardware.
- * Ver docs/validacion-esclavo.md. */
+ * Ver docs/historia/validacion-esclavo.md. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

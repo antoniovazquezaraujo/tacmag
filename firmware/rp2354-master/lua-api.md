@@ -49,7 +49,7 @@ tacmag.region_index(pixel, x, y, w, h) --> índice base 0 o nil
 
 Solo cuentan los píxeles de pantalla: batería, sonido y radio son
 capacidades y no ocupan celda ni desplazan coordenadas
-(`docs/modulos.md`). Las coordenadas son relativas a la esquina
+(`docs/actual/modulos.md`). Las coordenadas son relativas a la esquina
 superior izquierda de la forma actual.
 
 ## Luz
@@ -79,7 +79,7 @@ floor((ancho-(len*4-1))/2)`, con `offset` ignorado, sin scroll).
 Si no cabe, `offset` lo desplaza en ciclo de `(len+3)*4` columnas
 (3 caracteres de espacio tras el texto), centrado vertical igual.
 En formas irregulares las celdas ausentes simplemente no se
-encienden. Regla completa y tests en `docs/validacion-texto.md`;
+encienden. Regla completa y tests en `docs/historia/validacion-texto.md`;
 probado en host con `firmware/host-lua`.
 
 ## Energía y capacidades
@@ -109,7 +109,7 @@ tacmag.log(mensaje)
 ```
 
 Sandbox implementado y probado en host
-(`docs/validacion-maestro.md`): solo librerías base, `table`,
+(`docs/historia/validacion-maestro.md`): solo librerías base, `table`,
 `string` y `math`; sin `os`, `io`, `debug`, `package`,
 `coroutine`, `load`/`loadfile`/`dofile` (solo texto fuente,
 nunca bytecode) ni `collectgarbage`; `print`/`warn` van al log

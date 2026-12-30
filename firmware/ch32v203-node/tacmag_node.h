@@ -9,9 +9,9 @@
  *
  * Estados: OFF (sin energía: no luce, no responde, no reenvía) y
  * ACTIVE (boot -> HELLO, latido, vecinos, toques, órdenes, reenvío).
- * Ver docs/protocolo-v0.md para tiempos y reglas.
+ * Ver docs/actual/protocolo-v0.md para tiempos y reglas.
  *
- * Guarda de raíl (phantom power, docs/comunicacion-electrica.md):
+ * Guarda de raíl (phantom power, docs/historia/comunicacion-electrica.md):
  * el borde es + GND D GND + (un D por lado). En un acople parcial
  * D/GND pueden tocar sin que '+' toque, y el pull-up del vecino
  * encendido levantaría el raíl de 3,3 V a ~2,2 V sin aislamiento.

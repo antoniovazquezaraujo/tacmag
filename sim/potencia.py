@@ -5,7 +5,7 @@ Sin dependencias (solo stdlib). No usa ngspice (no esta instalado y no se
 instala nada en el sistema): resuelve la red de alimentacion por analisis
 nodal líneal y la realimentacion por datos con un modelo de diodo ESD
 iterativo. Todo supuesto esta en la clase Supuestos y en
-docs/validacion-electrica.md.
+docs/historia/validacion-electrica.md.
 
 Uso:
     python3 sim/potencia.py              # tablas markdown completas
@@ -48,7 +48,7 @@ class Supuestos:
     v_min_degradado: float = 4.0  # V, azul WS2812B ya flojo / color corrido
     # Consumo por pixel: I(b) = i_base + b * i_led_blanco_max
     i_base: float = 0.002         # A: base dormida objetivo ~2 mA (WFI eco 16 MHz 1,64 mA datasheet + ráfagas + LDO/guardas ~0,27; antes 15 mA sin dormir)
-    i_led_max: float = 0.036      # A: WS2812B-V6 blanco máximo (3 x 12 mA, docs/leds.md); antes 0,060
+    i_led_max: float = 0.036      # A: WS2812B-V6 blanco máximo (3 x 12 mA, docs/actual/leds.md); antes 0,060
     brillo_tipico_frac: float = 96/255  # límite firmware por defecto
     i_tipico: float = 0.002 + (96/255)*0.036  # A: base dormida + LED V6 a 96/255 = 15,6 mA
     # Contactos y pista
@@ -57,7 +57,7 @@ class Supuestos:
     # Límites de diseño propuestos (a confirmar con el contacto real)
     i_contacto_diseno: float = 0.5   # A por contacto individual (GND manda)
     i_contacto_abs: float = 1.0      # A por contacto, techo a no superar
-    # Baterías por formato (celdas reales, docs/modulos.md): 1x1 ~180 mAh,
+    # Baterías por formato (celdas reales, docs/actual/modulos.md): 1x1 ~180 mAh,
     # 2x1 estándar propuesta 650 mAh, barra 1x9 4x802040 = 2600 mAh
     bat_mah: dict = field(default_factory=lambda: {"1x1": 180, "2x1": 650, "barra": 2600})
     bat_v_nom: float = 3.7
@@ -569,7 +569,7 @@ def tabla_autonomia() -> str:
 
 def tabla_barra_1x9() -> str:
     """Propuesta en evaluacion (2026-12-30, no decidida): bateria barra
-    1x9 (2x18 cm) frente a modulos 1x1 repartidos. Ver docs/modulos.md."""
+    1x9 (2x18 cm) frente a modulos 1x1 repartidos. Ver docs/actual/modulos.md."""
     dens_lo, dens_hi = S.densidad_celda_wh_cm3
     out = ["### Barra bateria 1x9 (propuesta en evaluacion, no decidida)",
            "",

@@ -1,7 +1,7 @@
 /* Modelo de consumo estimado (tacmag_power.c): aritmética y
  * escenarios para dimensionar fuente y contactos. Las constantes
  * son supuestos documentados, no medidas: ver
- * docs/validacion-esclavo.md. */
+ * docs/historia/validacion-esclavo.md. */
 #include <stdio.h>
 
 #include "tacmag_power.h"

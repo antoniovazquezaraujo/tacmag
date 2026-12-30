@@ -25,5 +25,5 @@ El dedo tiene ciclo completo también aquí: pulsar, deslizar sin
 soltar, soltar (con duración en ms) y toque largo a los 600 ms.
 
 La guía escrita completa está en
-[`docs/tutorial-api.md`](../docs/tutorial-api.md) y los ejemplos Lua
+[`docs/actual/tutorial-api.md`](../docs/actual/tutorial-api.md) y los ejemplos Lua
 reales en [`simulator/lua/`](../simulator/lua/).

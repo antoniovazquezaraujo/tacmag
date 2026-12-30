@@ -243,7 +243,7 @@ bool tacmag_master_has_capability(const tacmag_master_t *master,
 }
 
 /* Límite global: con USB, 255. Solo con baterías, una batería por
- * cada 9-16 píxeles (docs/modulos.md): por debajo de eso se recorta
+ * cada 9-16 píxeles (docs/actual/modulos.md): por debajo de eso se recorta
  * en proporción, y con nivel medio bajo se recorta más. Sin fuente
  * conocida el fragmento debería estar apagado; el límite prudente
  * es el local por defecto del esclavo (96). */

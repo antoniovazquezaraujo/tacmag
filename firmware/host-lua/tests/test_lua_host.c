@@ -176,7 +176,7 @@ int main(void)
 
     /* --- Texto centrado: panel alto 7x9 (el emulador topa en 64
      * nodos; el 11x9 exacto se prueba en simulator/tests) ---
-     * Regla (docs/validacion-texto.md): texto len*4-1 x 5 centrado
+     * Regla (docs/historia/validacion-texto.md): texto len*4-1 x 5 centrado
      * en la caja envolvente; vertical siempre, horizontal si cabe
      * (offset ignorado), scroll si no cabe. Tiempos simulados
      * cortos a propósito: con pasos largos la forma que conoce el

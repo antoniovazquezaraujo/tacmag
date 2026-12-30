@@ -17,7 +17,7 @@ Al arrancar corre la app de fábrica IntelliLamp embebida
   cada 10 s. Latido en el LED de la Pico 2 (GP25).
 - **4 enlaces a vecinos** (N=GP2, E=GP3, S=GP4, W=GP5, de
   `../board_config.h`): un hilo semidúplex open-drain por lado,
-  UART 8N1 a **19200 baudios** (`docs/protocolo-v0.md`) por PIO.
+  UART 8N1 a **19200 baudios** (`docs/actual/protocolo-v0.md`) por PIO.
   RX en PIO0 SM0–3 con ISR a anillos de 256 B por lado; TX en
   PIO1 SM0–3 modulando la *dirección* del pin (valor siempre 0:
   pindir=1 tira a masa, pindir=0 suelta y manda el pull-up;
@@ -91,9 +91,9 @@ Probar el enlace a 115200 baudios (ambos extremos a la vez):
 `./build.sh -DTACMAG_LINK_BAUD=115200` (queda en la caché de
 CMake; para volver a 19200, reconfigurar con
 `-DTACMAG_LINK_BAUD=19200` o borrar `build/`). Pendiente de
-fijar con el protocolo: `docs/comunicacion-electrica.md`
+fijar con el protocolo: `docs/historia/comunicacion-electrica.md`
 menciona 115200 como margen frente a los 19200 de
-`docs/protocolo-v0.md`.
+`docs/actual/protocolo-v0.md`.
 
 ## Tamaños (compilación limpia, Release, 2026-12-30)
 

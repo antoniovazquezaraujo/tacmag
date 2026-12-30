@@ -41,14 +41,14 @@ Dos baterías:
   y centrado de texto con patrón exacto (panel alto 7×9: corto
   fijo centrado y largo en scroll centrado vertical; forma
   irregular con caja envolvente 11×9 y un hueco dentro de la
-  letra; ver `docs/validacion-texto.md`).
+  letra; ver `docs/historia/validacion-texto.md`).
 - `test_lua_sandbox` (352 checks): límites del sandbox
   (memoria/instrucciones/errores/app maliciosa), temporizadores
   y reloj a largo plazo con wrap de 32 bits, capacidades
   batería/sonido/radio inyectando tramas `HELLO`/`POWER` reales,
   y paquete/instalación/actualización por USB simulada con
   almacén persistente en fichero y rollback. Ver
-  `docs/validacion-maestro.md`.
+  `docs/historia/validacion-maestro.md`.
 
 ## Qué cazó este arnés
 

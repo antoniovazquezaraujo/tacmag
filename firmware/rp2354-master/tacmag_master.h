@@ -55,7 +55,7 @@ extern "C" {
 #define TACMAG_MASTER_ALL_SIDES_MASK 0x0Fu
 
 /* Roles: 0..2 son los del protocolo v0; 3..5 son la extensión
- * propuesta para módulos de capacidad (docs/modulos.md). Un HELLO
+ * propuesta para módulos de capacidad (docs/actual/modulos.md). Un HELLO
  * extendido puede llevar además capacidades (u16 LE) y nivel de
  * batería (u8, 255 = n/a) tras los 4 bytes v0. */
 typedef enum {
@@ -197,7 +197,7 @@ struct tacmag_master {
 void tacmag_master_init(tacmag_master_t *master,
                         const tacmag_master_hal_t *hal, uint32_t id);
 /* El maestro funciona por USB/corriente; sin USB necesita baterías
- * en la malla (docs/modulos.md). Esto solo ajusta el límite de
+ * en la malla (docs/actual/modulos.md). Esto solo ajusta el límite de
  * brillo y la contabilidad de fuentes, no enciende/apaga la malla. */
 void tacmag_master_set_usb_powered(tacmag_master_t *master, bool powered);
 /* Byte recibido por un lado (ISR/PIO en el chip). */

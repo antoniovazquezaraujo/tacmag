@@ -120,7 +120,7 @@ test('runtime coordinado: capacidades y energía de módulos externos', () => {
   assert.equal(runtime.tacmag.shape().count, 9, 'el módulo no ocupa celda');
 });
 
-// --- tacmag.text: centrado (docs/validacion-texto.md) ---
+// --- tacmag.text: centrado (docs/historia/validacion-texto.md) ---
 // Regla: texto de len*4-1 columnas x 5 filas centrado sobre la caja
 // envolvente; vertical siempre, horizontal si cabe (sin scroll),
 // scroll con centrado vertical si no cabe.

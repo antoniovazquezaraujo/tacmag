@@ -26,7 +26,7 @@
  * se suprime si por ese lado hubo tráfico de enlace local
  * (HELLO/ACK/latido) hace <700 ms, porque ese tráfico ya marca
  * liveness en ese vecino. La supresión global causaba falsas
- * desconexiones en los demás lados (docs/protocolo-v0.md).
+ * desconexiones en los demás lados (docs/actual/protocolo-v0.md).
  */
 #ifndef TACMAG_IDLE_H
 #define TACMAG_IDLE_H
