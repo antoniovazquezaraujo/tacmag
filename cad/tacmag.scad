@@ -60,7 +60,7 @@ chip_h = 0.9;
 touch_chip = [3.0, 3.0, 0.8]; // TTP223 aprox. en prototipo
 
 /* [Imanes y contactos laterales] */
-// Borde simétrico: + D GND D +  (duplicados + y D, masa central)
+// Borde simétrico: + GND D GND +  (duplicados + y GND, D central con guarda GND)
 magnet_d = 4.0;          // imán cilíndrico por lado, eje horizontal
 magnet_depth = 2.0;
 magnet_offset = 7.4;     // distancia del centro a cada imán a lo largo del borde
@@ -89,7 +89,7 @@ hinge_r_male = 2.3;      // radio del cilindro macho (imán + pistas)
 hinge_clearance = 0.25;  // holgura radial macho -> cuna hembra
 hinge_z = 4.6;           // altura del eje de giro (grosor esclavo 7)
 hinge_barrel_len = 18.4; // longitud del cilindro macho a lo largo del borde
-hinge_track_w = 2.4;     // ancho axial de cada pista anular (+ D GND D +)
+hinge_track_w = 2.4;     // ancho axial de cada pista anular (+ GND D GND +)
 hinge_track_pitch = 3.2; // separación entre centros de pista
 hinge_track_proud = 0.06;// cuánto sobresale la pista sobre el núcleo
 
@@ -99,17 +99,50 @@ hinge_track_proud = 0.06;// cuánto sobresale la pista sobre el núcleo
 // nervio somero con contactos en la punta e imanes a ras de cara.
 // Este/sur hembra: ranura con pistas sobre acero en el fondo y placas
 // de acero a ras. Las caras planas se tocan: paso entre centros = 20.
-rigid_rib_len = 14.0;    // longitud del nervio macho / ranura hembra
+// Corrección 2026-12-30 (la pareja anterior no cerraba: el disco de
+// acero Ø3,4 a ±8 invadía la boca de la ranura ±7,2 y chocaba con el
+// nervio de 14 mm cuando quedaban 1,3 mm entre caras). Nuevo reparto
+// del borde de 20 mm: nervio corto de 11,6 + contactos a paso 2,3 en
+// el centro y, fuera del paso del nervio, imán Ø4x3 contra placa de
+// acero en D Ø4,2x0,8 recortada por una cuerda a 6,35 mm del centro.
+// Contactos elásticos: pogo (o lámina equivalente) en el macho con
+// compresión nominal explícita; el modelo se dibuja ACOPLADO, es
+// decir con el pogo ya comprimido rigid_spring_deflection.
+rigid_corner_r = 1.2;    // esquina del píxel rígido (cara plana a ±8,8)
+rigid_rib_len = 11.6;    // longitud del nervio macho (antes 14,0)
 rigid_rib_h = 3.0;       // alto del nervio (z de 2,0 a 5,0 en esclavo 7)
 rigid_rib_z = 3.5;       // cota central del nervio/contactos/imanes
-rigid_rib_out = 1.3;     // cuánto sobresale el nervio de la cara macho
-rigid_groove_depth = 1.6;// profundidad de la ranura hembra
-rigid_groove_clear = 0.2;// holgura nervio->ranura por lado (largo/alto)
-rigid_track_w = 1.8;     // ancho de cada contacto + D GND D +
-rigid_track_pitch = 2.6; // separación entre centros de contacto
-rigid_magnet_d = 3.0;    // imán macho por esquina del borde (2 por borde)
-rigid_magnet_off = 8.0;  // distancia del centro a cada imán/acero
-rigid_steel_d = 3.4;     // placa de acero hembra enfrentada al imán
+rigid_rib_out = 1.2;     // cuánto sobresale el nervio de la cara macho
+rigid_rib_chamfer = 0.4; // chaflán 45° de la punta del nervio
+rigid_groove_depth = 1.9;// profundidad de la ranura hembra
+rigid_groove_clear = 0.3;// holgura nervio->ranura por lado (impresión FDM)
+rigid_groove_flare = 0.3;// abocardado de la boca de la ranura (z; en
+                         // los extremos vale rigid_groove_flare_y)
+rigid_groove_flare_y = 0.2;
+rigid_track_w = 1.55;    // ancho de cada pad hembra + GND D GND +
+rigid_track_pitch = 2.3; // separación entre centros de contacto
+rigid_pad_t = 0.1;       // grosor del pad hembra sobre el yugo
+rigid_yoke_t = 0.4;      // chapa/yugo de acero del fondo de la ranura
+// Contacto elástico macho (pogo de baja fuerza o lámina equivalente):
+rigid_spring_free_proud = 0.55; // lo que sobresale libre de la punta
+                                // del nervio (alcance libre 1,75)
+rigid_spring_deflection = 0.35; // compresión nominal con caras a 0
+rigid_spring_travel_max = 0.70; // recorrido útil máximo del pogo
+rigid_spring_force_n = 0.25;    // fuerza máx. a especificar por contacto
+rigid_pogo_barrel_d = 1.1;      // barril del pogo (empotrado en el nervio)
+rigid_pogo_tip_d = 0.7;         // punta móvil del pogo
+// Imán/acero (antes Ø3x2 contra disco Ø3,4x0,25: 2,1-3,7 N/interfaz,
+// bajo el objetivo 5-10 N; ver docs/peso-y-mecanica.md):
+rigid_magnet_d = 4.0;    // imán macho por esquina del borde (2 por borde)
+rigid_magnet_t = 3.0;    // grosor axial del imán (Ø4x3, no Ø4x2)
+rigid_magnet_off = 7.8;  // distancia del centro a cada imán/acero
+rigid_steel_d = 4.2;     // placa de acero hembra enfrentada al imán
+rigid_steel_t = 0.8;     // grosor de la placa (antes 0,25: saturaba)
+rigid_steel_chord = 6.35;// cuerda del recorte en D: |y| >= 6,35, fuera
+                         // del nervio (±5,8) + juego (0,3) + margen
+rigid_magnet_pocket_clear = 0.15; // holgura del bolsillo del imán
+rigid_steel_pocket_clear = 0.10;  // holgura del bolsillo del acero
+rigid_face_gap = 0;      // hueco diseñado entre caras acopladas
 
 /* [USB-C] */
 usbc_w = 9.0;
@@ -170,7 +203,7 @@ module side_features(h) {
             rotate([-90, 0, 0])
                 cylinder(h = magnet_depth + eps,
                          d = magnet_d + 2*magnet_clearance);
-    // Ventanas de contacto + D GND D +
+    // Ventanas de contacto + GND D GND +
     for (i = [-2 : 2])
         translate([i * contact_pitch - contact_w/2,
                    -pixel_size/2 - eps,
@@ -243,9 +276,9 @@ module magnets_and_contacts(h) {
                 translate([x, -pixel_size/2 + 0.15, h/2])
                     rotate([-90, 0, 0])
                         cylinder(h = magnet_depth - 0.15, d = magnet_d);
-            // Contactos dorados + D GND D + (masa central más ancha visual)
+            // Contactos dorados + GND D GND + (masas más anchas visual)
             for (i = [-2 : 2]) {
-                w = (i == 0) ? contact_w * 1.35 : contact_w;
+                w = (abs(i) == 1) ? contact_w * 1.35 : contact_w; // GND
                 color(i == 0 ? [0.75, 0.62, 0.25] : [0.85, 0.68, 0.20])
                 translate([i * contact_pitch - w/2,
                            -pixel_size/2 + 0.05,
@@ -392,7 +425,7 @@ module modules_row() {
 
 
 // ---------- bisagra cilindro macho/hembra (idea de Antonio) ----------
-// Norte/oeste: cilindro macho convexo con pistas anulares + D GND D +
+// Norte/oeste: cilindro macho convexo con pistas anulares + GND D GND +
 // (bandas a lo largo del eje; la central GND más ancha y oscura).
 // Este/sur: cuna hembra cóncava revestida con las pistas enfrentadas.
 // Al cerrar, el macho gira dentro de la cuna sobre el eje común y cada
@@ -401,7 +434,7 @@ module modules_row() {
 // presenta macho contra macho y no encaja (a propósito).
 function hinge_r_female() = hinge_r_male + hinge_clearance;
 function hinge_track_color(i) =
-    i == 0 ? [0.72, 0.55, 0.18] : [0.90, 0.70, 0.22]; // GND / + y D
+    abs(i) == 1 ? [0.72, 0.55, 0.18] : [0.90, 0.70, 0.22]; // GND / + y D
 
 // Cilindro macho del borde oeste (eje paralelo a Y, en x=-pixel/2).
 module hinge_male_west() {
@@ -409,7 +442,7 @@ module hinge_male_west() {
     color([0.25, 0.25, 0.28])
         translate([-pixel_size/2, 0, hinge_z]) rotate([90, 0, 0])
             cylinder(h = hinge_barrel_len, r = hinge_r_male, center = true);
-    // Pistas anulares + D GND D + ligeramente salientes.
+    // Pistas anulares + GND D GND + ligeramente salientes.
     for (i = [-2 : 2]) {
         w = (i == 0) ? hinge_track_w * 1.2 : hinge_track_w;
         color(hinge_track_color(i))
@@ -503,63 +536,119 @@ module hinge_pair(angle) {
 // ---------- rígido macho/hembra sin giro (decisión de Antonio) ----------
 // Sin alivios ni eje: el nervio macho entra en la ranura hembra, las
 // caras planas quedan pegadas (paso 20, difusor completo de 15,5) y los
-// contactos de la punta del nervio quedan enfrentados a las pistas del
-// fondo de la ranura tocándose en el modelo; en real los aprieta
-// la atracción imán (macho) contra acero (hembra). Orientación fija,
+// pogo elásticos de la punta del nervio quedan comprimidos 0,35 mm
+// contra los pads del fondo de la ranura en el modelo; los aprieta
+// la atracción imán Ø4x3 (macho) contra acero en D (hembra), cuya
+// cuerda queda fuera del paso del nervio para que las caras cierren.
+// Orientación fija,
 // igual que la bisagra: macho norte/oeste, hembra este/sur.
 module rigid_male_west() {
-    // Nervio somero sobresaliendo de la cara oeste.
+    // Nervio somero sobresaliendo de la cara oeste, con chaflán de
+    // entrada en la punta (hull base->punta reducida en largo/alto).
     color(concat(shell_color("esclavo"), [shell_alpha]))
-        translate([-pixel_size/2 - rigid_rib_out, -rigid_rib_len/2,
-                   rigid_rib_z - rigid_rib_h/2])
-            cube([rigid_rib_out + 0.6, rigid_rib_len, rigid_rib_h]);
-    // Contactos + D GND D + en la punta del nervio.
-    for (i = [-2 : 2]) {
-        w = (i == 0) ? rigid_track_w * 1.2 : rigid_track_w;
-        color(hinge_track_color(i))
-            translate([-pixel_size/2 - rigid_rib_out - 0.1,
-                       i * rigid_track_pitch - w/2,
-                       rigid_rib_z - rigid_rib_h/2 + 0.3])
-                cube([0.1, w, rigid_rib_h - 0.6]);
+    hull() {
+        translate([-pixel_size/2 - (rigid_rib_out - rigid_rib_chamfer),
+                   -rigid_rib_len/2, rigid_rib_z - rigid_rib_h/2])
+            cube([rigid_rib_out - rigid_rib_chamfer + 0.6,
+                  rigid_rib_len, rigid_rib_h]);
+        translate([-pixel_size/2 - rigid_rib_out,
+                   -(rigid_rib_len/2 - rigid_rib_chamfer),
+                   rigid_rib_z - rigid_rib_h/2 + rigid_rib_chamfer])
+            cube([0.2, rigid_rib_len - 2*rigid_rib_chamfer,
+                  rigid_rib_h - 2*rigid_rib_chamfer]);
     }
-    // Imanes a ras de la cara, a ambos lados del nervio.
+    // Contactos elásticos + GND D GND +: pogo de baja fuerza (o lámina
+    // equivalente con el mismo recorrido) empotrado en el nervio.
+    // Libre sobresale rigid_spring_free_proud de la punta; el modelo
+    // lo dibuja comprimido rigid_spring_deflection (estado acoplado,
+    // caras a rigid_face_gap), tocando el pad hembra sin solaparlo.
+    proud = rigid_spring_free_proud - rigid_spring_deflection;
+    for (i = [-2 : 2]) {
+        // Barril (empotrado: de la punta del nervio hacia el interior)
+        color([0.35, 0.35, 0.38])
+            translate([-pixel_size/2 - rigid_rib_out,
+                       i * rigid_track_pitch, rigid_rib_z])
+                rotate([0, 90, 0])
+                    cylinder(h = 3.5, d = rigid_pogo_barrel_d);
+        // Punta móvil dorada, comprimida en el estado dibujado
+        color(hinge_track_color(i))
+            translate([-pixel_size/2 - rigid_rib_out - proud,
+                       i * rigid_track_pitch, rigid_rib_z])
+                rotate([0, 90, 0])
+                    cylinder(h = proud + 0.3, d = rigid_pogo_tip_d);
+    }
+    // Imanes Ø4x3 a ras de la cara, a ambos lados del nervio
+    // (borde interior a 5,8 = extremo del nervio, sin invadirlo).
     color([0.25, 0.25, 0.28])
     for (y = [-rigid_magnet_off, rigid_magnet_off])
         translate([-pixel_size/2, y, rigid_rib_z]) rotate([0, 90, 0])
-            cylinder(h = 2.0, d = rigid_magnet_d);
+            cylinder(h = rigid_magnet_t, d = rigid_magnet_d);
 }
 
-// Ranura hembra del borde este (hueco a restar de la carcasa).
+// Ranura hembra del borde este (hueco a restar de la carcasa), con
+// boca abocardada para autocentrar el nervio al acoplar a ciegas.
 module rigid_female_cut_east() {
-    translate([pixel_size/2 - rigid_groove_depth,
-               -(rigid_rib_len/2 + rigid_groove_clear),
-               rigid_rib_z - rigid_rib_h/2 - rigid_groove_clear])
-        cube([rigid_groove_depth + eps,
-              rigid_rib_len + 2*rigid_groove_clear,
-              rigid_rib_h + 2*rigid_groove_clear]);
+    hull() {
+        // Fondo de la ranura (sección nominal + holgura por lado)
+        translate([pixel_size/2 - rigid_groove_depth,
+                   -(rigid_rib_len/2 + rigid_groove_clear),
+                   rigid_rib_z - rigid_rib_h/2 - rigid_groove_clear])
+            cube([rigid_groove_depth - rigid_groove_flare,
+                  rigid_rib_len + 2*rigid_groove_clear,
+                  rigid_rib_h + 2*rigid_groove_clear]);
+        // Boca abocardada en el plano de cara
+        translate([pixel_size/2 - 0.01,
+                   -(rigid_rib_len/2 + rigid_groove_clear
+                     + rigid_groove_flare_y),
+                   rigid_rib_z - rigid_rib_h/2 - rigid_groove_clear
+                   - rigid_groove_flare])
+            cube([0.01 + eps,
+                  rigid_rib_len + 2*(rigid_groove_clear
+                                     + rigid_groove_flare_y),
+                  rigid_rib_h + 2*(rigid_groove_clear
+                                   + rigid_groove_flare)]);
+    }
 }
 
-// Fondo de acero + pistas de la ranura este y placas de acero a ras.
+// Yugo de acero del fondo + pads de la ranura este y placas de acero
+// en D a ras de la cara. La cuerda del recorte en D queda fuera del
+// paso del nervio: el nervio (con su juego lateral máximo) nunca
+// toca el acero, y las caras pueden cerrar a rigid_face_gap.
 module rigid_female_lining_east() {
-    // Chapa de acero en el fondo (lo que atrae el imán y respalda pistas).
+    // Yugo de acero en el fondo (respalda los pads; en la carcasa real
+    // debería unirse por dentro a las placas en D como retorno de flujo)
     color([0.55, 0.58, 0.62])
         translate([pixel_size/2 - rigid_groove_depth, -rigid_rib_len/2,
                    rigid_rib_z - rigid_rib_h/2])
-            cube([0.1, rigid_rib_len, rigid_rib_h]);
-    // Pistas + D GND D + enfrentadas a las del nervio.
+            cube([rigid_yoke_t, rigid_rib_len, rigid_rib_h]);
+    // Pads + GND D GND + enfrentados a los pogo del nervio. Su cara está
+    // a groove_depth - yoke_t - pad_t = 1,4 mm tras el plano de cara;
+    // la punta del pogo comprimida llega a rib_out + proud = 1,4 mm
+    // del plano macho: contacto exacto con compresión 0,35 mm.
     for (i = [-2 : 2]) {
-        w = (i == 0) ? rigid_track_w * 1.2 : rigid_track_w;
+        w = (abs(i) == 1) ? rigid_track_w * 1.2 : rigid_track_w; // GND
         color(hinge_track_color(i))
-            translate([pixel_size/2 - rigid_groove_depth + 0.1,
+            translate([pixel_size/2 - rigid_groove_depth + rigid_yoke_t,
                        i * rigid_track_pitch - w/2,
                        rigid_rib_z - rigid_rib_h/2 + 0.3])
-                cube([0.1, w, rigid_rib_h - 0.6]);
+                cube([rigid_pad_t, w, rigid_rib_h - 0.6]);
     }
-    // Placas de acero a ras de la cara, frente a los imanes macho.
+    // Placas de acero en D a ras de la cara, frente a los imanes.
     color([0.55, 0.58, 0.62])
-    for (y = [-rigid_magnet_off, rigid_magnet_off])
-        translate([pixel_size/2 - 0.25, y, rigid_rib_z]) rotate([0, 90, 0])
-            cylinder(h = 0.25, d = rigid_steel_d);
+    for (s = [-1, 1])
+        intersection() {
+            translate([pixel_size/2 - rigid_steel_t,
+                       s * rigid_magnet_off, rigid_rib_z])
+                rotate([0, 90, 0])
+                    cylinder(h = rigid_steel_t, d = rigid_steel_d);
+            // Recorte en D: solo |y| >= rigid_steel_chord
+            translate([pixel_size/2 - rigid_steel_t - eps,
+                       s > 0 ? rigid_steel_chord : -pixel_size/2,
+                       rigid_rib_z - rigid_steel_d/2])
+                cube([rigid_steel_t + 2*eps,
+                      pixel_size/2 - rigid_steel_chord,
+                      rigid_steel_d]);
+        }
 }
 
 // Píxel esclavo rígido (maqueta: sin PCB ni internos, difusor completo
@@ -568,7 +657,7 @@ module rigid_pixel(center = false) {
     color(concat(center ? shell_color("maestro") : shell_color("esclavo"),
                  [shell_alpha]))
     difference() {
-        rounded_plate(pixel_size, pixel_size, slave_h, corner_radius);
+        rounded_plate(pixel_size, pixel_size, slave_h, rigid_corner_r);
         rigid_female_cut_east();                    // este hembra
         rotate([0, 0, -90]) rigid_female_cut_east(); // sur hembra
     }
@@ -576,8 +665,10 @@ module rigid_pixel(center = false) {
         translate([0, 0, slave_h - 0.28])
             rounded_plate(diffuser_size, diffuser_size, 0.3,
                           diffuser_radius);
+    // Punto de orientación a ras del difusor (antes resalte de 0,3 mm
+    // que hacía bailar la pieza apoyada cara abajo)
     color([0.85, 0.20, 0.20])
-        translate([-6, 6, slave_h + 0.02]) cylinder(h = 0.3, r = 1.1);
+        translate([-6, 6, slave_h - 0.28]) cylinder(h = 0.3, r = 1.1);
     rigid_male_west();                       // oeste macho
     rotate([0, 0, -90]) rigid_male_west();   // norte macho
     rigid_female_lining_east();                    // pistas este
@@ -588,8 +679,15 @@ module rigid_pixel(center = false) {
 module rigid_pair() {
     translate([-pixel_size/2, 0, 0]) rigid_pixel();
     translate([ pixel_size/2, 0, 0]) rigid_pixel();
-    echo(str("Rigido: paso=", pixel_size, " nervio_sobresale=",
-             rigid_rib_out, " ranura=", rigid_groove_depth));
+    echo(str("Rigido corregido: paso=", pixel_size,
+             " hueco_entre_caras=", rigid_face_gap,
+             " nervio=", rigid_rib_len, "x", rigid_rib_h,
+             " sobresale=", rigid_rib_out,
+             " ranura_prof=", rigid_groove_depth,
+             " holgura_lado=", rigid_groove_clear,
+             " cuerda_acero=", rigid_steel_chord,
+             " compresion_contacto=", rigid_spring_deflection,
+             "/", rigid_spring_travel_max));
 }
 
 // Malla 3x3 rígida sin huecos (centro tintado como maestro, mismo grosor
@@ -629,9 +727,26 @@ assert(hinge_z + hinge_r_male <= slave_h + 0.1,
 assert(hinge_clearance > 0, "La cuna hembra necesita holgura radial");
 assert(2*hinge_track_pitch + hinge_track_w*0.6 < hinge_barrel_len/2,
        "Las pistas anulares se salen del cilindro macho");
-assert(rigid_rib_out + 0.1 < rigid_groove_depth,
-       "El nervio rígido toca el fondo antes que las caras");
+// La cuerda en D debe quedar fuera del nervio con su juego máximo:
+// si no, el acero vuelve a bloquear el cierre (fallo original).
+assert(rigid_steel_chord > rigid_rib_len/2 + rigid_groove_clear,
+       "La placa de acero en D invade el paso del nervio macho");
+assert(rigid_magnet_off - rigid_magnet_d/2 >= rigid_rib_len/2 - 0.01,
+       "El imán macho invade el nervio");
+assert(rigid_magnet_off + rigid_steel_d/2 <= pixel_size/2,
+       "Imanes/acero rígidos se salen del borde");
 assert(2*rigid_track_pitch + rigid_track_w*0.6 < rigid_rib_len/2,
        "Los contactos rígidos se salen del nervio");
-assert(rigid_magnet_off + rigid_steel_d/2 < pixel_size/2,
-       "Imanes/acero rígidos se salen del borde");
+// Stack axial de contactos: la punta del pogo comprimida toca justo
+// el pad hembra cuando las caras cierran a rigid_face_gap, con
+// compresión nominal dentro del recorrido útil (ni hueco ni fondo).
+assert(abs((rigid_rib_out + rigid_spring_free_proud
+            - rigid_spring_deflection)
+           - (rigid_groove_depth - rigid_yoke_t - rigid_pad_t)
+           - rigid_face_gap) < 0.001,
+       "El stack pogo/pad no cierra con las caras");
+assert(rigid_spring_deflection > 0.15
+       && rigid_spring_deflection < rigid_spring_travel_max - 0.15,
+       "Compresión nominal sin margen de tolerancias");
+assert(rigid_rib_out < rigid_groove_depth - rigid_yoke_t,
+       "El nervio rígido toca el fondo antes que las caras");

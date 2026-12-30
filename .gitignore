@@ -15,3 +15,5 @@ firmware/**/demo_mesh_sim
 firmware/**/lua_binding.o
 !firmware/**/tests/
 firmware/ch32v203-node/ch32/build/
+tools/openscad/
+cad/render/probes/
