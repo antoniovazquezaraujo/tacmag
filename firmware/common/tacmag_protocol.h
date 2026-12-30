@@ -47,7 +47,12 @@ extern "C" {
 /* Flags (4 bits bajos del byte 0). */
 #define TACMAG_FLAG_ACK_REQUESTED 0x01u
 #define TACMAG_FLAG_IS_ACK 0x02u
-/* 0x04 y 0x08 reservados: deben enviarse a 0 en v0. */
+/* La trama ya fue reenviada por un nodo intermedio: su src es el
+ * origen, no el vecino físico por el que llega. Sin este flag, un
+ * anuncio del coordinador reenviado se confundiría con el maestro
+ * pegado a ese lado. */
+#define TACMAG_FLAG_FORWARDED 0x04u
+/* 0x08 reservado: debe enviarse a 0 en v0. */
 
 /* Tipos de mensaje. Rangos: 0x01-0x1F enlace/sistema, 0x20-0x3F eventos
  * hacia el maestro, 0x40-0x5F órdenes hacia el píxel. */
@@ -154,9 +159,12 @@ bool tacmag_parser_feed(tacmag_parser_t *parser, uint8_t byte,
 /*
  * Caché de deduplicación por (origen, secuencia). Un nodo reenvía un
  * mensaje solo la primera vez que lo ve; así los bucles de la malla se
- * cortan aunque el TTL aún no se haya agotado.
+ * cortan aunque el TTL aún no se haya agotado. 128 entradas: con 32,
+ * el descubrimiento de una malla densa (panel 11x5 en host-lua)
+ * expulsaba entradas y las tramas volvían a circular en bucle.
+ * Cuesta ~768 B de RAM por nodo; asumible en el CH32V203 (20 KB).
  */
-#define TACMAG_DEDUP_ENTRIES 32u
+#define TACMAG_DEDUP_ENTRIES 128u
 
 typedef struct {
     uint32_t src[TACMAG_DEDUP_ENTRIES];
