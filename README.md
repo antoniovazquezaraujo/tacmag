@@ -101,6 +101,7 @@ scripts/     Verificadores (p. ej. pinmux)
 
 Documentos para empezar:
 
+- [Tutorial: programar TacMag en Lua](docs/tutorial-api.md)
 - [Concepto](docs/concepto.md)
 - [Arquitectura v1: maestro Lua y esclavos fijos](docs/arquitectura-v1.md)
 - [Módulos: batería, sonido y radio](docs/modulos.md)
