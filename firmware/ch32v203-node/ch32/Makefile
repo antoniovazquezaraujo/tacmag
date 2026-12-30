@@ -22,13 +22,16 @@ LDFLAGS := -march=rv32imac_zicsr_zifencei -mabi=ilp32 -nostartfiles \
            -Wl,-Map=$(TARGET).map -specs=nano.specs -specs=nosys.specs
 
 SRCS := ../main_ch32v203.c ../hal_ch32v203.c ../tacmag_node.c \
-        ../tacmag_light.c ../../common/tacmag_protocol.c \
+        ../tacmag_light.c ../tacmag_touch.c \
+        ../../common/tacmag_protocol.c \
         $(SDK)/SRC/Core/core_riscv.c \
         $(SDK)/USART/USART_HalfDuplex/User/system_ch32v20x.c \
         $(SDK)/SRC/Peripheral/src/ch32v20x_gpio.c \
         $(SDK)/SRC/Peripheral/src/ch32v20x_usart.c \
         $(SDK)/SRC/Peripheral/src/ch32v20x_adc.c \
         $(SDK)/SRC/Peripheral/src/ch32v20x_rcc.c \
+        $(SDK)/SRC/Peripheral/src/ch32v20x_iwdg.c \
+        $(SDK)/SRC/Peripheral/src/ch32v20x_dbgmcu.c \
         $(SDK)/SRC/Peripheral/src/ch32v20x_misc.c
 ASM  := $(SDK)/SRC/Startup/startup_ch32v20x_D6.S
 OBJS := $(addprefix build/,$(notdir $(SRCS:.c=.o))) build/startup.o

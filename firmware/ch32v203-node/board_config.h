@@ -18,8 +18,15 @@
 
 #define TACMAG_BAUD 19200u
 
-/* Vecinos: un USART por lado, half-duplex 1 hilo open-drain con
- * pull-up externo 4,7 kΩ a 3,3 V y resistencia serie (protocolo v0).
+/* Vecinos: borde + GND D GND + (un D central por lado), un USART
+ * por lado, half-duplex 1 hilo open-drain. Por línea D, de fuera
+ * adentro: contacto -> serie 1 kΩ -> aislamiento power-off
+ * (interruptor bilateral cuádruple con Ioff, OE = power-good con
+ * pull-down 100 kΩ) -> pin, con pull-up 10 kΩ a 3,3 V en el lado
+ * MCU del aislamiento (si el pull-up quedara lado contacto,
+ * inyectaría phantom saltándose el aislamiento). Supervisor de
+ * 2,93 V sobre el raíl 3,3 V: NRST + OE. Ver
+ * docs/comunicacion-electrica.md (phantom power).
  * Si el USART no soporta single-wire/open-drain en ese pin, unir TX+RX
  * con resistencia y gestionar eco por software. A VALIDAR. */
 #define TACMAG_PIN_NEIGHBOR_NORTH "USART1 TX/RX PA9/PA10 (alt PB6/PB7)"
@@ -37,14 +44,47 @@
  * compartan timer con la base de tiempos de 1 ms. */
 #define TACMAG_PIN_LED "PA8 (TIM1_CH1) — a validar en placa"
 
-/* Energía: ADC para tensión de raíl (mensaje POWER) y detección de
- * alimentación válida; sin energía el nodo ni arranca (regla de
- * producto), esto es solo medida/aviso. */
-#define TACMAG_PIN_RAIL_ADC "PA4 (ADC) — a asignar"
+/* Energía: ADC de tensión del bus de 5 V en PA4, divisor 47 kΩ /
+ * 47 kΩ (1 %) + 10 nF a GND en el pin: 5 V -> 2,5 V, 53 µA. La
+ * resistencia superior limita a <0,1 mA cualquier inyección por el
+ * diodo ESD de PA4 en acople parcial. Alimenta la guarda de raíl
+ * del nodo (arranque solo con bus >= 4,00 V estable, apagado
+ * seguro bajo 3,70 V) y el mensaje POWER. */
+#define TACMAG_PIN_RAIL_ADC "PA4 (ADC, divisor 47k/47k del bus 5 V)"
+/* Guarda de raíl en firmware: 1 = el main reporta el bus al nodo
+ * y este no arranca sin bus válido. Poner a 0 SOLO en un banco sin
+ * divisor montado (p. ej. WeAct pelada): sin divisor PA4 flota y
+ * el nodo no arrancaría nunca. En la PCB del píxel va a 1. */
+#ifndef TACMAG_RAIL_GUARD_ENABLE
+#define TACMAG_RAIL_GUARD_ENABLE 1
+#endif
 
 /* Reservados: USB PA11/PA12 (actualización/depuración), SWD-like WCH
  * PA13/PA14 para WCH-LinkE. No robarlos para vecinos. */
 #define TACMAG_PIN_USB "PA11/PA12"
 #define TACMAG_PIN_DEBUG "PA13/PA14 (WCH-LinkE)"
+
+/* Watchdog independiente (IWDG, LSI ~40 kHz nominal según el ejemplo
+ * del SDK: prescaler 32 x 4000 = 3,2 s). Nominal ~2,0 s con
+ * prescaler 64 x 1250; con la tolerancia del LSI, del orden de
+ * 1,6-2,7 s. Una vez habilitado no se puede apagar hasta reset.
+ * Poner a 0 solo para depurar un cuelgue concreto sin resets. */
+#ifndef TACMAG_ENABLE_WATCHDOG
+#define TACMAG_ENABLE_WATCHDOG 1
+#endif
+
+/* Sueño ligero WFI entre IRQ (SysTick 1 ms + USART RX despiertan).
+ * NO es STOP/STANDBY: esos paran relojes y perderían RX y fase.
+ * Poner a 0 para comparar consumo/latencia en placa. */
+#ifndef TACMAG_ENABLE_SLEEP
+#define TACMAG_ENABLE_SLEEP 1
+#endif
+
+/* Signo del TouchKey: 0 = desviación absoluta (aún sin medir en
+ * hardware). Al medir el electrodo real, +1 si el toque sube las
+ * cuentas o -1 si las baja (ver tacmag_touch.h). */
+#ifndef TACMAG_TOUCH_SIGN
+#define TACMAG_TOUCH_SIGN 0
+#endif
 
 #endif /* TACMAG_BOARD_CONFIG_H */

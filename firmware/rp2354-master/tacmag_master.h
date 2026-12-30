@@ -35,6 +35,22 @@ extern "C" {
 #define TACMAG_MASTER_MAX_NODES 128u
 #define TACMAG_MASTER_HELLO_PERIOD_MS 1000u
 #define TACMAG_MASTER_NODE_TIMEOUT_MS 6000u
+/* Vecino directo sin HELLO/HEARTBEAT: su arista caduca como en el
+ * esclavo. Los nodos lejanos con aristas en el grafo NO caducan por
+ * silencio (su heartbeat es TTL 1 y nunca llega): salen cuando un
+ * NEIGHBOR de desconexión borra sus aristas. Antes todo nodo lejano
+ * desaparecía de la forma a los 6 s de reposo. */
+#define TACMAG_MASTER_DIRECT_TIMEOUT_MS 3500u
+#define TACMAG_MASTER_ACK_TIMEOUT_MS 120u
+#define TACMAG_MASTER_ACK_MAX_RETRIES 7u
+/* Cola de órdenes con ritmo por lado de salida: una orden ocupa
+ * ~13 ms de medio en el primer enlace a 19200 (su ACK contiende en
+ * el mismo enlace y lo absorbe la cola TX del HAL). Despachar sin
+ * ritmo desborda esa cola y pierde órdenes (medido en
+ * firmware/robustez); la app puede pedir el panel entero de golpe
+ * y el maestro lo dosifica, fusionando por destino. */
+#define TACMAG_MASTER_ORDER_QUEUE 64u
+#define TACMAG_MASTER_ORDER_PACE_MS 25u
 #define TACMAG_MASTER_SIDE_COUNT 4u
 #define TACMAG_MASTER_ALL_SIDES_MASK 0x0Fu
 
@@ -76,6 +92,14 @@ typedef struct {
     bool has_coord;
     int16_t x;
     int16_t y;
+    /* Última orden enviada a este píxel: un re-render idéntico de la
+     * app no genera tráfico. Caduca a los 2 s para que el refresco
+     * periódico sane una orden perdida aguas abajo. */
+    bool last_order_valid;
+    uint8_t last_order_type;
+    uint8_t last_order_len;
+    uint8_t last_order_payload[8];
+    uint32_t last_order_ms;
 } tacmag_master_node_t;
 
 typedef struct {
@@ -111,6 +135,13 @@ typedef struct {
     void (*log)(void *ctx, const char *message);
 } tacmag_master_hal_t;
 
+typedef struct {
+    uint8_t type;
+    uint32_t dst;
+    uint8_t payload_len;
+    uint8_t payload[8];
+} tacmag_master_order_t;
+
 struct tacmag_master {
     tacmag_master_hal_t hal;
     uint32_t id;
@@ -119,6 +150,22 @@ struct tacmag_master {
     tacmag_dedup_t dedup;
     tacmag_master_node_t nodes[TACMAG_MASTER_MAX_NODES];
     uint32_t last_hello_ms;
+    uint32_t direct_id[TACMAG_MASTER_SIDE_COUNT];
+    uint32_t direct_last_seen_ms[TACMAG_MASTER_SIDE_COUNT];
+    /* Una orden pendiente de ACK de enlace, con reintentos como el
+     * esclavo. Enviar otra orden la sustituye (limitación v0: en
+     * ráfagas de letras solo la última tiene reintento garantizado;
+     * el ACK salto a salto de los esclavos cubre el resto). */
+    bool ack_pending;
+    uint16_t ack_seq;
+    uint8_t ack_side_mask;
+    uint8_t ack_retries_left;
+    uint32_t ack_deadline_ms;
+    uint8_t ack_wire[TACMAG_MAX_WIRE];
+    size_t ack_wire_len;
+    tacmag_master_order_t order_queue[TACMAG_MASTER_ORDER_QUEUE];
+    unsigned order_head, order_tail, order_count;
+    uint32_t order_last_dispatch_ms[TACMAG_MASTER_SIDE_COUNT];
     bool usb_powered;
     uint8_t brightness_limit;     /* límite global vigente 0..255 */
     bool shape_dirty;
@@ -126,6 +173,13 @@ struct tacmag_master {
     uint32_t stat_touches;
     uint32_t stat_orders;
     uint32_t stat_unknown_nodes;
+    uint32_t stat_ack_timeouts;
+    uint32_t stat_ack_retries;
+    uint32_t stat_duplicates;
+    uint32_t stat_orders_dropped; /* cola de órdenes llena */
+    uint32_t stat_orders_coalesced;
+    uint32_t stat_orders_skipped; /* idéntica a la última, sin tráfico */ /* sustituida en cola por una
+                                       más nueva al mismo píxel */
 };
 
 void tacmag_master_init(tacmag_master_t *master,

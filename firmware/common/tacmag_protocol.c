@@ -257,7 +257,8 @@ void tacmag_dedup_init(tacmag_dedup_t *dedup)
     }
 }
 
-bool tacmag_dedup_seen(tacmag_dedup_t *dedup, uint32_t src, uint16_t seq)
+bool tacmag_dedup_seen_at(tacmag_dedup_t *dedup, uint32_t src, uint16_t seq,
+                          uint32_t now_ms)
 {
     uint8_t i;
 
@@ -266,16 +267,30 @@ bool tacmag_dedup_seen(tacmag_dedup_t *dedup, uint32_t src, uint16_t seq)
     }
     for (i = 0; i < dedup->used; i++) {
         if (dedup->src[i] == src && dedup->seq[i] == seq) {
-            return true;
+            if ((uint32_t)(now_ms - dedup->seen_ms[i]) <=
+                TACMAG_DEDUP_EXPIRY_MS) {
+                return true;
+            }
+            /* Caducada: misma (src,seq) de un nodo reiniciado o de un
+             * wrap de secuencia; se renueva en su sitio. */
+            dedup->seen_ms[i] = now_ms;
+            return false;
         }
     }
     dedup->src[dedup->next] = src;
     dedup->seq[dedup->next] = seq;
+    dedup->seen_ms[dedup->next] = now_ms;
     dedup->next = (uint8_t)((dedup->next + 1u) % TACMAG_DEDUP_ENTRIES);
     if (dedup->used < TACMAG_DEDUP_ENTRIES) {
         dedup->used++;
     }
     return false;
+}
+
+bool tacmag_dedup_seen(tacmag_dedup_t *dedup, uint32_t src, uint16_t seq)
+{
+    /* Sin reloj no hay caducidad: seen_ms queda a 0 y now a 0. */
+    return tacmag_dedup_seen_at(dedup, src, seq, 0);
 }
 
 /* --- Payloads --- */

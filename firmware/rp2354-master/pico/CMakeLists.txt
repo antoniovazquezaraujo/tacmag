@@ -53,6 +53,7 @@ add_executable(tacmag_master
     main.c
     ../tacmag_master.c
     ../tacmag_lua.c
+    ../tacmag_app_package.c
     ../../common/tacmag_protocol.c
     ${LUA_SOURCES}
 )

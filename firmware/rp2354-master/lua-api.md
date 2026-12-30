@@ -19,6 +19,11 @@ tacmag.after(ms, function() end)
 `on_touch` avisa al pulsar. Avisar también al soltar (con duración)
 queda por decidir; el protocolo ya transporta ambas cosas.
 
+Temporizadores: máximo 16, `every` con periodo ≥10 ms, plazos
+hasta 7 días; `after(0)` dispara en el siguiente tick. Un
+`every` atrasado (salto de reloj, handler largo) dispara una
+sola vez, sin ráfaga de recuperación.
+
 ## Forma y píxeles
 
 ```lua
@@ -52,9 +57,16 @@ animaciones se ejecutan localmente en cada píxel: el maestro envía
 
 `tacmag.text(texto, offset, color[, brillo])` está en el binding C
 con la fuente 3×5 del simulador: el maestro calcula el texto y
-ordena luces píxel a píxel (como el runtime JS), centrado
-verticalmente y con 3 columnas de espacio tras el texto al
-desplazar. Probado en host con `firmware/host-lua`.
+ordena luces píxel a píxel (como el runtime JS). El texto mide
+`len*4-1` columnas × 5 filas y se centra sobre la caja envolvente
+de la forma: vertical siempre (`origen_y = floor((alto-5)/2)`) y
+horizontal si cabe en el ancho (`origen_x =
+floor((ancho-(len*4-1))/2)`, con `offset` ignorado, sin scroll).
+Si no cabe, `offset` lo desplaza en ciclo de `(len+3)*4` columnas
+(3 caracteres de espacio tras el texto), centrado vertical igual.
+En formas irregulares las celdas ausentes simplemente no se
+encienden. Regla completa y tests en `docs/validacion-texto.md`;
+probado en host con `firmware/host-lua`.
 
 ## Energía y capacidades
 
@@ -70,20 +82,34 @@ tacmag.radio.send(mensaje) --> false por ahora (sin mensaje en v0)
 ```
 
 Pedir sonido/radio sin módulo no es error fatal: devuelve `false`
-y la aplicación decide si avisa con luz.
+y la aplicación decide si avisa con luz. Además, cada capacidad
+solo se ve (nivel, disponibilidad y evento `on_capability`) si
+la aplicación la declara en su manifiesto
+(`capabilities=battery,sound,radio`).
 
 ## Utilidades y sandbox
 
 ```lua
-tacmag.now_ms()
+tacmag.now_ms()   -- monótono módulo 2^32: comparar diferencias
 tacmag.log(mensaje)
 ```
 
-Sandbox: solo librerías base, `table`, `string` y `math`. Sin
-`os`, `io`, `debug`, `package` ni `coroutine` hasta que el
-manifiesto de la aplicación dé permisos. Faltan por implementar el
-límite de memoria e instrucciones por evento y la instalación de
-aplicaciones por USB con manifiesto firmado.
+Sandbox implementado y probado en host
+(`docs/validacion-maestro.md`): solo librerías base, `table`,
+`string` y `math`; sin `os`, `io`, `debug`, `package`,
+`coroutine`, `load`/`loadfile`/`dofile` (solo texto fuente,
+nunca bytecode) ni `collectgarbage`; `print`/`warn` van al log
+con tope. Límites por defecto: 192 KB de memoria Lua, 20 000
+instrucciones por evento (200 000 al cargar), 16 temporizadores,
+órdenes de luz con ráfaga 512 y 2000/s, log de 240 caracteres y
+8 por evento. Un handler que agota su presupuesto 3 veces
+seguidas se desactiva; el maestro y el resto de la app siguen.
+Quien necesite más cálculo por evento debe trocearlo entre
+temporizadores.
+
+Las aplicaciones se instalan por USB como paquete con manifiesto
+y SHA-256 (`tacmag_app_package.h`); el hash da integridad, no
+autenticidad — la firma queda para cuando haya catálogo público.
 
 ## Ejemplos
 

@@ -95,7 +95,10 @@ static int add_node(tacmag_sim_t *sim, int x, int y, uint32_t id, bool master)
     n->x = x; n->y = y; n->id = id;
     n->sim = sim;
     n->index = sim->node_count;
-    n->m_next_seq = 1;
+    /* Semilla de secuencia como el maestro real: no reutilizar
+     * (src,seq) tras un reinicio simulado. */
+    n->m_next_seq = (uint16_t)((id * 2654435761u) >> 16);
+    tacmag_dedup_init(&n->m_dedup);
     for (side = 0; side < 4; side++)
         tacmag_parser_init(&n->m_parsers[side]);
     if (!master) {
@@ -200,8 +203,11 @@ static void master_hello(tacmag_sim_node_t *m)
 {
     uint8_t payload[8];
     size_t len = tacmag_payload_hello(payload, TACMAG_ROLE_MASTER, 0, 1, 0);
+    /* Anuncio de coordinador reenviado, como el maestro real: con
+     * TTL 1 los esclavos a más de un salto nunca aprendían quién
+     * era el coordinador y sus toques salían en broadcast. */
     master_send(m, TACMAG_MSG_HELLO, TACMAG_ID_BROADCAST,
-                TACMAG_TTL_LINK_LOCAL, 0, payload, (uint8_t)len);
+                TACMAG_TTL_DEFAULT, 0, payload, (uint8_t)len);
     m->m_last_hello_ms = m->sim->now_ms;
 }
 
@@ -230,13 +236,19 @@ void tacmag_sim_master_off(tacmag_sim_t *sim, uint32_t dst)
 static void master_rx(tacmag_sim_node_t *m, tacmag_side_t side, uint8_t byte)
 {
     tacmag_frame_t fr;
+    bool duplicate;
     if (!tacmag_parser_feed(&m->m_parsers[side], byte, &fr))
         return;
-    if (fr.type == TACMAG_MSG_TOUCH) {
+    duplicate = fr.type != TACMAG_MSG_HELLO &&
+                fr.type != TACMAG_MSG_HEARTBEAT &&
+                fr.type != TACMAG_MSG_ACK &&
+                tacmag_dedup_seen_at(&m->m_dedup, fr.src, fr.seq,
+                                     m->sim->now_ms);
+    if (!duplicate && fr.type == TACMAG_MSG_TOUCH) {
         m->m_touches++;
         m->m_last_touch_src = fr.src;
         m->m_last_touch_pressed = fr.payload_len >= 1 && fr.payload[0];
-    } else if (fr.type == TACMAG_MSG_NEIGHBOR) {
+    } else if (!duplicate && fr.type == TACMAG_MSG_NEIGHBOR) {
         m->m_neighbor_events++;
     }
     /* ACK de enlace al vecino directo si lo pidió. */

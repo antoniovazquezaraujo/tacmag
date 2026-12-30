@@ -7,11 +7,12 @@ Reutiliza el codec portable de `firmware/common/tacmag_protocol` y sigue
 
 **Estado:** la lógica portable está testeada en escritorio y el
 firmware **compila para el chip real** (2026-12-30, SDK oficial de
-WCH + xPack riscv gcc; ver `ch32/README.md`): `.bin` de 9.956 B de
+WCH + xPack riscv gcc; ver `ch32/README.md`): `.bin` de 10.720 B de
 64 KB de flash, RAM estática ~4,3 KB de 20 KB, cero warnings. El
-HAL es real (4 USART half-duplex, TouchKey, WS2812B, SysTick, UID)
-pero **nada está probado en hardware todavía**: falta placa
-(WeAct CH32V203C8T6 + WCH-LinkE) y osciloscopio.
+HAL es real (4 USART half-duplex, TouchKey, WS2812B, SysTick, UID,
+watchdog IWDG ~2 s y sueño WFI entre IRQ) pero **nada está probado
+en hardware todavía**: falta placa (WeAct CH32V203C8T6 + WCH-LinkE)
+y osciloscopio. Validación software: `docs/validacion-esclavo.md`.
 
 ## Estructura
 
@@ -19,12 +20,14 @@ pero **nada está probado en hardware todavía**: falta placa
 firmware/ch32v203-node/
   tacmag_node.h/.c    máquina de estados del nodo (portable, testeada)
   tacmag_light.h/.c   motor de luz local (portable, testeado)
+  tacmag_touch.h/.c   filtro TouchKey portable (simulado en host)
+  tacmag_power.h/.c   modelo de consumo estimado (solo host/doc)
   tacmag_hal.h        frontera con el chip: tx por lado, LED, reloj
   hal_ch32v203.h/.c   HAL real del chip (con -DTACMAG_TARGET_CH32V203)
   main_ch32v203.c     main en placa
   ch32/               Makefile+README de build para el chip
   board_config.h      pinmux contrastado con datasheet V3.0 y WeAct
-  tests/test_node.c   tests de escritorio con HAL falso
+  tests/              nodo, simulación TouchKey, fase LED, consumo
   Makefile            make test (gcc/cc de escritorio)
 ```
 
@@ -32,6 +35,11 @@ firmware/ch32v203-node/
 
 - **Sin energía = apagado total**: no luce, no responde a toques, no
   reenvía. Al volver la energía, boot con `HELLO` + `HEARTBEAT`.
+  Borde `+ GND D GND +`; contra el phantom power (acople parcial
+  D/GND sin `+`): aislamiento power-off en cada D + supervisor de
+  2,93 V en hardware y guarda de raíl en firmware (arranque solo
+  con bus ≥ 4,00 V estable 20 ms, apagado seguro bajo 3,70 V;
+  `tacmag_node_set_rail_mv`). Ver `docs/comunicacion-electrica.md`.
 - `HELLO` cada 5 s y `HEARTBEAT` cada 1 s (TTL 1); vecinos por lado con
   timeout de 3,5 s y aviso `NEIGHBOR` al coordinador.
 - Aprende el coordinador del `HELLO` de maestro/USB vecino; si no lo
@@ -47,12 +55,12 @@ firmware/ch32v203-node/
 
 | Función | En el CH32V203 | Estado |
 | --- | --- | --- |
-| Toque | TouchKey integrado, electrodo bajo difusor, calibración + debounce → `tacmag_node_touch` | TODO |
-| LED | WS2812B por timer+DMA (preferido) o RGB PWM → `hal.led_set` | TODO, decidir |
-| Vecinos | 4 USART half-duplex 1 hilo open-drain, 19200 8N1, pull-up 4,7 kΩ, escuchar antes de transmitir + backoff, IRQ RX → `tacmag_node_rx_byte` | TODO |
-| Energía | ADC de raíl (mensaje `POWER`), watchdog, sueño entre IRQ | TODO |
-| Reloj | SysTick/timer 1 ms → `hal.now_ms` + `tacmag_node_tick` | TODO |
-| Id | UID de fábrica → hash 32 bits ≠ 0 | TODO |
+| Toque | TouchKey PA1 + filtro portable (calibración, deriva, histéresis, debounce 30 ms) | Compila; signo/sensibilidad por medir |
+| LED | WS2812B PA8 bit-bang ~30 µs IRQ off, solo al cambiar | Compila; tiempos por medir |
+| Vecinos | 4 USART half-duplex 1 hilo open-drain, 19200 8N1, pull-up 10 kΩ + serie 1 kΩ + aislamiento power-off por D, escuchar antes de transmitir + backoff, IRQ RX | Compila; eco/colisión por medir |
+| Energía | ADC de bus PA4 (divisor 47k/47k, muestreo 5 ms, guarda 4,00/3,70 V), watchdog IWDG ~2 s, sueño WFI entre IRQ | Compila; consumo por medir |
+| Reloj | SysTick 1 ms → `hal.now_ms` + `tacmag_node_tick` | Compila |
+| Id | UID de fábrica → hash 32 bits ≠ 0 | Compila |
 
 ## Pinmux contrastado y conflictos que quedan
 
@@ -93,11 +101,11 @@ cd firmware/ch32v203-node
 make test
 ```
 
-Cubren: apagado sin energía, boot HELLO/HEARTBEAT, toque broadcast y
-dirigido, ACK y reintentos hasta abandonar, límite de brillo local y
-global, parpadeo/respiración/patrones/OFF, reenvío con dedup y TTL,
-vecino perdido y olvido de coordinador, latido, y ciclo
-quitar/poner energía. El HAL del chip y `main` solo se comprueban en
-sintaxis C99 (`-fsyntax-only`), que no es compilar para el CH32V203.
+123 checks en 4 baterías: nodo (apagado sin energía, boot, toque,
+ACK/reintentos, brillo, patrones, reenvío/dedup/TTL, vecinos,
+latido, ciclo de energía), simulación TouchKey (ruido, deriva,
+humedad, falsos toques, atascado), patrones/fase LED (deriva ppm,
+latencia por salto, resync) y modelo de consumo. Detalle y números
+en `docs/validacion-esclavo.md`.
 
 Para emular la malla completa en PC ver `firmware/host-sim/`.

@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createCoordinator } = require('../coordinator.js');
 const { tresEnRaya, intelliLamp } = require('../coordinated-apps.js');
+const { FONT_3X5 } = require('../model.js');
 
 function grid(width, height) {
   const pixels = [];
@@ -117,4 +118,91 @@ test('runtime coordinado: capacidades y energía de módulos externos', () => {
   assert.equal(runtime.tacmag.sound.available(), true);
   assert.deepEqual(events, [['sound', true]]);
   assert.equal(runtime.tacmag.shape().count, 9, 'el módulo no ocupa celda');
+});
+
+// --- tacmag.text: centrado (docs/validacion-texto.md) ---
+// Regla: texto de len*4-1 columnas x 5 filas centrado sobre la caja
+// envolvente; vertical siempre, horizontal si cabe (sin scroll),
+// scroll con centrado vertical si no cabe.
+
+function litText(pixels, value, offset) {
+  const last = new Map();
+  const runtime = createCoordinator({
+    pixels,
+    font: FONT_3X5,
+    sendLight: (id, order) => last.set(id, order.type)
+  });
+  runtime.tacmag.text(value, offset, '#4ade80');
+  return pixels
+    .filter((p) => last.get(p.id) === 'light')
+    .map((p) => `${p.x},${p.y}`)
+    .sort();
+}
+
+function expectedFromRows(rows, originX, originY) {
+  const lit = [];
+  rows.forEach((row, dy) => {
+    [...row].forEach((cell, dx) => {
+      if (cell === '1') lit.push(`${originX + dx},${originY + dy}`);
+    });
+  });
+  return lit.sort();
+}
+
+// "HI" mide 7x5: H + separación + I.
+const HI_ROWS = ['1010111', '1010010', '1110010', '1010010', '1010111'];
+
+test('texto: corto centrado en panel 11x9, sin scroll aunque cambie offset', () => {
+  const pixels = grid(11, 9);
+  // origen = (floor((11-7)/2), floor((9-5)/2)) = (2, 2)
+  const expected = expectedFromRows(HI_ROWS, 2, 2);
+  assert.deepEqual(litText(pixels, 'HI', 0), expected);
+  assert.deepEqual(litText(pixels, 'HI', 5), expected, 'offset ignorado si cabe');
+  assert.deepEqual(litText(pixels, 'HI', -3), expected);
+});
+
+test('texto: forma irregular se centra por caja envolvente, huecos apagados', () => {
+  // Caja envolvente 11x9 pero sin la franja derecha (salvo esquinas
+  // que fijan el ancho) y sin el píxel (3,4), que caería encendido.
+  const pixels = grid(11, 9).filter((p) =>
+    !(p.x > 8 && !(p.x === 10 && (p.y === 0 || p.y === 8))) &&
+    !(p.x === 3 && p.y === 4));
+  const runtime = createCoordinator({ pixels, font: FONT_3X5 });
+  assert.deepEqual(
+    (({ width, height, is_rectangle }) => ({ width, height, is_rectangle }))(runtime.tacmag.shape()),
+    { width: 11, height: 9, is_rectangle: false });
+  const expected = expectedFromRows(HI_ROWS, 2, 2).filter((pos) => pos !== '3,4');
+  assert.deepEqual(litText(pixels, 'HI', 0), expected,
+    'mismo origen que el rectángulo 11x9; el hueco simplemente no se enciende');
+});
+
+test('texto: largo hace scroll pero centrado vertical en 11x9', () => {
+  const pixels = grid(11, 9);
+  const frame0 = litText(pixels, 'HOLA', 0); // 15 columnas > 11: no cabe
+  const frame1 = litText(pixels, 'HOLA', 1);
+  assert.notDeepEqual(frame1, frame0, 'el patrón se desplaza');
+  for (const frame of [frame0, frame1]) {
+    const ys = frame.map((pos) => Number(pos.split(',')[1]));
+    assert.equal(Math.min(...ys), 2, 'origen_y = floor((9-5)/2) = 2');
+    assert.equal(Math.max(...ys), 6, 'filas 0,1,7,8 apagadas');
+  }
+  // Offset negativo: mismo fotograma que offset + ciclo (len+3)*4 = 28.
+  assert.deepEqual(litText(grid(11, 5), 'HOLA', -1),
+    litText(grid(11, 5), 'HOLA', 27));
+});
+
+test('texto: ajuste exacto, paridad y recorte con alto menor que 5', () => {
+  // HOLA mide 15: en 15x5 cabe justo, origen (0,0), sin scroll.
+  const exact = litText(grid(15, 5), 'HOLA', 0);
+  assert.deepEqual(litText(grid(15, 5), 'HOLA', 3), exact);
+  const xs = exact.map((pos) => Number(pos.split(',')[0]));
+  assert.equal(Math.min(...xs), 0);
+  assert.equal(Math.max(...xs), 14);
+  // 16x6: sobra 1 columna y 1 fila; floor deja el sobrante a la
+  // derecha y abajo: origen (0,0), columna 15 y fila 5 apagadas.
+  const parity = litText(grid(16, 6), 'HOLA', 0);
+  assert.deepEqual(parity, exact, 'mismo origen (0,0) que en 15x5');
+  // Alto 4: origen_y = floor((4-5)/2) = -1, se ven las filas 1..4.
+  assert.deepEqual(litText(grid(11, 4), 'HI', 0),
+    expectedFromRows(HI_ROWS.slice(1), 2, 0));
 });

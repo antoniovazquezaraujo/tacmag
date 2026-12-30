@@ -8,9 +8,11 @@
  * hablar y muestrea TouchKey/raíl. Así el nodo nunca corre en
  * contexto de interrupción y no hay reentradas.
  *
- * Enlaces: single-wire half-duplex open-drain sobre el pin TX de
- * cada USART (ejemplo USART_HalfDuplex del SDK: GPIO_Mode_AF_OD +
- * pull-up externo 4,7 kΩ). Norte USART1 PA9, este USART2 PA2,
+ * Enlaces: borde + GND D GND +, single-wire half-duplex open-drain
+ * sobre el pin TX de cada USART (ejemplo USART_HalfDuplex del SDK:
+ * GPIO_Mode_AF_OD + pull-up externo 10 kΩ lado MCU del aislamiento
+ * power-off, serie 1 kΩ lado contacto; ver board_config.h).
+ * Norte USART1 PA9, este USART2 PA2,
  * sur USART3 PB10, oeste UART4 PB0 (remapeo parcial USART4; en
  * single-wire solo se usa el pin TX, PB1 queda libre). El eco de
  * la propia transmisión se descarta suprimiendo RX mientras se
@@ -22,12 +24,20 @@
  * VALIDAR con osciloscopio. Alternativa futura: TIM1+DMA.
  *
  * TouchKey: PA1 = ADC canal 1, secuencia del ejemplo TKEY del SDK
- * (TKey1 CTLR1, IDATAR1/RDATAR). Línea base adaptativa lenta,
- * umbral por desviación absoluta, debounce de 3 muestras a 10 ms.
- * Sensibilidad tras difusor y signo de la desviación: VALIDAR.
+ * (TKey1 CTLR1, IDATAR1/RDATAR). El filtrado (calibración, deriva,
+ * histéresis, debounce 30 ms, recuperación de atascado) vive en el
+ * portable tacmag_touch.c, simulado en escritorio. Sensibilidad
+ * tras difusor y signo de la desviación: VALIDAR.
+ *
+ * Watchdog: IWDG ~2 s nominal (LSI), alimentado solo desde el bucle
+ * principal; DBGMCU lo congela con el depurador parado. Sueño: WFI
+ * ligero entre IRQ si no hay RX/TX pendiente (nunca STOP: pararía
+ * USART/SysTick y se perderían bytes y fase). Ver
+ * docs/validacion-esclavo.md.
  */
 #include "hal_ch32v203.h"
 #include "board_config.h"
+#include "tacmag_touch.h"
 
 #ifndef TACMAG_TARGET_CH32V203
 
@@ -44,8 +54,16 @@ void tacmag_hal_ch32v203_init(tacmag_hal_t *hal, tacmag_node_t *node)
     hal->now_ms = ch32_now_ms;
 }
 void tacmag_hal_ch32v203_poll(void) {}
+void tacmag_hal_ch32v203_watchdog_feed(void) {}
+void tacmag_hal_ch32v203_idle(void) {}
+bool tacmag_hal_ch32v203_reset_was_watchdog(void) { return false; }
+uint32_t tacmag_hal_ch32v203_sleep_count(void) { return 0; }
+uint32_t tacmag_hal_ch32v203_rx_drops(void) { return 0; }
+uint32_t tacmag_hal_ch32v203_adc_timeouts(void) { return 0; }
+int32_t tacmag_hal_ch32v203_touch_baseline(void) { return 0; }
 uint32_t tacmag_hal_ch32v203_node_id(void) { return 0; }
 uint16_t tacmag_hal_ch32v203_rail_raw(void) { return 0; }
+uint16_t tacmag_hal_ch32v203_rail_mv(void) { return 0; }
 
 #else /* TACMAG_TARGET_CH32V203 */
 
@@ -77,11 +95,12 @@ static uint16_t g_rail_raw;
 static uint8_t led_cache[3];
 static bool led_cache_valid;
 
-/* TouchKey */
-static int32_t tkey_baseline = -1;
-static bool tkey_pressed;
-static uint8_t tkey_stable;
-static uint32_t tkey_since_ms, tkey_last_poll_ms, rail_last_poll_ms;
+/* TouchKey (filtro portable) y diagnóstico */
+static tacmag_touch_t tkey;
+static uint16_t tkey_last_raw, rail_last_raw;
+static uint32_t tkey_last_poll_ms, rail_last_poll_ms;
+static uint32_t g_sleep_count, g_adc_timeouts;
+static bool g_reset_was_watchdog;
 
 void SysTick_Handler(void) __attribute__((interrupt("machine")));
 void SysTick_Handler(void)
@@ -129,11 +148,21 @@ static void ch32_tx(void *ctx, tacmag_side_t side, const uint8_t *bytes, size_t 
     (void)ctx;
     if ((unsigned)side >= TACMAG_SIDE_COUNT) return;
     l = &links[side];
+    /* Encolado atómico por trama: si no cabe entera se descarta
+     * entera. Encolar media trama dejaba un fragmento sin delimitador
+     * en el cable que además se fusionaba con la siguiente trama y
+     * la hacía perder también (resync COBS). El ACK salto a salto
+     * reintentará la trama descartada. */
+    {
+        uint16_t used = (uint16_t)((l->tx_head - l->tx_tail) & RING_MASK);
+        if (len > (size_t)(RING_SIZE - 1u - used)) {
+            l->stat_tx_drop++;
+            return;
+        }
+    }
     for (i = 0; i < len; i++) {
-        uint16_t next = (uint16_t)((l->tx_head + 1u) & RING_MASK);
-        if (next == l->tx_tail) { l->stat_tx_drop++; return; }
         l->tx[l->tx_head] = bytes[i];
-        l->tx_head = next;
+        l->tx_head = (uint16_t)((l->tx_head + 1u) & RING_MASK);
     }
 }
 
@@ -205,6 +234,29 @@ static void link_init(tacmag_side_t side, USART_TypeDef *usart,
     NVIC_Init(&nvic);
 }
 
+/* Espera acotada a que un flag del ADC se limpie (calibración). */
+static bool adc_wait_clear(FlagStatus (*status)(ADC_TypeDef *))
+{
+    uint32_t spins = 1000000u;
+    while (status(ADC1)) {
+        if (--spins == 0)
+            return false;
+    }
+    return true;
+}
+
+static bool adc_wait_eoc(void)
+{
+    uint32_t spins = 100000u; /* ~ms a 96 MHz; EOC tarda µs */
+    while (!ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC)) {
+        if (--spins == 0) {
+            g_adc_timeouts++;
+            return false;
+        }
+    }
+    return true;
+}
+
 static void adc_touch_init(void)
 {
     GPIO_InitTypeDef gpio = {0};
@@ -225,11 +277,15 @@ static void adc_touch_init(void)
     adc.ADC_NbrOfChannel = 1;
     ADC_Init(ADC1, &adc);
     ADC_Cmd(ADC1, ENABLE);
-    /* Calibración ADC (secuencia típica del SDK). */
+    /* Calibración ADC (secuencia típica del SDK), con espera acotada:
+     * si el ADC no responde, el nodo sigue como luz/relé sin toque
+     * en vez de colgarse (el watchdog sería la otra red). */
     ADC_ResetCalibration(ADC1);
-    while (ADC_GetResetCalibrationStatus(ADC1)) {}
+    if (!adc_wait_clear(ADC_GetResetCalibrationStatus))
+        g_adc_timeouts++;
     ADC_StartCalibration(ADC1);
-    while (ADC_GetCalibrationStatus(ADC1)) {}
+    if (!adc_wait_clear(ADC_GetCalibrationStatus))
+        g_adc_timeouts++;
     TKey1->CTLR1 |= (1u << 26) | (1u << 24); /* TouchKey + buffer */
 }
 
@@ -238,22 +294,58 @@ static uint16_t tkey_read(void)
     ADC_RegularChannelConfig(ADC1, ADC_Channel_1, 1, ADC_SampleTime_7Cycles5);
     TKey1->IDATAR1 = 0x10; /* tiempo de carga (ejemplo TKEY) */
     TKey1->RDATAR = 0x8;   /* tiempo de descarga */
-    while (!ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC)) {}
-    return (uint16_t)TKey1->RDATAR;
+    if (!adc_wait_eoc())
+        return tkey_last_raw; /* último bueno: no inventar un toque */
+    tkey_last_raw = (uint16_t)TKey1->RDATAR;
+    return tkey_last_raw;
 }
 
 static uint16_t rail_read(void)
 {
     ADC_RegularChannelConfig(ADC1, ADC_Channel_4, 1, ADC_SampleTime_239Cycles5);
     ADC_SoftwareStartConvCmd(ADC1, ENABLE);
-    while (!ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC)) {}
-    return ADC_GetConversionValue(ADC1);
+    if (!adc_wait_eoc())
+        return rail_last_raw;
+    rail_last_raw = ADC_GetConversionValue(ADC1);
+    return rail_last_raw;
+}
+
+/* Watchdog independiente: secuencia del ejemplo IWDG del SDK.
+ * Prescaler 64 x recarga 1250 / LSI ~40 kHz = ~2,0 s nominal.
+ * DBGMCU lo congela (y mantiene la depuración en WFI) cuando el
+ * WCH-LinkE tiene el núcleo parado; sin depurador no hace nada. */
+static void watchdog_init(void)
+{
+#if TACMAG_ENABLE_WATCHDOG
+    DBGMCU_Config(DBGMCU_IWDG_STOP | DBGMCU_SLEEP, ENABLE);
+    IWDG_WriteAccessCmd(IWDG_WriteAccess_Enable);
+    IWDG_SetPrescaler(IWDG_Prescaler_64);
+    IWDG_SetReload(1250);
+    IWDG_ReloadCounter();
+    IWDG_Enable();
+#endif
+}
+
+void tacmag_hal_ch32v203_watchdog_feed(void)
+{
+#if TACMAG_ENABLE_WATCHDOG
+    IWDG_ReloadCounter();
+#endif
 }
 
 void tacmag_hal_ch32v203_init(tacmag_hal_t *hal, tacmag_node_t *node)
 {
     GPIO_InitTypeDef gpio = {0};
     g_node = node;
+
+    /* Causa del reset antes de que nadie limpie los flags. */
+    g_reset_was_watchdog =
+        RCC_GetFlagStatus(RCC_FLAG_IWDGRST) != RESET;
+    RCC_ClearFlag();
+    /* Watchdog cuanto antes: también cubre cuelgues de esta init. */
+    watchdog_init();
+    tacmag_touch_init(&tkey, TACMAG_TOUCH_SIGN,
+                      TACMAG_TOUCH_MAX_PRESS_MS);
 
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB |
                            RCC_APB2Periph_AFIO | RCC_APB2Periph_USART1,
@@ -285,6 +377,16 @@ void tacmag_hal_ch32v203_init(tacmag_hal_t *hal, tacmag_node_t *node)
     SysTick->CTLR = 0xF;
     NVIC_SetPriority(SysTicK_IRQn, 0);
     NVIC_EnableIRQ(SysTicK_IRQn);
+
+    /* Si el reloj del sistema viene del HSE (directo o vía PLL), el
+     * HSI no se usa: apagarlo ahorra algo (ejemplo Sleep_Mode del
+     * SDK). Guarda extra: no tocarlo si el PLL está en marcha
+     * alimentado por HSI (p. ej. un futuro USB). */
+    if (((RCC->CFGR0 & RCC_SWS) == RCC_SWS_HSE ||
+         (RCC->CFGR0 & RCC_PLLSRC) == RCC_PLLSRC_HSE) &&
+        !((RCC->CTLR & RCC_PLLON) &&
+          (RCC->CFGR0 & RCC_PLLSRC) == RCC_PLLSRC_HSI_Div2))
+        RCC_HSICmd(DISABLE);
 
     hal->ctx = 0;
     hal->tx = ch32_tx;
@@ -320,31 +422,15 @@ static void link_poll_tx(link_t *l)
 
 static void touch_poll(void)
 {
-    int32_t v, dev;
-    bool now_pressed;
-    if (g_ms - tkey_last_poll_ms < 10u) return;
+    uint16_t held_ms = 0;
+    tacmag_touch_event_t event;
+    if (g_ms - tkey_last_poll_ms < TACMAG_TOUCH_SAMPLE_MS) return;
     tkey_last_poll_ms = g_ms;
-    v = tkey_read();
-    if (tkey_baseline < 0) { tkey_baseline = v; return; }
-    dev = v - tkey_baseline;
-    if (dev < 0) dev = -dev;
-    /* Umbral inicial: 12% de la base + 8 cuentas. VALIDAR tras
-     * difusor con electrodo real; ajustar carga/descarga TKey. */
-    now_pressed = dev > (tkey_baseline / 8 + 8);
-    if (!now_pressed && !tkey_pressed) {
-        tkey_baseline += (v - tkey_baseline) / 16; /* deriva lenta */
-    }
-    if (now_pressed == tkey_pressed) { tkey_stable = 0; return; }
-    if (++tkey_stable < 3) return; /* debounce 30 ms */
-    tkey_stable = 0;
-    tkey_pressed = now_pressed;
-    if (now_pressed) {
-        tkey_since_ms = g_ms;
+    event = tacmag_touch_sample(&tkey, tkey_read(), g_ms, &held_ms);
+    if (event == TACMAG_TOUCH_EVENT_PRESSED)
         tacmag_node_touch(g_node, true, 0);
-    } else {
-        tacmag_node_touch(g_node, false,
-                          (uint16_t)(g_ms - tkey_since_ms));
-    }
+    else if (event == TACMAG_TOUCH_EVENT_RELEASED)
+        tacmag_node_touch(g_node, false, held_ms);
 }
 
 void tacmag_hal_ch32v203_poll(void)
@@ -360,7 +446,9 @@ void tacmag_hal_ch32v203_poll(void)
         link_poll_tx(l);
     }
     touch_poll();
-    if (g_ms - rail_last_poll_ms >= 500u) {
+    /* Raíl cada 5 ms: la guarda anti-phantom exige detectar la
+     * caída del bus en ~5 ms y confirmar la subida en 20 ms. */
+    if (g_ms - rail_last_poll_ms >= 5u) {
         rail_last_poll_ms = g_ms;
         g_rail_raw = rail_read();
     }
@@ -380,5 +468,56 @@ uint32_t tacmag_hal_ch32v203_node_id(void)
 }
 
 uint16_t tacmag_hal_ch32v203_rail_raw(void) { return g_rail_raw; }
+
+uint16_t tacmag_hal_ch32v203_rail_mv(void)
+{
+    /* Divisor 47k/47k: Vbus = 2 * Vpin; ADC 12 bits, ref. 3,3 V. */
+    return (uint16_t)((uint32_t)g_rail_raw * 6600u / 4095u);
+}
+
+/* Sueño ligero entre IRQ. Solo si no hay RX encolado ni TX pendiente
+ * (alimentar TXE cada 1 ms metería huecos entre bytes a 19200).
+ * La comprobación va con IRQ globales desactivadas: si una IRQ
+ * habilitada llega entre la comprobación y el WFI, queda pendiente
+ * y el WFI debe retornar de inmediato (semántica RISC-V); y en el
+ * peor caso el SysTick de 1 ms acota el sueño. VALIDAR en placa:
+ * ráfaga RX en reposo sin overruns (rx_drops) y latencia de toque. */
+void tacmag_hal_ch32v203_idle(void)
+{
+#if TACMAG_ENABLE_SLEEP
+    int side;
+    __disable_irq();
+    for (side = 0; side < (int)TACMAG_SIDE_COUNT; side++) {
+        link_t *l = &links[side];
+        if (l->rx_tail != l->rx_head || l->tx_tail != l->tx_head ||
+            l->tx_active) {
+            __enable_irq();
+            return;
+        }
+    }
+    g_sleep_count++;
+    __WFI();
+    __enable_irq();
+#endif
+}
+
+bool tacmag_hal_ch32v203_reset_was_watchdog(void)
+{
+    return g_reset_was_watchdog;
+}
+uint32_t tacmag_hal_ch32v203_sleep_count(void) { return g_sleep_count; }
+uint32_t tacmag_hal_ch32v203_adc_timeouts(void) { return g_adc_timeouts; }
+int32_t tacmag_hal_ch32v203_touch_baseline(void)
+{
+    return tacmag_touch_baseline(&tkey);
+}
+uint32_t tacmag_hal_ch32v203_rx_drops(void)
+{
+    uint32_t total = 0;
+    int side;
+    for (side = 0; side < (int)TACMAG_SIDE_COUNT; side++)
+        total += links[side].stat_rx_drop;
+    return total;
+}
 
 #endif /* TACMAG_TARGET_CH32V203 */

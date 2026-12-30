@@ -32,12 +32,23 @@ Lua irá vendorizado en el firmware del maestro.
 make -C firmware/host-lua test
 ```
 
-85 checks: sandbox sin `os`/`io`, error de script reportado,
-IntelliLamp en un píxel (off → warm → breathe al tocar), tres en
-raya 3×3 completo con maestro en el centro (X cian, O rosa,
-celda ocupada no consume turno, reinicio tras ganar) y letras
-11×5 con `tacmag.text` (HOLA visible y desplazándose con
-`every(220)`).
+Dos baterías:
+
+- `test_lua_host` (219 checks): ejemplos reales de punta a
+  punta — IntelliLamp en un píxel (off → warm → breathe al
+  tocar), tres en raya 3×3 completo con maestro en el centro,
+  letras 11×5 con `tacmag.text` desplazándose con `every(220)`
+  y centrado de texto con patrón exacto (panel alto 7×9: corto
+  fijo centrado y largo en scroll centrado vertical; forma
+  irregular con caja envolvente 11×9 y un hueco dentro de la
+  letra; ver `docs/validacion-texto.md`).
+- `test_lua_sandbox` (352 checks): límites del sandbox
+  (memoria/instrucciones/errores/app maliciosa), temporizadores
+  y reloj a largo plazo con wrap de 32 bits, capacidades
+  batería/sonido/radio inyectando tramas `HELLO`/`POWER` reales,
+  y paquete/instalación/actualización por USB simulada con
+  almacén persistente en fichero y rollback. Ver
+  `docs/validacion-maestro.md`.
 
 ## Qué cazó este arnés
 

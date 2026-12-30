@@ -123,11 +123,11 @@ int main(void)
     uint16_t touch_seq = fr.seq;
     tx_clear(&f);
 
-    /* Sin ACK: reintentos a los 120 ms, máximo 3, luego abandona. */
+    /* Sin ACK: reintentos a los 120 ms, máximo 7, luego abandona. */
     f.now += 120; tacmag_node_tick(&node);
     CHECK(tx_count(&f, 0) >= 1);
     tx_clear(&f);
-    { int k; for (k = 0; k < 5; k++) { f.now += 120; tacmag_node_tick(&node); } }
+    { int k; for (k = 0; k < 10; k++) { f.now += 120; tacmag_node_tick(&node); } }
     CHECK(node.stat_ack_timeouts == 1 && !node.ack_pending);
     tx_clear(&f);
 
@@ -205,19 +205,22 @@ int main(void)
     CHECK(f.led_r == 0 && f.led_g == 0 && f.led_b == 0);
     tx_clear(&f);
 
-    /* Reenvío multi-salto: trama para otro, TTL-1, sin flag ACK,
-     * por todos los lados menos el de llegada; duplicada no se reenvía. */
+    /* Reenvío multi-salto: trama para otro, TTL-1, con ACK salto a
+     * salto conservado, por todos los lados menos el de llegada;
+     * duplicada no se reenvía pero sí se re-ACKa. */
     uint32_t fwd_before = node.stat_forwarded;
     plen = tacmag_payload_light(payload, 1, 2, 3, 4);
     fr = mkframe(TACMAG_MSG_LIGHT, 0x1111, 0x9999, 30, 16,
                  TACMAG_FLAG_ACK_REQUESTED, payload, (uint8_t)plen);
     inject(&node, TACMAG_SIDE_NORTH, &fr);
     /* Puede salir un NEIGHBOR por vecino nuevo; el reenvío de la orden
-     * no debe salir por el lado de llegada ni llevar flag ACK. */
+     * no debe salir por el lado de llegada y conserva ACK_REQUESTED
+     * para que el siguiente vecino confirme este salto. */
     { int i, found = 0, leaked = 0;
       for (i = 0; tx_frame(&f, TACMAG_SIDE_SOUTH, i, &fr); i++)
           if (fr.type == TACMAG_MSG_LIGHT && fr.dst == 0x9999 &&
-              fr.ttl == 15 && !(fr.flags & TACMAG_FLAG_ACK_REQUESTED))
+              fr.ttl == 15 && (fr.flags & TACMAG_FLAG_ACK_REQUESTED) &&
+              (fr.flags & TACMAG_FLAG_FORWARDED))
               found = 1;
       for (i = 0; tx_frame(&f, TACMAG_SIDE_NORTH, i, &fr); i++)
           if (fr.type == TACMAG_MSG_LIGHT)
@@ -275,6 +278,71 @@ int main(void)
     CHECK(tx_count(&f, 0) == 0);
     tacmag_node_set_power(&node, true);
     CHECK(tx_frame(&f, 0, 0, &fr) && fr.type == TACMAG_MSG_HELLO);
+
+    /* --- Guarda de raíl / phantom power --- */
+    /* Acople parcial: D/GND tocan, '+' no; el HAL reporta bus
+     * fantasma (~0-2,2 V). Aunque se pida energía, silencio total:
+     * ni HELLO, ni LED, ni respuesta a toque/órdenes. */
+    setup(&node, &f, &hal);
+    tacmag_node_set_rail_mv(&node, 2200);
+    tacmag_node_set_power(&node, true);
+    f.now += 1000;
+    tacmag_node_set_rail_mv(&node, 2200);
+    tacmag_node_touch(&node, true, 0);
+    plen = tacmag_payload_light(payload, 255, 0, 0, 255);
+    fr = mkframe(TACMAG_MSG_LIGHT, 7, node.id, 1, 16, 0, payload, (uint8_t)plen);
+    inject(&node, TACMAG_SIDE_NORTH, &fr);
+    tacmag_node_tick(&node);
+    CHECK(node.state == TACMAG_NODE_OFF && tx_count(&f, 0) == 0 &&
+          f.led_r == 0);
+    /* Bus entre umbrales (3,85 V) tampoco arranca desde apagado. */
+    tacmag_node_set_rail_mv(&node, 3850);
+    f.now += 1000; tacmag_node_set_rail_mv(&node, 3850);
+    CHECK(node.state == TACMAG_NODE_OFF && tx_count(&f, 0) == 0);
+    /* Bus válido pero aún no estable 20 ms: sigue OFF; al cumplirse
+     * la estabilidad, boot solo con HELLO. */
+    tacmag_node_set_rail_mv(&node, 5000);
+    f.now += 19; tacmag_node_set_rail_mv(&node, 5000);
+    CHECK(node.state == TACMAG_NODE_OFF);
+    f.now += 1; tacmag_node_set_rail_mv(&node, 5000);
+    CHECK(node.state == TACMAG_NODE_ACTIVE);
+    CHECK(tx_frame(&f, 0, 0, &fr) && fr.type == TACMAG_MSG_HELLO);
+    tx_clear(&f);
+    /* Histéresis: bajada a 3,85 V (entre umbrales) no apaga. */
+    tacmag_node_set_rail_mv(&node, 3850);
+    f.now += 1000; tacmag_node_set_rail_mv(&node, 3850);
+    CHECK(node.state == TACMAG_NODE_ACTIVE);
+    /* Caída bajo 3,70 V: apagado seguro tras 5 ms sostenidos,
+     * LED off y silencio, sin perder la petición de energía. */
+    plen = tacmag_payload_light(payload, 255, 255, 255, 255);
+    fr = mkframe(TACMAG_MSG_LIGHT, 7, node.id, 2, 16, 0, payload, (uint8_t)plen);
+    inject(&node, TACMAG_SIDE_NORTH, &fr);
+    tacmag_node_tick(&node);
+    CHECK(f.led_r > 0);
+    tacmag_node_set_rail_mv(&node, 3600);
+    f.now += 4; tacmag_node_set_rail_mv(&node, 3600);
+    CHECK(node.state == TACMAG_NODE_ACTIVE); /* aún no sostenido */
+    f.now += 1; tacmag_node_set_rail_mv(&node, 3600);
+    CHECK(node.state == TACMAG_NODE_OFF && f.led_r == 0);
+    tx_clear(&f);
+    tacmag_node_touch(&node, true, 0);
+    f.now += 2000; tacmag_node_tick(&node);
+    CHECK(tx_count(&f, 0) == 0);
+    /* Microcorte que se recupera antes de 5 ms no apaga (tras
+     * reboot): subir, caer 3 ms, volver: sigue ACTIVE. */
+    tacmag_node_set_rail_mv(&node, 5000);
+    f.now += 20; tacmag_node_set_rail_mv(&node, 5000);
+    CHECK(node.state == TACMAG_NODE_ACTIVE);
+    tacmag_node_set_rail_mv(&node, 3000);
+    f.now += 3; tacmag_node_set_rail_mv(&node, 5000);
+    f.now += 100; tacmag_node_set_rail_mv(&node, 5000);
+    CHECK(node.state == TACMAG_NODE_ACTIVE);
+    /* set_power(false) manda sobre la guarda: con bus válido no
+     * rearranca solo. */
+    tacmag_node_set_power(&node, false);
+    tx_clear(&f);
+    f.now += 1000; tacmag_node_set_rail_mv(&node, 5000);
+    CHECK(node.state == TACMAG_NODE_OFF && tx_count(&f, 0) == 0);
 
     printf("%d checks, %d fallos\n", checks, failures);
     return failures ? 1 : 0;

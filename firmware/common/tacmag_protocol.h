@@ -162,19 +162,30 @@ bool tacmag_parser_feed(tacmag_parser_t *parser, uint8_t byte,
  * cortan aunque el TTL aún no se haya agotado. 128 entradas: con 32,
  * el descubrimiento de una malla densa (panel 11x5 en host-lua)
  * expulsaba entradas y las tramas volvían a circular en bucle.
- * Cuesta ~768 B de RAM por nodo; asumible en el CH32V203 (20 KB).
+ * Las entradas caducan a los TACMAG_DEDUP_EXPIRY_MS: sin caducidad,
+ * un nodo que reinicia y reutiliza secuencias quedaba mudo en una
+ * malla tranquila hasta que 128 tramas ajenas expulsaran su entrada
+ * (medido en firmware/robustez: toque tras boot 0/20). Los bucles de
+ * reenvío viven milisegundos, así que 10 s sobra para cortarlos.
+ * Cuesta ~1,25 KB de RAM por nodo; asumible en el CH32V203 (20 KB).
  */
 #define TACMAG_DEDUP_ENTRIES 128u
+#define TACMAG_DEDUP_EXPIRY_MS 10000u
 
 typedef struct {
     uint32_t src[TACMAG_DEDUP_ENTRIES];
     uint16_t seq[TACMAG_DEDUP_ENTRIES];
+    uint32_t seen_ms[TACMAG_DEDUP_ENTRIES];
     uint8_t next;
     uint8_t used;
 } tacmag_dedup_t;
 
 void tacmag_dedup_init(tacmag_dedup_t *dedup);
-/* true si ya se había visto; si no, lo registra y devuelve false. */
+/* true si ya se había visto (y no ha caducado); si no, lo registra
+ * con el instante dado y devuelve false. */
+bool tacmag_dedup_seen_at(tacmag_dedup_t *dedup, uint32_t src, uint16_t seq,
+                          uint32_t now_ms);
+/* Variante sin reloj (tests): nunca caduca. El firmware usa _at. */
 bool tacmag_dedup_seen(tacmag_dedup_t *dedup, uint32_t src, uint16_t seq);
 
 /* --- Constructores de payloads frecuentes (devuelven longitud) --- */

@@ -40,6 +40,7 @@ typedef struct {
     int index;
     /* Maestro virtual */
     tacmag_parser_t m_parsers[TACMAG_SIDE_COUNT];
+    tacmag_dedup_t m_dedup;
     uint16_t m_next_seq;
     uint32_t m_last_hello_ms;
     int m_touches;
@@ -74,9 +75,9 @@ struct tacmag_sim {
     uint32_t stat_bytes, stat_corrupted, stat_dropped, stat_cut;
 };
 
-/* byte_delay: cada trama tarda 1 ms en cruzar un enlace (aprox. a
- * 19200 baudios una trama corta son ~10 ms; el retardo exacto no es
- * lo que se valida aquí, sí el orden y los timeouts). */
+/* Cada trama tarda 1 ms en cruzar un enlace (a 19200 baudios una
+ * trama corta son ~11 ms; para tiempos realistas y colisiones está
+ * firmware/robustez). Aquí se valida orden y timeouts. */
 void tacmag_sim_init(tacmag_sim_t *sim);
 /* Añade esclavo/master en (x,y); devuelve índice o -1. Arranca con energía. */
 int tacmag_sim_add_slave(tacmag_sim_t *sim, int x, int y, uint32_t id);

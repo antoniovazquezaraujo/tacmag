@@ -19,8 +19,13 @@ Pico 2). Ver `docs/microcontroladores.md`.
     recortado en cada orden y difundido con `BRIGHTNESS_LIMIT`;
   - expiración de nodos silenciosos y aviso de forma/capacidades.
 - `tacmag_lua.h/.c` — binding Lua 5.4 de la API `tacmag`
-  (`lua-api.md`), con sandbox de librerías. Solo compila con
-  `-DTACMAG_WITH_LUA` y headers de Lua; sin eso queda vacío.
+  (`lua-api.md`) con sandbox completo: librerías recortadas,
+  tope de memoria vía allocator, presupuesto de instrucciones
+  por evento, límites de temporizadores/órdenes/log y permisos
+  por manifiesto. Solo compila con `-DTACMAG_WITH_LUA` y headers
+  de Lua; sin eso queda vacío. Ver `docs/validacion-maestro.md`.
+- `tacmag_app_package.h/.c` — paquete de app instalable por USB
+  (manifiesto + SHA-256, formato v1), portable y sin Lua.
 - `board_config.h` — pines propuestos, **sin verificar**.
 - `main_rp2354.c` — orden de arranque y bucle principal como
   esqueleto con TODOs; no compila sin Pico SDK.
@@ -57,5 +62,8 @@ sonido/radio: la API devuelve `false` hasta que existan.
   celda hasta que una arista lo reconecte. La solución prevista
   (anuncio del coordinador reenviado) sigue pendiente en el
   protocolo.
-- Sin límite de memoria/instrucciones Lua, sin instalación de
-  aplicaciones por USB, sin manifiesto/permisos.
+- Instalación de aplicaciones por USB real (CDC + flash) y
+  firma de paquetes: el formato, el almacén simulado y el
+  rollback están validados en host; falta el transporte en
+  placa. Igual con medir el presupuesto de instrucciones en el
+  RP2350 real y la recuperación ante pánico Lua (watchdog).

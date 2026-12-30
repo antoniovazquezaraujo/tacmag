@@ -111,7 +111,7 @@ visual, no una promesa física. Con caras laterales planas:
 Reglas prácticas para el diseño de contactos:
 
 - Contactos cerca del eje de giro sufren menos desplazamiento.
-- Duplicar `+` y `D` (borde `+ D GND D +`) da redundancia si un
+- Duplicar `+` y `GND` (borde `+ GND D GND +`) da redundancia si un
   contacto pierde presión al doblar.
 - El protocolo debe tolerar microcortes: reintentos, deduplicación y
   redescubrimiento de vecinos ya están previstos en el protocolo v0.
@@ -155,7 +155,7 @@ doblar una pieza sobre otra se abre una cuña y los contactos se sueltan.
 Su propuesta: que el borde forme un **cilindro** —un cilindro de imán con
 varias **pistas de contacto alrededor**—. Interpretación a modelar:
 barril cilíndrico a lo largo de cada borde, con bandas conductoras
-anulares separadas axialmente (`+ D GND D +` como anillos), de modo que
+anulares separadas axialmente (`+ GND D GND +` como anillos), de modo que
 dos cilindros tangentes mantengan contacto en la línea de tangencia
 mientras giran uno sobre otro. A validar: presión de contacto (el imán
 aporta la fuerza), desgaste de pistas, cortos entre anillos, fabricación
@@ -188,7 +188,7 @@ Geometría asumida (parámetros `hinge_*` en el CAD):
 | Holgura radial a la cuna | 0,25 mm (cuna r=2,55) | Tolerancia de impresión inicial |
 | Altura del eje de giro | 4,6 mm | Cerca de la cara superior: permite cerrar hacia arriba |
 | Longitud del cilindro | 18,4 mm | Casi todo el borde de 20 mm, deja las esquinas |
-| Pistas anulares | 5 bandas `+ D GND D +`, ancho 2,4 mm (GND 2,88), paso 3,2 mm | Separación axial entre pistas ≈0,8 mm (0,56 junto a GND) |
+| Pistas anulares | 5 bandas `+ GND D GND +`, ancho 2,4 mm (GND 2,88), paso 3,2 mm | Separación axial entre pistas ≈0,8 mm (0,56 junto a GND) |
 | Saliente de pista macho | 0,06 mm sobre el núcleo | La pista toca; el núcleo-imán no roza |
 | Revestimiento hembra | Media caña por pista, cara interior a 0,01 mm de la pista macho | Contacto visual en el modelo; en real manda la presión magnética |
 
@@ -267,13 +267,14 @@ Geometría asumida (parámetros `rigid_*` en el CAD):
 
 | Parámetro | Valor | Motivo |
 | --- | ---: | --- |
-| Paso entre centros | 20 mm | Caras planas pegadas, sin el `gap` visual de 0,6 |
+| Paso entre centros | 20 mm | Caras planas pegadas (`rigid_face_gap = 0`), sin el `gap` visual de 0,6 |
 | Difusor | 15,5×15,5 mm | Completo: hueco entre luces 4,5 mm (bisagra: 14 mm, hueco 6) |
-| Nervio macho | 14 mm largo × 3 mm alto, sobresale 1,3 mm | Guía y alinea sin eje de giro |
-| Ranura hembra | 1,6 mm profunda, holgura 0,2 mm por lado | El nervio entra sin tocar fondo: mandan las caras |
-| Contactos | 5 pads `+ D GND D +`, ancho 1,8 mm (GND 2,16), paso 2,6 mm | En la punta del nervio contra pistas del fondo, tocándose en el modelo |
-| Imanes macho | 2 por borde macho, Ø3×2 mm a ras de cara, a ±8 mm | 4 imanes por píxel (norte+oeste), no 8 |
-| Hembra | Chapa de acero en el fondo + placas Ø3,4 mm a ras | Sin imán: el macho tira del acero |
+| Esquina del píxel rígido | r = 1,2 mm | Cara plana hasta ±8,8 mm (antes r = 2,2, ±7,8: imán/acero asomaban ~1 mm por la esquina) |
+| Nervio macho | 11,6 mm largo × 3 mm alto, sobresale 1,2 mm, chaflán 0,4×45° en la punta | Guía y alinea sin eje de giro; acortado desde 14 mm para dejar sitio a imán/acero fuera de su paso |
+| Ranura hembra | 1,9 mm profunda, holgura 0,3 mm por lado, boca abocardada 0,3 (z) / 0,2 (extremos) | El nervio entra sin tocar fondo (punta a 0,7 mm del fondo, 0,3 del yugo): mandan las caras. Holgura de impresión: con error e por pieza queda 0,3−2e (e=0,05→0,2; e=0,1→0,1; e=0,15→0) |
+| Contactos | 5 pogo elásticos `+ GND D GND +` en el macho (barril Ø1,1, punta Ø0,7), paso 2,3 mm, contra pads hembra de 1,55 mm (GND 1,86) sobre yugo de acero de 0,4 mm | Compresión explícita: libre sobresale 0,55 de la punta del nervio (alcance 1,75), el pad está a 1,4 tras la cara, compresión nominal **0,35 mm** con caras a 0, recorrido útil máx. 0,70 mm. Con error de stack ±0,15 la compresión queda 0,20–0,50: ni hueco ni fondo. Fuerza a especificar ≤0,25 N/contacto (≤1,25 N/interfaz de empuje separador) |
+| Imanes macho | 2 por borde macho, **Ø4×3 mm** a ras de cara, a ±7,8 mm | 4 imanes por píxel (norte+oeste), no 8. Ø3×2 no llegaba (ver fuerza abajo); Ø4×2 tampoco de sobra: el grosor manda |
+| Hembra | Placas de acero **en D Ø4,2×0,8 mm** a ras, cuerda a 6,35 mm del centro, + yugo de 0,4 mm en el fondo | Sin imán: el macho tira del acero. La cuerda queda fuera del nervio (±5,8) + juego máximo (0,3) con 0,25 mm de margen: ya no bloquea el cierre. Bolsillos: holgura 0,15 (imán) / 0,10 (acero) |
 
 Comparación rígido vs bisagra:
 
@@ -287,13 +288,112 @@ Comparación rígido vs bisagra:
   versión de uso especial (pulsera, esquinas), idealmente girando en
   ambos sentidos.
 - En ambas, la orientación es fija (macho norte/oeste): la interfaz
-  eléctrica `+ D GND D +` y el protocolo no cambian entre versiones, así
+  eléctrica `+ GND D GND +` y el protocolo no cambian entre versiones, así
   que lo probado en rígido debería trasladarse a la bisagra.
-- Perímetro: en rígido sobresale el nervio 1,3 mm en norte/oeste y la
+- Perímetro: en rígido sobresale el nervio 1,2 mm en norte/oeste (y la
+  punta del pogo libre hasta 1,75 mm, expuesta a golpes/cortos) y la
   ranura queda vista en este/sur; en bisagra sobresale el cilindro
   2,3 mm. Si molesta, tapas de borde ciegas son una pieza más a diseñar.
 
-A validar físicamente: fuerza imán Ø3 contra placa de acero (¿basta
-para presión de contacto y pelado?), si el nervio guía sin atascarse con
-holgura 0,2, desgaste de pads al acoplar en perpendicular, y si separar
-a mano es cómodo sin arrancar difusores.
+A validar físicamente: fuerza real Ø4×3 contra la placa en D, si el
+nervio guía sin atascarse con holgura 0,3, resistencia/desgaste de los
+pogo al acoplar en perpendicular, y si separar a mano es cómodo sin
+arrancar difusores.
+
+### Corrección de la pareja que no cerraba (2026-12-30)
+
+La validación por software encontró que la geometría anterior **no
+podía cerrar**: el disco de acero hembra Ø3,4×0,25 a ±8 mm llegaba
+hasta 6,3 mm del centro, dentro de la boca de la ranura (±7,2) y del
+paso del nervio de 14 mm (±7,0): solape 0,67 mm³/interfaz y choque
+cuando aún quedaban 1,3 mm entre caras, sin contacto eléctrico y con
+la fuerza magnética al ~11 %. Además los pads planos tenían compresión
+nominal cero y la fuerza estimada (2,1–3,7 N/interfaz) quedaba bajo el
+objetivo de 5–10 N. La corrección aplicada en `cad/tacmag.scad`
+(parámetros `rigid_*`, tabla de arriba) reparte de nuevo el borde:
+nervio de 11,6 mm y contactos a paso 2,3 en el centro; imán Ø4×3 y
+acero en D Ø4,2×0,8 fuera del paso del nervio; pogo elásticos con
+compresión nominal de 0,35 mm y recorrido de 0,70 mm; holgura de
+ranura 0,3 mm/lado con chaflán y boca abocardada; esquina r = 1,2 y
+punto de orientación a ras (antes resalte de 0,3 mm). El modelo se
+dibuja en estado acoplado (pogo ya comprimido 0,35 mm).
+
+Verificación con OpenSCAD real (AppImage en `tools/openscad/`, STL/PNG
+en `cad/render/`, sondas en `cad/validacion-mecanica-probes.scad`):
+
+- `rigido` y `rigido-3x3` renderizan con exit 0, `Simple: yes`, sin
+  errores de assert (los asserts nuevos comprueban que la cuerda en D
+  queda fuera del nervio+juego y que el stack pogo/pad cierra).
+- Intersección este–oeste y norte–sur con caras pegadas (paso 20):
+  volumen **≈2×10⁻¹⁴ mm³** (cero; solo queda el plano de contacto, de
+  grosor 0 en x = 10 mm). Antes: 0,67 mm³. Diagonal y hueco entre
+  caras de 0,01 mm: intersección vacía. Es decir, las caras cierran a
+  **hueco 0** (el diseñado) sin interferencia, y la punta del pogo toca
+  el pad exactamente en ese plano (alcance comprimido 1,40 mm = pad a
+  1,40 mm tras la cara).
+- Comprobación cruzada de volúmenes STL: píxel 2.725,88 mm³, pareja
+  5.451,77 (= 2× píxel), 3×3 24.532,95 (= 9× píxel): solape cero en
+  las 12 interfaces internas del 3×3. Bbox 3×3: 61,4×61,4×7,02 mm
+  (el 1,4 extra es nervio+pogo del perímetro norte/oeste).
+- Poka-yoke intacto: macho–macho solapa 79,8 mm³ a paso 20 (bloquea),
+  hembra–hembra cierra sin atracción ni contacto.
+- En planta: pads de 1,55 mm a paso 2,3 (separación 0,75; 0,59 junto a
+  GND); con el juego lateral máximo de 0,3 mm quedan 0,29 mm antes de
+  puentear el pad vecino y la punta del pogo (Ø0,7) sigue sobre su pad
+  (0,35+0,3 = 0,65 < 0,775 de semiancho). Juego angular teórico:
+  guiñada ≈3,0° y balanceo ≈14° si se fuerza, pero con las caras
+  pegadas por los imanes no hay balanceo libre; a medir el «clac» real.
+
+Fuerza magnética reestimada (anclas de catálogo sobre acero grueso,
+derating estimado por placa finita/recorte en D/desalineación; el
+recorte en D solo quita el 8,3 % del área del imán):
+
+| Escenario (interfaz, 2 imanes) | Catálogo/ímán | Estimada en TacMag | Con entrehierro 0,1 mm |
+| --- | ---: | ---: | ---: |
+| Ø3×2 N42, acero mejorado en D ×0,8 (derating 0,70–0,85) | 2,65 N (0,27 kgf) | 3,7–4,5 N | 3,2–3,9 N |
+| Ø3×2 N52 (est. +24 %), acero mejorado | 3,28 N | 4,6–5,6 N | 4,0–4,9 N |
+| Ø4×2 N42, placa en D (derating 0,65–0,80) | 3,34 N (0,34 kgf) | 4,3–5,3 N | 3,9–4,9 N |
+| **Ø4×3 N42, placa en D (adoptado)** | **5,20 N (0,53 kgf)** | **6,8–8,3 N** | **6,1–7,5 N** |
+| Ø4×3 N52 (est.), placa en D | 6,45 N | 8,4–10,3 N | 7,6–9,3 N |
+
+Lectura: ni con el acero corregido llega el Ø3×2 al objetivo de
+5–10 N (y el Ø4×2 solo roza el mínimo); el salto está en el grosor.
+Con Ø4×3 N42 la interfaz estimada es **6,8–8,3 N** (6,1–7,5 N con
+0,1 mm de entrehierro por recubrimiento/adhesivo; el factor de gap
+para Ø4×3 es 0,95 a 0,05 mm y 0,90 a 0,1 mm), dentro del objetivo.
+Descontando el empuje máximo de los 5 pogo (1,25 N) quedan 5,5–7,1 N
+de apriete neto; el pelado desde el borde superior sería del orden de
+la mitad, 3,4–4,2 N, y el momento resistente en voladizo
+F×3,5 mm ≈ 24–29 N·mm (antes 7–13), suficiente para filas cortas con
+margen. Separar a mano en perpendicular (7–8 N) sigue siendo cómodo,
+con el pelado por una esquina como vía natural. Si la medición real
+cae en el extremo bajo, la palanca siguiente es N52 (8,4–10,3 N
+estimados) o unir por dentro placas en D y yugo como retorno de flujo
+antes que más imanes. Fuentes de catálogo: Ø4×3 N42 0,53 kgf y
+Ø4×2 N42 0,34 kgf (First4Magnets/AMF Magnets, contra acero grueso);
+Ø3×2 N42 0,27 kgf ya citado en `validacion-mecanica.md`.
+
+Coste/peso del cambio: imán Ø4×3 = 0,28 g (4/píxel = 1,13 g, frente a
+0,42 g con Ø3×2); placa en D = 0,08 g (4 = 0,31 g); yugo de fondo
+0,11 g (2 = 0,22 g). Imán+acero por píxel ≈1,66 g frente a ≈0,56 g
+antes (**+1,1 g/píxel**; el esclavo rígido estimado pasa de
+≈2,9–4,7 g a ≈4,0–5,8 g). En coste, el Ø4×3 en pack pequeño de
+catálogo sale a ~0,23 £/ud (pack de 20, 4,62 £) y en volumen/AliExpress
+debería quedar en céntimos; el acero en D es chapa de 0,8 mm troquelada
+(material despreciable, manda el troquel/corte en serie corta). El
+coste nuevo a vigilar son los pogo: 10 por píxel (2 bordes macho × 5)
+a 0,10–0,40 €/ud en cantidad pequeña serían 1–4 €/píxel; una lámina
+elástica troquelada en peine (5 dedos por borde, mismo recorrido
+0,35/0,70 mm y ≤0,25 N/dedo) sería la alternativa barata en serie.
+
+Lo que esta corrección **no** resuelve (sigue para la carcasa hueca):
+el fondo de ranura queda a 8,1 mm del centro y el bolsillo del imán
+tiene 3 mm de profundidad, así que ambos rompen la pared de 1,2 mm y
+entran en la cavidad (PCB de 16,8 mm incompatible: habrá que
+estrecharla a ≲15,4 mm, recortarla o poner bosses); y los bolsillos de
+imán/acero de bordes adyacentes se cruzan en las esquinas en la
+maqueta maciza (ya pasaba con Ø3×2, con Ø4×3 es más marcado): al
+diseñar la carcasa habrá que escalonar cotas por orientación, miterar
+bolsillos o aceptar Ø4×2 N52 (5,4–6,6 N estimados) como compromiso.
+La fuerza real, la holgura imprimible y la resistencia de contacto
+siguen exigiendo impresión y medición.

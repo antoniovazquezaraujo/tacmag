@@ -41,6 +41,45 @@ static void led(tacmag_lua_host_t *host, int x, int y,
     tacmag_lua_host_led(host, id, r, g, b);
 }
 
+/* Foto de encendidos en un rectángulo w x h (maestro en mx,my).
+ * Las celdas sin píxel leen 0: en formas irregulares el hueco
+ * simplemente no se enciende. */
+static void snapshot(tacmag_lua_host_t *host, int w, int h,
+                     int mx, int my, bool *snap)
+{
+    int x, y;
+    for (y = 0; y < h; y++)
+        for (x = 0; x < w; x++) {
+            uint8_t r, g, b;
+            uint32_t id = (x == mx && y == my) ? MASTER : id_at(x, y);
+            tacmag_lua_host_led(host, id, &r, &g, &b);
+            snap[y * w + x] = g > 40;
+        }
+}
+
+/* Celdas que no coinciden con el patrón de 5 filas puesto en
+ * (ox,oy), con un hueco opcional (hx,hy; -1 si no hay) que debe
+ * quedar apagado aunque el patrón lo pida encendido. */
+static int pattern_mismatches(const bool *snap, int w, int h,
+                              const char *const rows[5],
+                              int ox, int oy, int hx, int hy)
+{
+    int x, y, bad = 0;
+    for (y = 0; y < h; y++)
+        for (x = 0; x < w; x++) {
+            bool want = false;
+            if (y >= oy && y < oy + 5 && x >= ox &&
+                x - ox < (int)strlen(rows[y - oy]) &&
+                rows[y - oy][x - ox] == '1')
+                want = true;
+            if (x == hx && y == hy)
+                want = false;
+            if (snap[y * w + x] != want)
+                bad++;
+        }
+    return bad;
+}
+
 int main(void)
 {
     tacmag_lua_host_t host;
@@ -132,6 +171,92 @@ int main(void)
             }
         CHECK(lit_after >= 8);
         CHECK(changed >= 4); /* el patrón se movió */
+    }
+    tacmag_lua_host_destroy(&host);
+
+    /* --- Texto centrado: panel alto 7x9 (el emulador topa en 64
+     * nodos; el 11x9 exacto se prueba en simulator/tests) ---
+     * Regla (docs/validacion-texto.md): texto len*4-1 x 5 centrado
+     * en la caja envolvente; vertical siempre, horizontal si cabe
+     * (offset ignorado), scroll si no cabe. Tiempos simulados
+     * cortos a propósito: con pasos largos la forma que conoce el
+     * maestro se degrada en esta malla densa (expiración de nodos
+     * sin heartbeat a tiempo) y el patrón deja de ser el pedido. */
+    grid(&host, 7, 9, 0, 4);
+    tacmag_lua_host_step(&host, 1500); /* descubrimiento completo */
+    tacmag_lua_host_shape(&host, &shape);
+    CHECK(shape.count == 63 && shape.width == 7 && shape.height == 9 &&
+          shape.is_rectangle);
+    {
+        static const char *const h_rows[5] =
+            {"101", "101", "111", "101", "101"};
+        static const char *const scroll0[5] =
+            {"1010010", "1010101", "1110101", "1010101", "1010010"};
+        static const char *const scroll1[5] =
+            {"0100100", "0101010", "1101010", "0101010", "0100100"};
+        bool snap[7 * 9];
+        /* Corto que cabe: "H" mide 3x5, origen (2,2); offset no mueve. */
+        CHECK(tacmag_lua_host_load_string(
+            &host, "centrado", "tacmag.text('H', 0, '#4ade80')"));
+        tacmag_lua_host_step(&host, 700);
+        snapshot(&host, 7, 9, 0, 4, snap);
+        CHECK(pattern_mismatches(snap, 7, 9, h_rows, 2, 2, -1, -1) == 0);
+        CHECK(tacmag_lua_host_load_string(
+            &host, "centrado5", "tacmag.text('H', 5, '#4ade80')"));
+        tacmag_lua_host_step(&host, 700);
+        snapshot(&host, 7, 9, 0, 4, snap);
+        CHECK(pattern_mismatches(snap, 7, 9, h_rows, 2, 2, -1, -1) == 0);
+        /* Largo que no cabe: "HOLA" mide 15 > 7, scroll con el
+         * mismo origen_y = 2 (filas 0,1,7,8 apagadas). */
+        /* Re-render periódico como letras.lua: alguna orden se
+         * pierde en la malla y el siguiente fotograma la repone. */
+        CHECK(tacmag_lua_host_load_string(
+            &host, "scroll0",
+            "local function r() tacmag.text('HOLA', 0, '#4ade80') end "
+            "r(); tacmag.every(300, r)"));
+        tacmag_lua_host_step(&host, 1500);
+        snapshot(&host, 7, 9, 0, 4, snap);
+        CHECK(pattern_mismatches(snap, 7, 9, scroll0, 0, 2, -1, -1) == 0);
+        CHECK(tacmag_lua_host_load_string(
+            &host, "scroll1",
+            "local function r() tacmag.text('HOLA', 1, '#4ade80') end "
+            "r(); tacmag.every(300, r)"));
+        tacmag_lua_host_step(&host, 1500);
+        snapshot(&host, 7, 9, 0, 4, snap);
+        CHECK(pattern_mismatches(snap, 7, 9, scroll1, 0, 2, -1, -1) == 0);
+    }
+    tacmag_lua_host_destroy(&host);
+
+    /* --- Texto centrado: forma irregular alta, caja 11x9 ---
+     * 58 píxeles: columna izquierda, fila superior y bloque
+     * x1..8,y2..6 con un hueco en (3,4). La caja envolvente es
+     * 11x9 aunque falte media forma: "HI" (7x5) va en origen
+     * (2,2) como en el rectángulo 11x9, y el hueco no se enciende
+     * (sus vecinos sí). */
+    tacmag_lua_host_init(&host);
+    CHECK(tacmag_lua_host_add_master(&host, 0, 0, MASTER));
+    for (y = 1; y < 9; y++)
+        CHECK(tacmag_lua_host_add_slave(&host, 0, y, id_at(0, y)));
+    for (x = 1; x < 11; x++)
+        CHECK(tacmag_lua_host_add_slave(&host, x, 0, id_at(x, 0)));
+    for (y = 2; y < 7; y++)
+        for (x = 1; x < 9; x++)
+            if (!(x == 3 && y == 4))
+                CHECK(tacmag_lua_host_add_slave(&host, x, y, id_at(x, y)));
+    tacmag_lua_host_step(&host, 6000); /* descubrimiento completo */
+    tacmag_lua_host_shape(&host, &shape);
+    CHECK(shape.count == 58 && shape.width == 11 && shape.height == 9 &&
+          !shape.is_rectangle);
+    {
+        static const char *const hi_rows[5] =
+            {"1010111", "1010010", "1110010", "1010010", "1010111"};
+        bool snap[11 * 9];
+        CHECK(tacmag_lua_host_load_string(
+            &host, "irregular", "tacmag.text('HI', 0, '#4ade80')"));
+        tacmag_lua_host_step(&host, 1500);
+        snapshot(&host, 11, 9, 0, 0, snap);
+        CHECK(pattern_mismatches(snap, 11, 9, hi_rows, 2, 2, 3, 4) == 0);
+        CHECK(snap[4 * 11 + 2] && snap[4 * 11 + 4]); /* vecinos del hueco */
     }
     tacmag_lua_host_destroy(&host);
 

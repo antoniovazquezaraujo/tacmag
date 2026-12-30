@@ -555,12 +555,12 @@ int main(void)
 
     app = tacmag_lua_app_create(&master);
     if (app) {
-        if (luaL_loadbuffer(app->lua, APP_INTELLILAMP,
-                            sizeof(APP_INTELLILAMP) - 1, "intellilamp") ||
-            lua_pcall(app->lua, 0, 0, 0)) {
-            printf("tacmag: error en la app Lua: %s\n",
-                   lua_tostring(app->lua, -1));
-            lua_pop(app->lua, 1);
+        char err[160];
+        /* Carga con sandbox: presupuesto, solo texto fuente. */
+        if (!tacmag_lua_app_load(app, "intellilamp", APP_INTELLILAMP,
+                                 sizeof(APP_INTELLILAMP) - 1,
+                                 err, sizeof(err))) {
+            printf("tacmag: error en la app Lua: %s\n", err);
         } else {
             printf("tacmag: IntelliLamp en marcha\n");
         }

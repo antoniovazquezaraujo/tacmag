@@ -48,7 +48,9 @@ void tacmag_light_timed(tacmag_light_t *light, bool breathe,
     light->mode = breathe ? TACMAG_LIGHT_BREATHE : TACMAG_LIGHT_BLINK;
     light->r = r; light->g = g; light->b = b;
     light->brightness = brightness;
-    light->period_ms = period_ms ? period_ms : 1000u;
+    /* 0 = defecto 1000; mínimo 2: breathe divide por period/2. */
+    light->period_ms = period_ms == 0u ? 1000u
+                       : period_ms < 2u ? 2u : period_ms;
     /* La fase desplaza el origen para sincronizar píxeles entre sí. */
     light->start_ms = now_ms - phase_ms;
     light->dirty = true;
@@ -114,7 +116,11 @@ bool tacmag_light_render(tacmag_light_t *light, uint32_t now_ms,
     case TACMAG_LIGHT_BREATHE: {
         /* Triángulo 0->255->0 en un periodo (sin floats ni tabla seno). */
         uint32_t phase = elapsed % light->period_ms;
+        /* period_ms puede ser 1 (payload hostil o error de la app):
+         * half debe ser >= 1 o la división de abajo es por cero. */
         uint32_t half = (uint32_t)light->period_ms / 2u;
+        if (half == 0)
+            half = 1;
         uint32_t level = phase < half ? (phase * 255u) / half
                                       : ((light->period_ms - phase) * 255u) / half;
         uint8_t scaled = (uint8_t)((br * level) / 255u);

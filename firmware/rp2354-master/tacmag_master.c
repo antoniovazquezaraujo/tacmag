@@ -309,30 +309,70 @@ static void send_frame(tacmag_master_t *master, uint8_t type, uint32_t dst,
         if (side_mask & (uint8_t)(1u << side))
             master->hal.tx(master->hal.ctx, (tacmag_side_t)side, wire, len);
     }
+    if (flags & TACMAG_FLAG_ACK_REQUESTED) {
+        memcpy(master->ack_wire, wire, len);
+        master->ack_wire_len = len;
+        master->ack_seq = frame.seq;
+        master->ack_side_mask = side_mask;
+        master->ack_retries_left = TACMAG_MASTER_ACK_MAX_RETRIES;
+        master->ack_deadline_ms = now_of(master) +
+                                  TACMAG_MASTER_ACK_TIMEOUT_MS;
+        master->ack_pending = true;
+    }
 }
 
-/* Siguiente salto BFS en el grafo físico (incluye módulos, que
- * reenvían). Devuelve máscara de un lado, o todos si no hay ruta:
- * el reenvío con dedup del protocolo hace el resto. */
-static uint8_t route_mask(tacmag_master_t *master, uint32_t dst)
+static void send_link_ack(tacmag_master_t *master, tacmag_side_t side,
+                          const tacmag_frame_t *acked)
+{
+    uint8_t payload[8];
+    size_t len = tacmag_payload_ack(payload, acked->seq, acked->src);
+    send_frame(master, TACMAG_MSG_ACK, acked->src,
+               TACMAG_TTL_LINK_LOCAL, TACMAG_FLAG_IS_ACK,
+               payload, (uint8_t)len, (uint8_t)(1u << side));
+}
+
+/* Ruta BFS en el grafo físico (incluye módulos, que reenvían).
+ * Devuelve el número de saltos y rellena sides[] con el lado de
+ * salida de cada salto, o -1 si no hay ruta conocida. */
+static int route_path(tacmag_master_t *master, uint32_t dst,
+                      uint8_t *sides, int max_sides)
 {
     unsigned queue[TACMAG_MASTER_MAX_NODES];
-    int8_t first_side[TACMAG_MASTER_MAX_NODES];
+    int prev[TACMAG_MASTER_MAX_NODES];
+    int8_t prev_side[TACMAG_MASTER_MAX_NODES];
     bool visited[TACMAG_MASTER_MAX_NODES];
     unsigned head = 0, tail = 0, i;
     tacmag_master_node_t *self = find_mut(master, master->id);
     if (!self)
-        return TACMAG_MASTER_ALL_SIDES_MASK;
+        return -1;
     for (i = 0; i < TACMAG_MASTER_MAX_NODES; i++) {
         visited[i] = false;
-        first_side[i] = -1;
+        prev[i] = -1;
+        prev_side[i] = -1;
     }
     i = (unsigned)(self - master->nodes);
     visited[i] = true;
     queue[tail++] = i;
     while (head < tail) {
-        tacmag_master_node_t *node = &master->nodes[queue[head++]];
+        unsigned cur = queue[head++];
+        tacmag_master_node_t *node = &master->nodes[cur];
         unsigned side;
+        if (node->id == dst && cur != i) {
+            /* Reconstruir el camino maestro -> dst. */
+            uint8_t rev[TACMAG_MASTER_MAX_NODES];
+            int hops = 0, at = (int)cur, k;
+            while (at >= 0 && master->nodes[at].id != master->id) {
+                if (hops >= (int)sizeof(rev))
+                    return -1;
+                rev[hops++] = (uint8_t)prev_side[at];
+                at = prev[at];
+            }
+            if (hops > max_sides)
+                return -1;
+            for (k = 0; k < hops; k++)
+                sides[k] = rev[hops - 1 - k];
+            return hops;
+        }
         for (side = 0; side < TACMAG_MASTER_SIDE_COUNT; side++) {
             tacmag_master_node_t *next;
             unsigned next_i;
@@ -345,14 +385,12 @@ static uint8_t route_mask(tacmag_master_t *master, uint32_t dst)
             if (visited[next_i])
                 continue;
             visited[next_i] = true;
-            first_side[next_i] = node == self ? (int8_t)side
-                                              : first_side[node - master->nodes];
-            if (next->id == dst)
-                return (uint8_t)(1u << (unsigned)first_side[next_i]);
+            prev[next_i] = (int)cur;
+            prev_side[next_i] = (int8_t)side;
             queue[tail++] = next_i;
         }
     }
-    return TACMAG_MASTER_ALL_SIDES_MASK;
+    return -1;
 }
 
 static uint8_t clamp_brightness(tacmag_master_t *master, uint8_t brightness)
@@ -362,23 +400,173 @@ static uint8_t clamp_brightness(tacmag_master_t *master, uint8_t brightness)
                : brightness;
 }
 
+/* Despacha una orden ya encolada: ruta por origen BFS adjunta. */
+static void dispatch_order(tacmag_master_t *master,
+                           const tacmag_master_order_t *order)
+{
+    /* Encaminamiento por origen: la orden lleva tras su payload el
+     * camino BFS [saltos][lados empaquetados a 2 bits] y cada
+     * esclavo consume su salto. Sin esto, cada orden inundaba la
+     * malla entera (medido: ~45 transmisiones por orden en 5x5) y
+     * un panel de letras era inviable a 19200. Sin ruta conocida se
+     * inunda como antes (dedup/TTL acotan). El primer salto lo
+     * hacemos nosotros: la ruta adjunta empieza en el segundo. */
+    uint8_t sides[TACMAG_TTL_DEFAULT];
+    uint8_t routed[TACMAG_MAX_PAYLOAD];
+    int hops = route_path(master, order->dst, sides, TACMAG_TTL_DEFAULT);
+    uint32_t now = now_of(master);
+    if (hops > 0 &&
+        order->payload_len + 1 + (hops + 3) / 4 <= (int)TACMAG_MAX_PAYLOAD) {
+        int k;
+        memcpy(routed, order->payload, order->payload_len);
+        routed[order->payload_len] = (uint8_t)(hops - 1);
+        memset(routed + order->payload_len + 1, 0,
+               (size_t)((hops + 3) / 4));
+        for (k = 1; k < hops; k++)
+            routed[order->payload_len + 1 + (k - 1) / 4] |=
+                (uint8_t)(sides[k] << (2 * ((k - 1) % 4)));
+        send_frame(master, order->type, order->dst, TACMAG_TTL_DEFAULT,
+                   TACMAG_FLAG_ACK_REQUESTED, routed,
+                   (uint8_t)(order->payload_len + 1 + (hops + 3) / 4),
+                   (uint8_t)(1u << sides[0]));
+        master->order_last_dispatch_ms[sides[0]] = now;
+    } else {
+        unsigned side;
+        send_frame(master, order->type, order->dst, TACMAG_TTL_DEFAULT,
+                   TACMAG_FLAG_ACK_REQUESTED, order->payload,
+                   order->payload_len, TACMAG_MASTER_ALL_SIDES_MASK);
+        for (side = 0; side < TACMAG_MASTER_SIDE_COUNT; side++)
+            master->order_last_dispatch_ms[side] = now;
+    }
+    master->stat_orders++;
+}
+
+/* Lado de salida de una orden encolada, o -1 si inundaría. */
+static int order_first_side(tacmag_master_t *master, uint32_t dst)
+{
+    uint8_t sides[TACMAG_TTL_DEFAULT];
+    int hops = route_path(master, dst, sides, TACMAG_TTL_DEFAULT);
+    return hops > 0 ? sides[0] : -1;
+}
+
+/* Despacha las órdenes cuyo lado de salida ya cumplió el ritmo.
+ * Escanea en orden FIFO y salta las que esperan a otro lado: dos
+ * órdenes al mismo píxel salen por el mismo lado y conservan orden. */
+static void pump_order_queue(tacmag_master_t *master)
+{
+    uint32_t now = now_of(master);
+    unsigned scanned = 0;
+    while (master->order_count > 0 &&
+           scanned < master->order_count + TACMAG_MASTER_ORDER_QUEUE) {
+        tacmag_master_order_t *order =
+            &master->order_queue[master->order_head];
+        int side = order_first_side(master, order->dst);
+        bool ready;
+        scanned++;
+        if (side >= 0) {
+            ready = now - master->order_last_dispatch_ms[side] >=
+                    TACMAG_MASTER_ORDER_PACE_MS;
+        } else {
+            unsigned k;
+            ready = true;
+            for (k = 0; k < TACMAG_MASTER_SIDE_COUNT; k++)
+                if (now - master->order_last_dispatch_ms[k] <
+                    TACMAG_MASTER_ORDER_PACE_MS)
+                    ready = false;
+        }
+        if (!ready) {
+            /* Rotar al final para probar la siguiente. */
+            tacmag_master_order_t tmp = *order;
+            master->order_head =
+                (master->order_head + 1) % TACMAG_MASTER_ORDER_QUEUE;
+            master->order_queue[master->order_tail] = tmp;
+            master->order_tail =
+                (master->order_tail + 1) % TACMAG_MASTER_ORDER_QUEUE;
+            if (scanned >= master->order_count)
+                break;
+            continue;
+        }
+        {
+            tacmag_master_order_t tmp = *order;
+            master->order_head =
+                (master->order_head + 1) % TACMAG_MASTER_ORDER_QUEUE;
+            master->order_count--;
+            dispatch_order(master, &tmp);
+        }
+    }
+}
+
 static bool send_order(tacmag_master_t *master, uint8_t type, uint32_t dst,
                        const uint8_t *payload, uint8_t payload_len)
 {
     const tacmag_master_node_t *node;
+    tacmag_master_order_t *order;
     if (dst == master->id) {
         if (master->hal.local_light)
-            master->hal.local_light(master->hal.ctx, type, payload, payload_len);
+            master->hal.local_light(master->hal.ctx, type, payload,
+                                    payload_len);
         master->stat_orders++;
         return true;
     }
     node = tacmag_master_find(master, dst);
     if (!node || !is_screen_role(node->role))
         return false;
-    send_frame(master, type, dst, TACMAG_TTL_DEFAULT,
-               TACMAG_FLAG_ACK_REQUESTED, payload, payload_len,
-               route_mask(master, dst));
-    master->stat_orders++;
+    {
+        tacmag_master_node_t *mut = find_mut(master, dst);
+        uint32_t now = now_of(master);
+        if (mut && mut->last_order_valid &&
+            mut->last_order_type == type &&
+            mut->last_order_len == payload_len &&
+            (payload_len == 0 ||
+             memcmp(mut->last_order_payload, payload, payload_len) == 0) &&
+            now - mut->last_order_ms < 2000u) {
+            master->stat_orders_skipped++;
+            return true;
+        }
+        if (mut) {
+            mut->last_order_valid = true;
+            mut->last_order_type = type;
+            mut->last_order_len = payload_len;
+            if (payload_len)
+                memcpy(mut->last_order_payload, payload, payload_len);
+            mut->last_order_ms = now;
+        }
+    }
+    {
+        /* Fusión por destino: si ya hay una orden encolada para este
+         * píxel, la nueva la sustituye en su sitio. Sin esto, un
+         * re-render periódico de animación acumula órdenes viejas
+         * que se aplican tarde y la imagen va con retraso. */
+        unsigned k;
+        for (k = 0; k < master->order_count; k++) {
+            tacmag_master_order_t *queued =
+                &master->order_queue[(master->order_head + k) %
+                                     TACMAG_MASTER_ORDER_QUEUE];
+            if (queued->dst == dst) {
+                queued->type = type;
+                queued->payload_len = payload_len;
+                if (payload_len)
+                    memcpy(queued->payload, payload, payload_len);
+                master->stat_orders_coalesced++;
+                pump_order_queue(master);
+                return true;
+            }
+        }
+    }
+    if (master->order_count >= TACMAG_MASTER_ORDER_QUEUE) {
+        master->stat_orders_dropped++;
+        return false;
+    }
+    order = &master->order_queue[master->order_tail];
+    order->type = type;
+    order->dst = dst;
+    order->payload_len = payload_len;
+    if (payload_len)
+        memcpy(order->payload, payload, payload_len);
+    master->order_tail =
+        (master->order_tail + 1) % TACMAG_MASTER_ORDER_QUEUE;
+    master->order_count++;
+    pump_order_queue(master);
     return true;
 }
 
@@ -474,23 +662,38 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
 {
     bool created;
     tacmag_master_node_t *src;
-    if (frame->src == 0 || frame->src == master->id)
+    if (frame->src == 0 || frame->src == master->id || frame->ttl == 0)
         return;
+    if (frame->type == TACMAG_MSG_ACK &&
+        !find_mut(master, frame->src)) {
+        /* ACK de un vecino aún no descubierto: confirma el pendiente
+         * sin inventar un píxel en el grafo. */
+        if (master->ack_pending && frame->payload_len >= 6 &&
+            (uint16_t)(frame->payload[0] | (frame->payload[1] << 8)) ==
+                master->ack_seq &&
+            payload_u32(frame->payload + 2) == master->id)
+            master->ack_pending = false;
+        return;
+    }
     src = ensure_node(master, frame->src, &created);
     if (!src)
         return;
     src->last_seen_ms = now_of(master);
 
-    /* ACK de enlace si el vecino directo lo pidió y nos concierne.
-     * Ojo: una trama reenviada conserva el src original, así que
-     * solo se confirma lo que va dirigido a nosotros o broadcast. */
-    if ((frame->flags & TACMAG_FLAG_ACK_REQUESTED) &&
-        (frame->dst == master->id || frame->dst == TACMAG_ID_BROADCAST)) {
-        uint8_t payload[8];
-        size_t len = tacmag_payload_ack(payload, frame->seq, frame->src);
-        send_frame(master, TACMAG_MSG_ACK, frame->src,
-                   TACMAG_TTL_LINK_LOCAL, TACMAG_FLAG_IS_ACK,
-                   payload, (uint8_t)len, (uint8_t)(1u << side));
+    /* ACK salto a salto al vecino físico que nos la entregó, vaya
+     * dirigida a nosotros o reenviada: sin esto, el primer salto de
+     * un toque lejano reintentaba en vano y el resto no reintentaba
+     * nunca. El payload identifica (secuencia, origen) confirmado. */
+    if (frame->flags & TACMAG_FLAG_ACK_REQUESTED)
+        send_link_ack(master, side, frame);
+
+    if (frame->type == TACMAG_MSG_ACK) {
+        if (master->ack_pending && frame->payload_len >= 6 &&
+            (uint16_t)(frame->payload[0] | (frame->payload[1] << 8)) ==
+                master->ack_seq &&
+            payload_u32(frame->payload + 2) == master->id)
+            master->ack_pending = false;
+        return;
     }
 
     switch (frame->type) {
@@ -512,23 +715,34 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
             if (role_changed || created) {
                 master->shape_dirty = true;
                 notify_capability(master, src, true);
-                refresh_brightness(master, false);
+                refresh_brightness(master, created);
             }
         }
-        if (!(frame->flags & TACMAG_FLAG_FORWARDED))
+        if (!(frame->flags & TACMAG_FLAG_FORWARDED)) {
             set_edge(master, master->id, side, frame->src, true);
+            master->direct_id[side] = frame->src;
+            master->direct_last_seen_ms[side] = now_of(master);
+        }
         break;
     case TACMAG_MSG_HEARTBEAT:
-        if (!(frame->flags & TACMAG_FLAG_FORWARDED))
+        if (!(frame->flags & TACMAG_FLAG_FORWARDED)) {
             set_edge(master, master->id, side, frame->src, true);
+            master->direct_id[side] = frame->src;
+            master->direct_last_seen_ms[side] = now_of(master);
+        }
         break;
     case TACMAG_MSG_NEIGHBOR:
         if (frame->payload_len >= 6) {
             tacmag_side_t nside = (tacmag_side_t)frame->payload[0];
             bool connected = frame->payload[1] != 0;
             uint32_t neighbor_id = payload_u32(frame->payload + 2);
-            if (neighbor_id)
+            if (neighbor_id) {
+                tacmag_master_node_t *nb;
                 set_edge(master, frame->src, nside, neighbor_id, connected);
+                nb = find_mut(master, neighbor_id);
+                if (nb && connected)
+                    nb->last_seen_ms = now_of(master);
+            }
         }
         break;
     case TACMAG_MSG_TOUCH:
@@ -564,7 +778,14 @@ void tacmag_master_init(tacmag_master_t *master,
     memset(master, 0, sizeof(*master));
     master->hal = *hal;
     master->id = id;
-    master->next_seq = 1;
+    {
+        /* Semilla de secuencia: un maestro reiniciado no debe
+         * reutilizar (src,seq) que los esclavos aun deduplican. */
+        static uint32_t boot_counter;
+        uint32_t h = id * 2654435761u ^ now_of(master) * 40503u ^
+                     (++boot_counter) * 0x9E3779B9u;
+        master->next_seq = (uint16_t)(h ^ (h >> 16));
+    }
     master->usb_powered = true;
     master->brightness_limit = 255u;
     for (side = 0; side < TACMAG_MASTER_SIDE_COUNT; side++)
@@ -595,11 +816,19 @@ void tacmag_master_rx_byte(tacmag_master_t *master, tacmag_side_t side,
     if (tacmag_parser_feed(&master->parsers[side], byte, &frame)) {
         /* Deduplicación de reenvíos: el mismo TOUCH puede llegar
          * por dos caminos de la malla. HELLO/HEARTBEAT son de
-         * enlace local y se procesan siempre. */
+         * enlace local y se procesan siempre. Un duplicado se
+         * re-ACKa (el ACK anterior pudo perderse) pero no se
+         * reprocesa: el toque no cuenta dos veces. */
         if (frame.type != TACMAG_MSG_HELLO &&
             frame.type != TACMAG_MSG_HEARTBEAT &&
-            tacmag_dedup_seen(&master->dedup, frame.src, frame.seq))
+            frame.type != TACMAG_MSG_ACK &&
+            tacmag_dedup_seen_at(&master->dedup, frame.src, frame.seq,
+                                 now_of(master))) {
+            master->stat_duplicates++;
+            if (frame.flags & TACMAG_FLAG_ACK_REQUESTED)
+                send_link_ack(master, side, &frame);
             return;
+        }
         handle_frame(master, side, &frame);
     }
 }
@@ -617,26 +846,60 @@ void tacmag_master_local_touch(tacmag_master_t *master, bool pressed,
 void tacmag_master_tick(tacmag_master_t *master)
 {
     uint32_t now = now_of(master);
-    unsigned i;
+    unsigned i, side;
     if (now - master->last_hello_ms >= TACMAG_MASTER_HELLO_PERIOD_MS)
         send_hello(master);
-    /* Expiración: sin noticias de un nodo, sale del grafo. El
-     * maestro nunca expira. Ojo: un nodo lejano silencioso puede
-     * expirar aunque siga puesto; su próximo TOUCH lo reincorpora
-     * (sin celda hasta que un NEIGHBOR reconstruya la arista). */
+    pump_order_queue(master);
+
+    if (master->ack_pending &&
+        (int32_t)(now - master->ack_deadline_ms) >= 0) {
+        if (master->ack_retries_left > 0) {
+            master->ack_retries_left--;
+            master->stat_ack_retries++;
+            for (side = 0; side < TACMAG_MASTER_SIDE_COUNT; side++)
+                if (master->ack_side_mask & (uint8_t)(1u << side))
+                    master->hal.tx(master->hal.ctx, (tacmag_side_t)side,
+                                   master->ack_wire,
+                                   master->ack_wire_len);
+            master->ack_deadline_ms = now + TACMAG_MASTER_ACK_TIMEOUT_MS;
+        } else {
+            master->ack_pending = false;
+            master->stat_ack_timeouts++;
+        }
+    }
+
+    /* Aristas directas: sin HELLO/HEARTBEAT del vecino físico, la
+     * arista caduca (pixel retirado pegado al maestro). */
+    for (side = 0; side < TACMAG_MASTER_SIDE_COUNT; side++) {
+        if (master->direct_id[side] &&
+            now - master->direct_last_seen_ms[side] >
+                TACMAG_MASTER_DIRECT_TIMEOUT_MS) {
+            set_edge(master, master->id, (tacmag_side_t)side,
+                     master->direct_id[side], false);
+            master->direct_id[side] = 0;
+            master->shape_dirty = true;
+        }
+    }
+
+    /* Expiración de nodos: solo salen los que ya no tienen aristas
+     * en el grafo. Un nodo lejano silencioso sigue puesto aunque su
+     * heartbeat TTL 1 nunca llegue hasta aquí; si se retira, el
+     * NEIGHBOR de desconexión de sus vecinos borra sus aristas y
+     * entonces expira. Un fragmento cortado queda conocido pero sin
+     * coordenadas (inalcanzable por BFS), que es la verdad útil. */
     for (i = 0; i < TACMAG_MASTER_MAX_NODES; i++) {
         tacmag_master_node_t *node = &master->nodes[i];
-        unsigned side;
+        bool has_edges = false;
         if (!node->used || node->id == master->id)
             continue;
         if (now - node->last_seen_ms < TACMAG_MASTER_NODE_TIMEOUT_MS)
             continue;
-        notify_capability(master, node, false);
-        for (side = 0; side < TACMAG_MASTER_SIDE_COUNT; side++) {
+        for (side = 0; side < TACMAG_MASTER_SIDE_COUNT; side++)
             if (node->neighbor_id[side])
-                set_edge(master, node->id, (tacmag_side_t)side,
-                         node->neighbor_id[side], false);
-        }
+                has_edges = true;
+        if (has_edges)
+            continue;
+        notify_capability(master, node, false);
         memset(node, 0, sizeof(*node));
         master->shape_dirty = true;
         refresh_brightness(master, true);

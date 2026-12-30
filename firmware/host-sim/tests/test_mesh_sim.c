@@ -56,7 +56,7 @@ int main(void)
     CHECK(r == 0 && g == 0 && b == 0);
     int touches_before = m->m_touches;
     tacmag_sim_touch(&sim, S3, true);
-    tacmag_sim_step(&sim, 600); /* agota reintentos ACK */
+    tacmag_sim_step(&sim, 1200); /* agota reintentos ACK (~1 s) */
     CHECK(m->m_touches == touches_before);
     CHECK(tacmag_sim_find(&sim, S3)->node.stat_ack_timeouts >= 1);
     /* Al volver la energía, boot + HELLO y el toque vuelve a llegar. */
@@ -101,7 +101,7 @@ int main(void)
     m = tacmag_sim_find(&sim, MASTER);
     tacmag_sim_remove(&sim, S1);
     tacmag_sim_touch(&sim, S2, true);
-    tacmag_sim_step(&sim, 600);
+    tacmag_sim_step(&sim, 1200);
     CHECK(m->m_touches == 0);
     tacmag_sim_place(&sim, S1);
     tacmag_sim_step(&sim, 50);

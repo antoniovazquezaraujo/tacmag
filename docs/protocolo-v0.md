@@ -81,41 +81,60 @@ origen, no el vecino físico por el que llega). `0x08` reservado.
    y refresca su temporizador. Una trama reenviada conserva el `src`
    del origen lejano: tomarlo por vecino inventa aristas falsas
    (cazado en el arnés host, ver `firmware/host-lua/README.md`).
-3. Sin tramas durante 3,5 s, el vecino se da por perdido. El nodo avisa al
-   maestro con `NEIGHBOR` (cuando el reenvío esté activo) y, si el perdido
-   era el coordinador, olvida su id hasta el siguiente `HELLO` de maestro.
+3. Sin tramas durante 3,5 s, el vecino se da por perdido y se avisa al
+   maestro con `NEIGHBOR` de desconexión. El coordinador también expira
+   si deja de anunciarse 3,5 s, sea vecino directo o remoto.
 4. El esclavo aprende quién es el coordinador del anuncio `HELLO` con
-   rol maestro o USB, y recuerda el lado de llegada con mayor TTL como
-   lado padre (camino más corto al maestro). Al aprenderlo reporta sus
-   vecinos con `NEIGHBOR` dirigido por el padre; los toques también
-   suben dirigidos por el padre. Sin coordinador conocido, el toque va
-   en broadcast y el `NEIGHBOR` se espera a aprenderlo: en una malla
-   densa, reportar vecinos en broadcast inunda la red y el
-   descubrimiento no completa (panel 11×5 en el arnés host).
+   rol maestro o USB. Con dos maestros hay elección determinista: un
+   maestro gana a un USB, entre iguales gana el id menor y el vigente se
+   mantiene mientras anuncie; las órdenes de un maestro no coordinador
+   se ignoran. El lado padre se reelige en cada época de anuncio (la
+   primera copia en llegar marca el camino más corto) y si el padre cae
+   el toque inunda hasta reparentar. Al aprender coordinador se reportan
+   las aristas este/sur (cada arista la cuenta un extremo) con `NEIGHBOR`
+   dirigido por el padre, acompasado, con repetición a los 3 s y refresco
+   cada 30 s; sin coordinador, el toque va en broadcast y el `NEIGHBOR`
+   espera, porque en broadcast inundaría la malla densa.
+5. En el maestro, un nodo lejano con aristas en el grafo no caduca por
+   silencio (su heartbeat TTL 1 nunca llega); sale cuando los informes de
+   desconexión borran sus aristas. Las aristas directas caducan a los
+   3,5 s sin `HELLO`/`HEARTBEAT` del vecino físico.
 
 ## Reenvío, deduplicación y TTL
 
 - Un nodo procesa una trama si va dirigida a él o es broadcast.
 - Si no va dirigida solo a él, queda TTL > 1 y **no la había visto antes**
-  (caché de deduplicación por `(src, seq)`, 128 entradas en anillo), la
-  reenvía por todos los lados excepto el de llegada, con TTL−1.
+  (caché de deduplicación por `(src, seq)`, 128 entradas en anillo que
+  caducan a los 10 s), la reenvía con TTL−1. La dedup va antes de aplicar:
+  una copia tardía no reaplica una orden vieja, pero sí se re-ACKa. La
+  secuencia se siembra al boot para no reutilizar `(src, seq)` tras un
+  reinicio.
 - La deduplicación corta los bucles de la malla; el TTL (16 por defecto)
   es la segunda red de seguridad. Una malla de más de 16 saltos de diámetro
   necesitaría subirlo.
-- Al reenviar se quita el flag de ACK (es solo entre vecinos directos,
-  no extremo a extremo) y se pone el flag de reenviada (`0x04`). Una
-  trama dirigida al coordinador se reenvía solo por el lado padre, sin
-  inundar; el resto, por todos los lados excepto el de llegada.
+- Al reenviar se pone el flag de reenviada (`0x04`) y se **conserva**
+  `ACK_REQUESTED`: el ACK es salto a salto (ver abajo). El destino del
+  reenvío, por orden de preferencia: ruta por origen adjunta a la orden
+  (el maestro añade tras el payload los lados BFS empaquetados a 2 bits y
+  cada esclavo consume su salto), lado padre si va al coordinador, ruta
+  aprendida `(dst → lado)` de tramas anteriores, o inundación por todos
+  los lados excepto el de llegada.
 
 ## ACK y reintentos
 
-- Los mensajes importantes (`TOUCH`, órdenes de luz) llevan
-  `ACK_REQUESTED`. El vecino directo responde `ACK` con la secuencia.
+- Los mensajes importantes (`TOUCH`, `NEIGHBOR`, órdenes de luz) llevan
+  `ACK_REQUESTED`. Responde `ACK` el vecino físico que entregó la trama,
+  vaya dirigida a él, a otro o en broadcast, con la secuencia y el origen
+  confirmados en el payload: es un ACK **salto a salto**, no extremo a
+  extremo, y cada salto reintenta el suyo.
 - Si en 120 ms no llega ACK, se retransmite la misma trama (misma
-  secuencia, para que la deduplicación la reconozca) hasta 3 veces.
-- En v0 hay un solo mensaje pendiente de ACK por nodo; si se envía otro, el
-  anterior se da por abandonado. Suficiente para la demo; revisar cuando el
-  maestro envíe órdenes a muchos píxeles seguidos.
+  secuencia, para que la deduplicación la reconozca) hasta 7 veces
+  (ventana ~1 s: cubre microcortes y rebotes largos).
+- Hay un solo mensaje pendiente de ACK por nodo: un mensaje propio
+  sustituye al anterior y un reenvío nunca pisa un pendiente. El maestro
+  además encola órdenes (64) con ritmo por lado de salida, fusión por
+  destino y caché de última orden, para que una ráfaga de panel entero
+  no desborde las colas TX ni un re-render idéntico genere tráfico.
 - Antes de transmitir se escucha la línea: si está baja, se espera; y se
   añade un backoff aleatorio de 0–1,5 ms para deshacer colisiones. Durante
   la transmisión, si al soltar la línea para un 1 esta sigue baja, hay
@@ -132,6 +151,9 @@ origen, no el vecino físico por el que llega). `0x08` reservado.
 - Este protocolo no autentica: cualquiera con acceso físico a un contacto
   puede inyectar tramas. Aceptable en prototipo; la actualización de
   firmware y las aplicaciones necesitarán firma, como ya estaba previsto.
+
+Validación software de todo lo anterior, con números y límites:
+`docs/validacion-protocolo.md` (herramienta en `firmware/robustez/`).
 
 ## Qué falta validar en hardware
 
