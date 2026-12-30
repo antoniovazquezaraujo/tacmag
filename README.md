@@ -123,6 +123,12 @@ Flujo en [CONTRIBUTING.md](CONTRIBUTING.md), en resumen:
 
 ## Licencia
 
-Licencia **todavía por decidir**. Hasta que se elija una, el código y la
-documentación se publican para que se puedan ver y seguir, sin conceder
-todavía derechos de reutilización.
+Copyright © 2026 Antonio Vázquez Araujo.
+
+TacMag usa dos licencias, según el tipo de material:
+
+- **Software y documentación** (firmware, simulador, herramientas y textos):
+  [Apache License 2.0](LICENSE).
+- **Diseños de hardware** (CAD, carcasas, PCB y demás materiales de diseño
+  físico): [CERN Open Hardware Licence Version 2 - Permissive
+  (CERN-OHL-P)](LICENSE-HARDWARE).
