@@ -26,11 +26,14 @@
 //   "rigido-extraible-huecos" pareja extraíble con huecos hembra en
 //              vez de tiras: pad solo asentado, detente achaflanado
 //   "extraccion-huecos" 3x3 de huecos con el centro levantado
+//   "esclavo-detalle" / "maestro-detalle" interior completo con
+//              componentes a tamaño real y GROSOR COMÚN 8,0 mm
+//   "esclavo-detalle-explotada" / "maestro-detalle-explotada"
 //
 // Unidades: milímetros. Eje Z hacia arriba (cara luminosa en +Z).
 
 /* [Variante] */
-variant = "esclavo"; // [esclavo, maestro, usb, bateria, sonido, radio, explotada, 3x3, modulos, bisagra, bisagra-0, bisagra-45, bisagra-90, rigido, rigido-3x3, rigido-extraible, extraccion-central, rigido-extraible-huecos, extraccion-huecos]
+variant = "esclavo"; // [esclavo, maestro, usb, bateria, sonido, radio, explotada, 3x3, modulos, bisagra, bisagra-0, bisagra-45, bisagra-90, rigido, rigido-3x3, rigido-extraible, extraccion-central, rigido-extraible-huecos, extraccion-huecos, esclavo-detalle, maestro-detalle, esclavo-detalle-explotada, maestro-detalle-explotada]
 show_internals = true;   // PCB, LED, batería, altavoz, imanes y contactos
 show_shell = true;       // carcasa
 shell_alpha = 0.92;      // 1 = opaca; baja para ver el interior
@@ -670,24 +673,33 @@ module rigid_elements_high() {
 
 // Nervio/lengüeta macho oeste + pogo (los imanes van aparte, en
 // rigid_elements_low/high, por el escalonado en z).
-module rigid_male_west(full = false, retract = 0) {
+module rigid_male_west(full = false, retract = 0, h = 7, rib_z = 3.5) {
     // Nervio somero sobresaliendo de la cara oeste, con chaflán de
     // entrada en la punta (hull base->punta reducida en largo/alto).
     // full=true: lengüeta a toda la altura (extracción vertical);
     // el chaflán de punta queda en los extremos z como guía de entrada.
-    rib_z0 = full ? 0 : rigid_rib_z - rigid_rib_h/2;
-    rib_h  = full ? slave_h : rigid_rib_h;
+    rib_z0 = full ? 0 : rib_z - rigid_rib_h/2;
+    rib_h  = full ? h : rigid_rib_h;
     color(concat(shell_color("esclavo"), [shell_alpha]))
+    difference() {
     hull() {
-        translate([-pixel_size/2 - (rigid_rib_out - rigid_rib_chamfer),
+        translate([-pixel_size/2 - 0.6,
                    -rigid_rib_len/2, rib_z0])
-            cube([rigid_rib_out - rigid_rib_chamfer + 0.6,
+            cube([0.6,
                   rigid_rib_len, rib_h]);
         translate([-pixel_size/2 - rigid_rib_out,
                    -(rigid_rib_len/2 - rigid_rib_chamfer),
                    rib_z0 + rigid_rib_chamfer])
             cube([0.2, rigid_rib_len - 2*rigid_rib_chamfer,
                   rib_h - 2*rigid_rib_chamfer]);
+    }
+    // Alojamientos de los barriles pogo (sin esto el barril quedaba
+    // embutido en el sólido de la lengüeta: solape interno del modelo)
+    for (i = [-2 : 2])
+        translate([-pixel_size/2 - rigid_rib_out - eps,
+                   i * rigid_track_pitch, rib_z])
+            rotate([0, 90, 0])
+                cylinder(h = 3.5 + eps, d = rigid_pogo_barrel_d + 0.1);
     }
     // Contactos elásticos + GND D GND +: pogo de baja fuerza (o lámina
     // equivalente con el mismo recorrido) empotrado en el nervio.
@@ -701,13 +713,13 @@ module rigid_male_west(full = false, retract = 0) {
         // Barril (empotrado: de la punta del nervio hacia el interior)
         color([0.35, 0.35, 0.38])
             translate([-pixel_size/2 - rigid_rib_out,
-                       i * rigid_track_pitch, rigid_rib_z])
+                       i * rigid_track_pitch, rib_z])
                 rotate([0, 90, 0])
                     cylinder(h = 3.5, d = rigid_pogo_barrel_d);
         // Punta móvil dorada, comprimida en el estado dibujado
         color(hinge_track_color(i))
             translate([-pixel_size/2 - rigid_rib_out - proud,
-                       i * rigid_track_pitch, rigid_rib_z])
+                       i * rigid_track_pitch, rib_z])
                 rotate([0, 90, 0])
                     cylinder(h = proud + 0.3, d = rigid_pogo_tip_d);
     }
@@ -715,22 +727,22 @@ module rigid_male_west(full = false, retract = 0) {
 
 // Ranura hembra del borde este (hueco a restar de la carcasa), con
 // boca abocardada para autocentrar el nervio al acoplar a ciegas.
-module rigid_female_cut_east(full = false) {
+module rigid_female_cut_east(full = false, h = 7) {
     if (full) {
         // Ranura a toda la altura, abierta por arriba y por abajo:
         // sin labio en z, la lengüeta vecina desliza en vertical.
         // Bocas abocardadas en y para guiar la entrada a ciegas.
         slot_half = rigid_rib_len/2 + rigid_groove_clear;
         translate([pixel_size/2 - rigid_groove_depth, -slot_half, -eps])
-            cube([rigid_groove_depth + eps, 2*slot_half, slave_h + 2*eps]);
+            cube([rigid_groove_depth + eps, 2*slot_half, h + 2*eps]);
         for (top = [true, false])
             hull() {
                 translate([pixel_size/2 - rigid_groove_depth, -slot_half,
-                           top ? slave_h - extract_mouth_h : 0])
+                           top ? h - extract_mouth_h : 0])
                     cube([rigid_groove_depth + eps, 2*slot_half, 0.01]);
                 translate([pixel_size/2 - rigid_groove_depth,
                            -(slot_half + extract_mouth_flare),
-                           top ? slave_h - 0.01 : -eps])
+                           top ? h - 0.01 : -eps])
                     cube([rigid_groove_depth + eps,
                           2*(slot_half + extract_mouth_flare), 0.01 + eps]);
             }
@@ -761,14 +773,14 @@ module rigid_female_cut_east(full = false) {
 // escalonado en z; su borde interior a 6,3 queda fuera del paso del
 // nervio con su juego lateral máximo, y las caras cierran a
 // rigid_face_gap).
-module rigid_female_lining_east(full = false, holes = false) {
+module rigid_female_lining_east(full = false, holes = false, h = 7, rib_z = 3.5) {
     // Yugo de acero en el fondo (respalda los pads; en la carcasa real
     // debería unirse por dentro a las placas como retorno de flujo)
     color([0.55, 0.58, 0.62])
         translate([pixel_size/2 - rigid_groove_depth, -rigid_rib_len/2,
-                   full ? 0 : rigid_rib_z - rigid_rib_h/2])
+                   full ? 0 : rib_z - rigid_rib_h/2])
             cube([rigid_yoke_t, rigid_rib_len,
-                  full ? slave_h : rigid_rib_h]);
+                  full ? h : rigid_rib_h]);
     // Pads + GND D GND + enfrentados a los pogo del nervio. Su cara está
     // a groove_depth - yoke_t - pad_t = 1,4 mm tras el plano de cara;
     // la punta del pogo comprimida llega a rib_out + proud = 1,4 mm
@@ -783,11 +795,11 @@ module rigid_female_lining_east(full = false, holes = false) {
         color(hinge_track_color(i))
             translate([pixel_size/2 - rigid_groove_depth + rigid_yoke_t,
                        i * rigid_track_pitch - w/2,
-                       holes ? rigid_rib_z - extract_pad_h/2 :
-                       full ? 0 : rigid_rib_z - rigid_rib_h/2 + 0.3])
+                       holes ? rib_z - extract_pad_h/2 :
+                       full ? 0 : rib_z - rigid_rib_h/2 + 0.3])
                 cube([rigid_pad_t, w,
                       holes ? extract_pad_h :
-                      full ? slave_h : rigid_rib_h - 0.6]);
+                      full ? h : rigid_rib_h - 0.6]);
     }
     if (holes) {
         // Placa aislante a toda la altura con un hueco achaflanado
@@ -803,19 +815,19 @@ module rigid_female_lining_east(full = false, holes = false) {
         color([0.16, 0.16, 0.20])
         difference() {
             translate([pad_x, -rigid_rib_len/2, 0])
-                cube([extract_hole_proud, rigid_rib_len, slave_h]);
+                cube([extract_hole_proud, rigid_rib_len, h]);
             for (i = [-2 : 2])
                 hull() {
                     // Boca junto al pad
                     translate([pad_x - eps,
                                i * rigid_track_pitch - extract_hole_w/2,
-                               rigid_rib_z - extract_hole_h_back/2])
+                               rib_z - extract_hole_h_back/2])
                         cube([eps, extract_hole_w, extract_hole_h_back]);
                     // Boca frontal, abierta por el chaflán
                     translate([pad_x + extract_hole_proud,
                                i * rigid_track_pitch
                                    - (extract_hole_w/2 + extract_hole_flare),
-                               rigid_rib_z
+                               rib_z
                                    - (extract_hole_h_back/2
                                       + extract_hole_flare)])
                         cube([eps,
@@ -903,6 +915,286 @@ module rigid_3x3(full = false, center_lift = 0, holes = false) {
                                       ? extract_hole_proud : 0);
 }
 
+// ---------- detalle completo maestro/esclavo, grosor común ----------
+// Antonio (2026-12-31): maestro y esclavos deben tener el MISMO
+// grosor o la plancha sobre la mesa deja de ser plana. Aquí va el
+// interior completo con componentes a tamaño de encapsulado para
+// ver qué manda en el stackup. Resultado: 7,0 mm cierra sobre el
+// papel sin margen; 7,5 mm es el grosor común viable con
+// tolerancias (esclavo +0,5 sobre la maqueta de 7; maestro -2,5
+// sobre la de 10). Ver tabla en docs/peso-y-mecanica.md.
+//
+// Stackup z (mm), igual en ambos. El MCU va en la cara INFERIOR
+// de la PCB: un 7x7 y el LED 5050 central no caben en planta en
+// la misma cara de un píxel de 20 mm sin solaparse.
+//   0,00-0,80  suelo de carcasa
+//   0,80-2,50  MCU cara inferior (CH32 LQFP 1,4 de cuerpo; RP2354A
+//              QFN 0,9, con holgura) + mitad baja del USB-C
+//   2,50-4,10  PCB de 1,6 mm (recortada en esquinas y bordes este/
+//              sur para no invadir imanes, acero ni yugos)
+//   4,10-5,70  componentes cara superior: LED 5050 de 1,6 mm manda;
+//              regulador SOT-223 igual; USB-C mid-mount llega a 5,73
+//   5,70-6,85  cámara de mezcla de luz
+//   6,85-7,00  electrodo capacitivo (película sobre el difusor)
+//   7,00-8,00  difusor de 1,0 mm, cara superior a ras del marco
+// Imanes/acero escalonados como en el rígido, recentrados:
+// bajos centro z=2,25 y altos centro z=5,75 (sin cruces de esquina).
+// Contactos/pogo a z=4,00, centro del grosor. Mínimo teórico con
+// todo apretado ~7,4 mm; 8,0 deja tolerancias y mezcla de luz.
+// OJO USB-C del maestro: un receptáculo USB-C mide ~8,94 de ancho
+// x 3,26 de alto x ~7,4 de fondo. En un píxel de 20 mm solo cabe
+// con el eje horizontal saliendo por una cara, y esa cara es un
+// borde de acople: aquí sale por el sur y ese borde del maestro
+// NO acopla (sin ranura, pads ni acero al sur). El maestro queda
+// obligado a vivir en el perímetro sur de la malla si se quiere
+// cable; en el interior solo funciona sin cable (baterías/clips).
+// Alternativas a decidir: USB solo en un clip/dock de datos, o
+// aceptar el maestro perimetral. No se ha fingido que quepa gratis.
+detail_h = 8.0;          // grosor común maestro = esclavo
+detail_floor_t = 0.8;
+detail_wall = 1.0;
+detail_pcb_t = 1.6;
+detail_pcb_z = 2.5;      // cara inferior de la PCB
+detail_pcb_size = 17.2;  // con recortes de esquina/borde (abajo)
+detail_diffuser_t = 1.0;
+detail_electrode_t = 0.15;
+detail_rib_z = detail_h / 2;        // 3,75
+detail_magnet_z_low = 2.25;
+detail_magnet_z_high = 5.75;
+detail_usbc = [8.94, 7.4, 3.26];    // receptáculo mid-mount típico
+detail_led = [5.0, 5.0, 1.6];       // WS2812B-V6 5050
+detail_mcu_slave = [7.0, 7.0, 1.4]; // CH32V203C8T6 LQFP-48 (cuerpo)
+detail_mcu_master = [7.0, 7.0, 0.9];// RP2354A QFN-60
+detail_reg = [6.5, 3.5, 1.6];       // regulador SOT-223
+detail_touch_ic = [2.9, 2.8, 1.1];  // TTP223 SOT-23-6 (solo maestro)
+
+// Carcasa hueca de detalle: suelo, paredes, marco superior con
+// ventana de difusor, ranura(s) hembra a toda la altura, bolsillos
+// de imán/acero y, en el maestro, boca USB-C al sur.
+module detail_shell(kind) {
+    color(concat(kind == "maestro" ? shell_color("maestro")
+                                   : shell_color("esclavo"),
+                 [shell_alpha]))
+    difference() {
+        rounded_plate(pixel_size, pixel_size, detail_h, rigid_corner_r);
+        // Cavidad interior hasta la cara inferior del difusor
+        translate([0, 0, detail_floor_t])
+            rounded_plate(pixel_size - 2*detail_wall,
+                          pixel_size - 2*detail_wall,
+                          detail_h - detail_diffuser_t - detail_floor_t,
+                          max(0.5, rigid_corner_r - detail_wall));
+        // Ventana del difusor (15,5 + holgura), cara a ras
+        translate([0, 0, detail_h - detail_diffuser_t - eps])
+            rounded_plate(diffuser_size + 2*diffuser_clearance,
+                          diffuser_size + 2*diffuser_clearance,
+                          detail_diffuser_t + 2*eps, diffuser_radius);
+        // Este hembra siempre; sur hembra solo en el esclavo (en el
+        // maestro el sur lo ocupa el USB-C, ver cabecera)
+        rigid_female_cut_east(full = true, h = detail_h);
+        if (kind != "maestro")
+            rotate([0, 0, -90])
+                rigid_female_cut_east(full = true, h = detail_h);
+        // Bolsillos imán oeste/norte y acero este/(sur)
+        rigid_magnet_pockets_west(detail_magnet_z_low);
+        rotate([0, 0, -90])
+            rigid_magnet_pockets_west(detail_magnet_z_high);
+        rigid_steel_pockets_east(detail_magnet_z_low);
+        if (kind != "maestro")
+            rotate([0, 0, -90])
+                rigid_steel_pockets_east(detail_magnet_z_high);
+        // Boca USB-C sur del maestro (con holgura de montaje)
+        if (kind == "maestro")
+            translate([-(detail_usbc[0] + 0.3)/2, -pixel_size/2 - eps,
+                       detail_pcb_z + detail_pcb_t - detail_usbc[2]/2 - 0.15])
+                cube([detail_usbc[0] + 0.3, detail_wall + 2*eps,
+                      detail_usbc[2] + 0.3]);
+        // Alojamientos de barriles pogo en las paredes oeste/norte
+        for (a = [0, -90]) rotate([0, 0, a])
+            for (i = [-2 : 2])
+                translate([-pixel_size/2 - rigid_rib_out - eps,
+                           i * rigid_track_pitch, detail_rib_z])
+                    rotate([0, 90, 0])
+                        cylinder(h = 3.5 + eps,
+                                 d = rigid_pogo_barrel_d + 0.1);
+        // Agujeros de tornillo M1,6 en el suelo (cierre base/PCB;
+        // sin tornillos en esquinas: las ocupan imanes/acero)
+        for (pos = [[-6, -6], [6, -6], [6, 6]]) {
+            translate([pos[0], pos[1], -eps])
+                cylinder(h = detail_floor_t + 2*eps, d = 1.7);
+            translate([pos[0], pos[1], -eps])
+                cylinder(h = 0.5 + eps, d1 = 2.7, d2 = 1.7);
+        }
+    }
+}
+
+// Mecánica de acople de detalle: lengüetas+pogo norte/oeste,
+// yugo+pads+placa de huecos este/(sur), imanes y acero.
+module detail_mechanics(kind) {
+    rigid_male_west(full = true, h = detail_h, rib_z = detail_rib_z);
+    rotate([0, 0, -90])
+        rigid_male_west(full = true, h = detail_h, rib_z = detail_rib_z);
+    rigid_female_lining_east(full = true, holes = true,
+                             h = detail_h, rib_z = detail_rib_z);
+    if (kind != "maestro")
+        rotate([0, 0, -90])
+            rigid_female_lining_east(full = true, holes = true,
+                                     h = detail_h, rib_z = detail_rib_z);
+    rigid_magnets_west(detail_magnet_z_low);
+    rotate([0, 0, -90]) rigid_magnets_west(detail_magnet_z_high);
+    rigid_steel_east(detail_magnet_z_low);
+    if (kind != "maestro")
+        rotate([0, 0, -90]) rigid_steel_east(detail_magnet_z_high);
+    // Tornillos M1,6 avellanados desde abajo hasta la PCB
+    color([0.60, 0.62, 0.65])
+    // Tres, no cuatro: el cuarto caería sobre el MCU inferior
+    for (pos = [[-6, -6], [6, -6], [6, 6]]) {
+        translate([pos[0], pos[1], 0])
+            cylinder(h = 0.5, d1 = 2.6, d2 = 1.6);
+        translate([pos[0], pos[1], 0.5])
+            cylinder(h = detail_pcb_z - 0.5, d = 1.6);
+    }
+}
+
+// PCB recortada: esquinas fuera (imanes/acero) y muescas este/sur
+// frente a los yugos; en el maestro, ventana sur para el USB-C
+// mid-mount. Sin estos recortes la PCB de 17,2 solaparía la
+// mecánica: es parte del diseño, no un detalle cosmético.
+module detail_pcb(kind) {
+    color([0.05, 0.35, 0.18])
+    difference() {
+        translate([0, 0, detail_pcb_z])
+            rounded_plate(detail_pcb_size, detail_pcb_size,
+                          detail_pcb_t, 1.0);
+        // Muescas donde imanes oeste/norte invaden la planta de la PCB
+        translate([-8.9, 5.7, detail_pcb_z - eps])
+            cube([2.0, 3.2, detail_pcb_t + 2*eps]);   // noroeste
+        translate([5.7, 6.9, detail_pcb_z - eps])
+            cube([3.2, 2.0, detail_pcb_t + 2*eps]);   // noreste
+        translate([-8.9, -8.9, detail_pcb_z - eps])
+            cube([2.0, 3.2, detail_pcb_t + 2*eps]);   // suroeste
+        // Muescas oeste/norte para los barriles pogo
+        for (i = [-2 : 2]) {
+            translate([-8.9, i * rigid_track_pitch - 0.65,
+                       detail_pcb_z - eps])
+                cube([1.3, 1.3, detail_pcb_t + 2*eps]);
+            translate([i * rigid_track_pitch - 0.65, 7.6,
+                       detail_pcb_z - eps])
+                cube([1.3, 1.3, detail_pcb_t + 2*eps]);
+        }
+        // Muesca este frente al yugo (x > 7,9 entre y -6..6)
+        translate([7.9, -6, detail_pcb_z - eps])
+            cube([1.0, 12, detail_pcb_t + 2*eps]);
+        if (kind != "maestro")
+            translate([-6, -8.9, detail_pcb_z - eps])
+                cube([12, 1.0, detail_pcb_t + 2*eps]);
+        if (kind == "maestro")
+            // Ventana del USB-C mid-mount (el cuerpo cruza la PCB)
+            translate([-detail_usbc[0]/2, -pixel_size/2,
+                       detail_pcb_z - eps])
+                cube([detail_usbc[0], detail_usbc[1],
+                      detail_pcb_t + 2*eps]);
+    }
+}
+
+// Componentes sobre la PCB a tamaño de encapsulado. Posiciones
+// orientativas de layout, sin solapes entre sí ni con la mecánica.
+module detail_components(kind) {
+    top = detail_pcb_z + detail_pcb_t; // 4,10
+    // LED WS2812B-V6 5050 en el centro, bajo el electrodo anular
+    color([1.0, 0.85, 0.45])
+        translate([-detail_led[0]/2, -detail_led[1]/2, top])
+            cube(detail_led);
+    // MCU en la cara inferior de la PCB, noroeste (en la superior
+    // solaparía en planta con el LED central: 7x7 + 5x5 no caben)
+    mcu = kind == "maestro" ? detail_mcu_master : detail_mcu_slave;
+    color([0.08, 0.08, 0.10])
+        translate([-6.9, 0.1, detail_pcb_z - mcu[2]]) cube(mcu);
+    // Regulador 3,3 V SOT-223 al este, girado
+    color([0.15, 0.15, 0.18])
+        translate([7.6 - detail_reg[1], -2.5, top])
+            cube([detail_reg[1], detail_reg[0], detail_reg[2]]);
+    // Condensadores 1206/0805 y resistencias: desacoplo, CC del
+    // USB (maestro), guarda de datos y eFuse/protección de raíl
+    color([0.65, 0.45, 0.25])
+    for (p = [[-6.8, -3.8], [-3.2, -3.8], [0.4, -3.8], [4.8, -3.8]])
+        translate([p[0], p[1], top]) cube([3.2, 1.6, 1.1]); // 1206
+    color([0.25, 0.25, 0.30])
+    for (p = [[-6.8, -5.6], [-4.6, -5.6], [0.2, 3.4], [2.6, 3.4]])
+        translate([p[0], p[1], top]) cube([2.0, 1.25, 0.6]); // 0805
+    // Protección de raíl / eFuse (QFN orientativo) al sureste
+    color([0.12, 0.12, 0.16])
+        translate([4.8, -7.6, top]) cube([3.0, 3.0, 0.8]);
+    if (kind == "maestro") {
+        // USB-C mid-mount: cara a ras del sur, cuerpo cruzando la
+        // ventana de la PCB; centro a la altura de la cara superior
+        // de la PCB. Punta interior a 0,15 del LED central.
+        color([0.70, 0.72, 0.75])
+            translate([-detail_usbc[0]/2, -pixel_size/2,
+                       top - detail_usbc[2]/2])
+                cube(detail_usbc);
+        // Lengüeta interna del conector (visible en la boca)
+        color([0.20, 0.20, 0.22])
+            translate([-3.4, -pixel_size/2, top - 0.35])
+                cube([6.8, 5.5, 0.7]);
+        // TTP223 de tacto (el RP2354A no trae TouchKey) al noreste
+        color([0.12, 0.12, 0.16])
+            translate([4.0, 4.1, top]) cube(detail_touch_ic);
+        // Cristal 12 MHz 3,2x2,5 junto al MCU
+        color([0.75, 0.78, 0.82])
+            translate([0.2, 5.0, top]) cube([3.2, 2.5, 0.8]);
+        // Protección ESD del USB (SOT-23 orientativo)
+        color([0.15, 0.15, 0.18])
+            translate([-6.9, -7.6, top]) cube([2.9, 1.6, 1.1]);
+    } else {
+        // Esclavo: sin TTP223 (TouchKey integrado en el CH32) ni
+        // cristal/USB; queda sitio para guarda phantom-power
+        // (supervisor + aislamiento, ver validación eléctrica)
+        color([0.12, 0.12, 0.16])
+            translate([4.0, 4.1, top]) cube([2.9, 2.8, 1.1]);
+    }
+}
+
+// Electrodo capacitivo + difusor a ras de la cara superior.
+module detail_optics() {
+    color([0.72, 0.45, 0.20, 0.9])
+        translate([0, 0, detail_h - detail_diffuser_t
+                         - detail_electrode_t])
+            difference() {
+                cylinder(h = detail_electrode_t, d = electrode_outer);
+                translate([0, 0, -eps])
+                    cylinder(h = detail_electrode_t + 2*eps,
+                             d = electrode_inner);
+            }
+    color([1.0, 0.97, 0.88, 0.75])
+        translate([0, 0, detail_h - detail_diffuser_t])
+            rounded_plate(diffuser_size, diffuser_size,
+                          detail_diffuser_t, diffuser_radius);
+    // Punto de orientación noroeste, a ras
+    color([0.85, 0.20, 0.20])
+        translate([-6, 6, detail_h - 0.3]) cylinder(h = 0.3, r = 1.1);
+}
+
+module detail_pixel(kind) {
+    detail_shell(kind);
+    detail_mechanics(kind);
+    detail_pcb(kind);
+    detail_components(kind);
+    detail_optics();
+    echo(str("Detalle ", kind, ": grosor=", detail_h,
+             " PCB ", detail_pcb_z, "-", detail_pcb_z + detail_pcb_t,
+             " LED techo=", detail_pcb_z + detail_pcb_t + detail_led[2],
+             " difusor ", detail_h - detail_diffuser_t, "-", detail_h));
+}
+
+// Explotada de detalle: carcasa+mecánica abajo, PCB con componentes,
+// electrodo y difusor separados en z.
+module detail_exploded(kind) {
+    detail_shell(kind);
+    detail_mechanics(kind);
+    translate([0, 0, 7]) { detail_pcb(kind); detail_components(kind); }
+    translate([0, 0, 14]) detail_optics();
+}
+
 // ---------- selección ----------
 if (variant == "explotada") exploded();
 else if (variant == "3x3") grid_3x3();
@@ -920,6 +1212,12 @@ else if (variant == "rigido-extraible-huecos")
     rigid_pair(full = true, holes = true);
 else if (variant == "extraccion-huecos")
     rigid_3x3(full = true, center_lift = extract_lift, holes = true);
+else if (variant == "esclavo-detalle") detail_pixel("esclavo");
+else if (variant == "maestro-detalle") detail_pixel("maestro");
+else if (variant == "esclavo-detalle-explotada")
+    detail_exploded("esclavo");
+else if (variant == "maestro-detalle-explotada")
+    detail_exploded("maestro");
 else module_piece(variant);
 
 // Comprobaciones de cordura (se ven en la consola de OpenSCAD)
@@ -1009,3 +1307,20 @@ assert(rigid_track_pitch - (extract_hole_w + 2*extract_hole_flare) >= 0.5,
        "Entre huecos no queda aislante suficiente");
 assert(extract_pad_h > extract_hole_h_back + 2*extract_hole_flare,
        "El pad asentado no cubre la boca del hueco");
+
+// Detalle grosor común: stackup y esquinas sin cruce a 8,0 mm
+assert(detail_h == 8.0, "Grosor común de detalle cambiado: revisar stackup");
+assert(detail_pcb_z + detail_pcb_t + detail_led[2]
+       < detail_h - detail_diffuser_t - detail_electrode_t,
+       "El LED toca el electrodo/difusor");
+assert(detail_pcb_z + detail_pcb_t + detail_usbc[2]/2
+       < detail_h - detail_diffuser_t,
+       "El USB-C mid-mount toca el difusor");
+assert(detail_pcb_z + detail_pcb_t - detail_usbc[2]/2 > detail_floor_t,
+       "El USB-C mid-mount toca el suelo de la carcasa");
+assert(detail_magnet_z_low + max(rigid_magnet_h, rigid_steel_h)/2
+       < detail_magnet_z_high - max(rigid_magnet_h, rigid_steel_h)/2,
+       "Detalle: elementos bajo/alto se cruzan en las esquinas");
+assert(detail_magnet_z_low - rigid_steel_h/2 >= 0
+       && detail_magnet_z_high + rigid_steel_h/2 <= detail_h,
+       "Detalle: imanes/acero fuera del grosor común");

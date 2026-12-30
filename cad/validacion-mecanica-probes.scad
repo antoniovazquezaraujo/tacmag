@@ -80,6 +80,43 @@ else if (probe == "inter-huecos-lift25")
             rigid_pixel(full = true, holes = true,
                         retract = 0.10); // = extract_hole_proud (use no importa variables)
     }
-else assert(false, str("probe desconocida: ", probe));
 
+else if (probe == "detalle-esclavo") detail_pixel("esclavo");
+else if (probe == "detalle-maestro") detail_pixel("maestro");
+else if (probe == "inter-detalle-bajos-altos")
+    // Esquinas del detalle 7,5: bajos z=2,25 contra altos z=5,75.
+    intersection() {
+        union() { rigid_magnets_west(2.25); rigid_steel_east(2.25); }
+        union() {
+            rotate([0, 0, -90]) rigid_magnets_west(5.75);
+            rotate([0, 0, -90]) rigid_steel_east(5.75);
+        }
+    }
+else if (probe == "inter-detalle-electronica-carcasa-esclavo")
+    intersection() {
+        union() { detail_pcb("esclavo"); detail_components("esclavo");
+                  detail_optics(); }
+        detail_shell("esclavo");
+    }
+else if (probe == "inter-detalle-electronica-carcasa-maestro")
+    intersection() {
+        union() { detail_pcb("maestro"); detail_components("maestro");
+                  detail_optics(); }
+        detail_shell("maestro");
+    }
+else if (probe == "inter-detalle-mecanica-carcasa-esclavo")
+    intersection() { detail_mechanics("esclavo"); detail_shell("esclavo"); }
+else if (probe == "inter-detalle-mecanica-carcasa-maestro")
+    intersection() { detail_mechanics("maestro"); detail_shell("maestro"); }
+else if (probe == "inter-detalle-electronica-mecanica-esclavo")
+    intersection() {
+        union() { detail_pcb("esclavo"); detail_components("esclavo"); }
+        detail_mechanics("esclavo");
+    }
+else if (probe == "inter-detalle-electronica-mecanica-maestro")
+    intersection() {
+        union() { detail_pcb("maestro"); detail_components("maestro"); }
+        detail_mechanics("maestro");
+    }
+else assert(false, str("probe desconocida: ", probe));
 echo(str("PROBE ", probe));

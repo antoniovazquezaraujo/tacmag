@@ -699,3 +699,72 @@ la retracción de las 30 puntas de pogo que salen del detente, no
 solape (ver «Solape de imanes en esquina»); la intersección de una
 interfaz levantada 0,5 mm sin retraer la punta es 0,014 mm³, que
 es el material que el chaflán convierte en fuerza de retracción.
+
+## Detalle completo maestro/esclavo y grosor común (2026-12-31)
+
+Antonio señaló que si el maestro es más grueso que los esclavos, al
+poner la plancha sobre una mesa sobresale y se pierde el tacto
+plano: **todos deben tener el mismo grosor**. Variantes nuevas en
+`cad/tacmag.scad`: `esclavo-detalle`, `maestro-detalle` y sus
+explotadas, con el interior completo a tamaño de encapsulado
+(carcasa hueca, difusor, electrodo, LED WS2812B-V6 5050, PCB de
+1,6 mm recortada, MCU, regulador SOT-223, pasivos 1206/0805,
+eFuse/protección, imanes de bloque escalonados, acero, pogo,
+placa de huecos y 3 tornillos M1,6 avellanados desde abajo).
+
+### Qué lleva de más el maestro
+
+En planta, casi nada: RP2354A QFN-60 de 7×7 mm frente a CH32V203
+LQFP-48 de 7×7 mm. De más lleva el **USB-C** (receptáculo
+mid-mount típico 8,94 de ancho × 3,26 de alto × ~7,4 de fondo),
+el **TTP223** de tacto (el RP2354A no trae TouchKey; el CH32 sí),
+cristal y protección ESD del USB. El esclavo lleva en ese hueco
+el supervisor/aislamiento de phantom power. Lo que manda en el
+grosor no es el chip: es el LED de 1,6 mm sobre la PCB de 1,6 mm
+con el MCU debajo, más la cámara de mezcla de luz.
+
+Hallazgo de layout: un MCU de 7×7 y el LED 5050 central **no
+caben en planta en la misma cara** de la PCB sin solaparse. El MCU
+va en la cara inferior (montaje a doble cara) y la PCB necesita
+recortes en esquinas y muescas para imanes, yugos y barriles pogo.
+
+### Stackup vertical común: 8,0 mm para todos
+
+| z (mm) | Capa |
+|---|---|
+| 0,00–0,80 | Suelo de carcasa (tornillos avellanados a ras) |
+| 0,80–2,50 | MCU cara inferior (CH32 cuerpo 1,4; RP2354A 0,9) + mitad baja del USB-C |
+| 2,50–4,10 | PCB 1,6 mm recortada |
+| 4,10–5,70 | Cara superior: LED 5050 (1,6) y regulador mandan; USB-C llega a 5,73 |
+| 5,70–6,85 | Cámara de mezcla de luz |
+| 6,85–7,00 | Electrodo capacitivo bajo el difusor |
+| 7,00–8,00 | Difusor 1,0 mm, cara a ras del marco |
+
+Imanes/acero escalonados recentrados (bajos z=2,25, altos
+z=5,75), contactos a z=4,00. El mínimo teórico con todo apretado
+ronda 7,4 mm; **8,0 mm** deja tolerancias y mezcla de luz. Frente
+a la maqueta anterior: esclavo 7 → 8 mm, maestro 10 → 8 mm, y la
+plancha apoya plana por las dos caras.
+
+### El problema que destapa el detalle: el USB-C del maestro
+
+Un receptáculo USB-C solo cabe con el eje horizontal saliendo por
+una cara, y las cuatro caras son bordes de acople. En el modelo
+sale por el sur y **ese borde del maestro no acopla** (sin ranura,
+pads ni acero): el maestro queda obligado a vivir en el perímetro
+sur si se quiere cable, y en el interior solo funciona sin cable
+(baterías/clips). Alternativas a decidir con Antonio: aceptar el
+maestro perimetral, o sacar el USB del maestro y programar/
+alimentar por un clip/dock de datos, dejando el maestro con los
+cuatro bordes de acople como un esclavo más.
+
+### Verificación OpenSCAD
+
+Sondas nuevas `inter-detalle-*` en
+`cad/validacion-mecanica-probes.scad`: intersección bajos/altos
+(imán-imán y demás esquinas) vacía; electrónica contra carcasa
+vacía en esclavo y maestro; mecánica contra carcasa y electrónica
+contra mecánica con volumen 0 (solo planos de contacto). Las
+cuatro variantes de detalle renderizan. Nada de esto está medido
+en físico: encapsulados y layout son orientativos hasta elegir
+componentes concretos y rutear la PCB.
