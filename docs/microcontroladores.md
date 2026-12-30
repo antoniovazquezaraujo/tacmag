@@ -206,3 +206,77 @@ IVA/envío y sujetos a stock. «Volumen» = carrete o tramo alto publicado.
 - CH32V307 precios/encapsulados: https://apr0t0.github.io/microchooser/mcu/ch32v307/
 - PY32F030: https://apr0t0.github.io/microchooser/mcu/py32f030/
 - CH32V003: https://apr0t0.github.io/microchooser/mcu/ch32v003/
+
+## Investigación 2026-12-31: maestro con táctil integrado y sin radio
+
+Pregunta de Antonio: ¿hay un chip como el ESP32-S3 (táctil capacitivo
+integrado, memoria para Lua y USB) pero **sin radio**? Sí, varios. El
+problema no es que no existan: es el precio y, en algunos, el
+encapsulado. Todos los de abajo son sin radio.
+
+Requisitos aplicados: táctil capacitivo por hardware, RAM suficiente
+para el sandbox Lua actual (límite de 192 KB por aplicación, así que
+256 KB es el suelo práctico), flash para firmware + catálogo, USB
+device, cuatro vecinos serie y encapsulado que quepa en 2×2 cm.
+Precios orientativos consultados el 2026-12-31, sin IVA/envío.
+
+| Chip | Táctil | RAM / flash | USB / serie vecinos | Encapsulado | Precio | Veredicto |
+| --- | --- | --- | --- | --- | --- | --- |
+| **STM32U535CE** (ST) | TSC, hasta 20 canales familia | 274 KB / 512 KB | USB FS device/host; 5 USART/UART/LPUART familia | LQFP-48 7×7, 37 I/O | ~4,2–5,3 $ en decenas; ~8 $ unidad | **Mejor candidato sin radio**: cumple todo en encapsulado soldable. Verificar pinmux simultáneo TSC+USB+4 UART+LED en 48 pines |
+| STM32L4P5CE (ST) | TSC, 9 canales en QFN-48 | 320 KB / 512 KB | USB OTG FS; 3 USART + 2 UART + LPUART familia | UFQFPN-48 7×7, 38 I/O | ~6,7 $/1.000; ~10,9 $ unidad ST | Cumple, más RAM que U535, pero más caro y QFN |
+| STM32L4R5 (ST) | TSC, hasta 24 canales | 640 KB / 1–2 MB | USB OTG FS; 6 USART | BGA/WLCSP pequeños o LQFP-100 14×14 | ~8,8–10 $ volumen | Sobrado de memoria; precio y BGA/LQFP grande lo descartan salvo necesidad |
+| Renesas RA6M5 | CTSU, 20 canales en BGA-144 | 512 KB / 1,5 MB | USB FS; 10 SCI/UART | LFBGA-144 7×7 (o LQFP 14×14+) | ~7,0 $ Renesas | Cumple de sobra; BGA complica PCB/soldadura y ecosistema FSP nuevo |
+| Infineon PSoC 6 CY8C6247 | CapSense, de lo mejor en táctil | 288 KB / 1 MB | USB FS; SCB serie (UART/SPI/I2C) | VFBGA-124 9×9 o WLCSP-80 | ~6,3–8,4 $ según tramo | Táctil excelente; BGA/WLCSP y ecosistema ModusToolbox |
+| CH32V307WCU6 (WCH) | TouchKey 16 canales | 64 KB, hasta 128 KB cambiando flash / 256 KB | USB HS+FS; 8 USART | QFN-68 8×8 | ~3,2 $ | Misma familia que el esclavo y barato, pero 128 KB no deja sitio al sandbox de 192 KB: Lua recortado |
+| Renesas RA4M2 | CTSU 4–12 canales según encapsulado | 128 KB / 256–512 KB | USB FS; 6 SCI/UART | LQFP/QFN-48 7×7 | ~2,2 $/1.000; ~4,4 € unidad | Barato y pequeño, mismo problema: 128 KB RAM |
+| Microchip PIC32MZ EF | CTMU (medida de tiempo de carga, no controlador táctil dedicado) | 512 KB / 2 MB | USB HS; UART múltiples | TQFP-64 10×10 | ~16–20 $ | Cumple en papel; caro, MIPS y tacto menos directo |
+| NXP MCX N947 | TSI | 512 KB / 2 MB | USB FS+HS; LPUART múltiples | HLQFP-100 / VFBGA-184 | ~15 $ orden de magnitud | Sin encapsulado pequeño útil para 2×2 cm |
+
+### Comparación con lo actual
+
+- **RP2354A (maestro actual)**: 520 KB RAM, 2 MB flash, USB, PIO para
+  vecinos, QFN-60 7×7, ~1,00 $ en carrete. Todo mejor y más barato
+  excepto una cosa: no tiene táctil integrado.
+- **ESP32-S3 (plan B)**: táctil integrado, 512 KB RAM, USB, ~2 $.
+  Cumple todo menos la decisión de Antonio: lleva radio dentro.
+- **STM32U535CE**: es el ESP32-S3 sin radio que se buscaba, a cambio
+  de pagar ~4–8 $ en vez de ~1–2 $ y de rehacer el HAL del maestro
+  (hoy Pico SDK/PIO; en STM32 sería HAL/LL y UART hardware).
+
+### Recomendación honesta
+
+No cambiar de maestro todavía. El RP2354A solo pierde en el tacto
+propio, y eso se resuelve en orden: tacto por software (GPIO+ADC) y,
+si no es fiable tras el difusor, un chip táctil dedicado solo en el
+maestro, que cuesta céntimos. Cambiar a STM32U535CE multiplicaría el
+precio del maestro por cuatro o más y obligaría a portar firmware,
+USB y vecinos para ganar un periférico.
+
+Si en hardware el tacto del maestro resulta inaceptable incluso con
+chip dedicado, el sustituto sin radio es **STM32U535CE** (o L4P5CE si
+se quiere más RAM), no el ESP32-S3: así la radio sigue siendo módulo
+externo opcional, como decidió Antonio. Antes de adoptarlo habría
+que verificar el pinmux completo en LQFP-48: TSC + USB + 4 UART de
+vecino + LED + depuración a la vez.
+
+### Fuentes (consultadas 2026-12-31)
+
+- STM32U535CB/CE, TSC, 274 KB, USB, 5 USART, LQFP-48 y precios ST:
+  https://estore.st.com/en/stm32u535cbt6-cpn.html
+- STM32U535CET6Q precio DigiKey: https://www.digikey.com:443/en/products/detail/stmicroelectronics/STM32U535CET6Q/21349102?s=N4Ig7CBcoIYE5QIwA5EGYA0IYBcmZAAcBLKAJnQBZkBOANjAF9Gg
+- STM32L4P5CEU6, 320 KB, TSC, UFQFPN-48 y precios ST:
+  https://estore.st.com/en/stm32l4p5ceu6-cpn.html
+- STM32L4R5, 640 KB, TSC, 6 USART y precios ST:
+  https://estore.st.com/en/stm32l4r5vgt6-cpn.html
+- Renesas RA6M5 BGA-144, CTSU, 512 KB y precio:
+  https://www.renesas.com/en/products/ra6m5/part-details/r7fa6m5bg2cbm-bc0
+- Renesas RA4M2, CTSU, 128 KB, paquetes y precio:
+  https://www.renesas.com/en/products/ra4m2?prerender=1
+- PSoC 6 CY8C6247, CapSense, 288 KB, BGA-124 y precios DigiKey:
+  https://www.digikey.com/en/products/detail/infineon-technologies/CY8C6247BZI-D54/9829910
+- CH32V307, TouchKey, 128 KB máx. y precios:
+  https://apr0t0.github.io/microchooser/mcu/ch32v307/
+- PIC32MZ, CTMU, 512 KB y precio TQFP-64:
+  https://www.newark.com/microchip/pic32mz2048efg064-i-pt/mcu-32bit-32mhz-tqfp-64/dp/31AC1298
+- NXP: LPC55 sin TSI, MCX N con TSI:
+  https://www.nxp.jp/docs/en/application-note/AN14249.pdf
