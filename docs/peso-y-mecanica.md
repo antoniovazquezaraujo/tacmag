@@ -495,3 +495,81 @@ volumen: la lengüeta ya está chocando con el labio de la ranura,
 como se esperaba. A validar físicamente: fuerza
 real de extracción, registro en z entre caras, desgaste de pads por
 el recorrido del pogo y agarre (ventosa/uña/herramienta).
+
+### Huecos hembra en vez de tiras (propuesta de Antonio, 2026-12-30)
+
+Antonio señaló que no hace falta mantener el contacto mientras la
+pieza se arrastra al extraerla: bastarían huecos del tamaño de los
+conectores macho, de los que estos salieran por presión. Tiene
+razón, y además sale mejor que la tira en casi todo. Implementado
+como variantes `rigido-extraible-huecos` (pareja) y
+`extraccion-huecos` (3×3 con el centro levantado), sin tocar la
+variante de tiras, que queda para comparar:
+
+- El pad hembra existe **solo en la posición asentada** (parche de
+  2,4 mm de alto, ya no tira a toda la altura).
+- Delante va una **placa aislante única** a toda la altura con un
+  hueco achaflanado por contacto (1,4 mm de ancho, 1,3 mm de alto
+  junto al pad, abierto +0,2 mm por lado hacia el frente). Su
+  plano frontal queda 0,10 mm por delante del pad y 0,10 mm por
+  detrás de la punta de la lengüeta vecina. La placa real sería
+  más gruesa, embutida en el yugo; lo que manda es ese plano.
+- Asentada, la punta del pogo entra en el hueco y toca el pad con
+  la compresión nominal de siempre (0,35 mm). Al levantar, el
+  chaflán superior obliga a la punta a **retraerse por presión**
+  0,10 mm más (compresión 0,45 de 0,70 de recorrido) y el
+  contacto se abre a los ~0,5 mm de levantamiento, en vez de
+  arrastrar sobre el pad los primeros ~3,5 mm como con la tira.
+  Al insertar desde arriba pasa lo mismo al revés: la punta
+  desliza sobre el aislante y cae en el hueco con un «clac» que
+  confirma el asiento y ayuda al registro en z.
+
+Ventajas frente a la tira: menos conductor expuesto (el pad queda
+tras la placa, solo se ve por el hueco), menos desgaste del pad
+(recorrido de arrastre 0,5 mm frente a 3,5 mm), apertura eléctrica
+limpia y temprana al extraer (mejor para cambiar en caliente que
+un contacto que se va desvaneciendo), y una sola placa aislante
+troquelada/inyectada en vez de cinco tiras alineadas. Entre huecos
+quedan 0,5 mm de aislante en el frente (0,9 mm junto al pad): con
+juego lateral máximo de 0,3 mm la punta (Ø0,7) no puede puentear
+al vecino al salir, igual que con la tira.
+
+Precio y riesgos:
+
+- **Fuerza de extracción algo mayor en el pico**: el chaflán
+  (0,2 mm de apertura en 0,10 mm de profundidad) convierte la
+  fuerza axial del pogo (~0,15–0,19 N a esa compresión) en
+  ~0,14–0,18 N verticales por contacto con fricción; los 20 pogo
+  del píxel central suman ~3 N de pico si salen todos a la vez
+  (inclinando un poco salen en secuencia y el pico baja). Total
+  estimado **10–17 N** frente a 8–15 N con tiras: sigue siendo
+  fuerza de mano, y el pico es el «clac» de salida. Si molesta,
+  bajar el detente a 0,05 mm lo parte por la mitad.
+- **Desgaste concentrado en el chaflán**: cada extracción carga
+  el borde del hueco con la punta. Placa en POM/PC y punta
+  redondeada; a medir ciclos hasta que el detente se redondee
+  (degradaría a placa lisa, no a fallo: el contacto asentado no
+  depende del chaflán).
+- **Suciedad en el hueco**: un hueco de 1,4×1,3 mm recoge polvo;
+  si se rellena, la punta no asienta y ese contacto falla abierto
+  (detectable: el vecino no aparece). El chaflán ayuda a expulsar
+  al entrar/salir, pero conviene que el hueco no sea ciego en la
+  pieza real (drenaje hacia el interior o placa desmontable).
+- **Registro en z**: el hueco da ±0,3 mm de juego en z antes de
+  que el chaflán empiece a centrar; si los imanes centran dentro
+  de ese margen no hay pelea, y si no, el detente añade fuerza de
+  centrado a costa de tensión permanente en el chaflán. La
+  planitud objetivo (±0,3–0,5 mm) no cambia.
+- **Corto al levantar**: menor que con tiras (conductor tras
+  aislante), pero el instante de apertura con carga sigue
+  existiendo: cambiar en caliente se valida eléctricamente igual.
+
+Verificación con OpenSCAD real (sondas `inter-huecos-*` en
+`cad/validacion-mecanica-probes.scad`): pareja asentada a paso 20
+con intersección **0** y volumen exactamente 2× un píxel
+(5.454,27 mm³); 3×3 con el centro a 0 mm = 9× un píxel
+(24.544,24 mm³) y volumen constante con el centro levantado 0,5 /
+2,5 / 5 / 7 mm (los pogo retraídos por el detente), es decir,
+solape cero en todo el recorrido; la intersección de una interfaz
+levantada 0,5 mm sin retraer la punta es 0,014 mm³, que es el
+material que el chaflán convierte en fuerza de retracción.

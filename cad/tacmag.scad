@@ -23,11 +23,14 @@
 //              un píxel central se extrae en vertical (ver abajo)
 //   "extraccion-central" 3x3 extraíble con el centro levantado
 //              extract_lift mm: validación visual de la extracción
+//   "rigido-extraible-huecos" pareja extraíble con huecos hembra en
+//              vez de tiras: pad solo asentado, detente achaflanado
+//   "extraccion-huecos" 3x3 de huecos con el centro levantado
 //
 // Unidades: milímetros. Eje Z hacia arriba (cara luminosa en +Z).
 
 /* [Variante] */
-variant = "esclavo"; // [esclavo, maestro, usb, bateria, sonido, radio, explotada, 3x3, modulos, bisagra, bisagra-0, bisagra-45, bisagra-90, rigido, rigido-3x3, rigido-extraible, extraccion-central]
+variant = "esclavo"; // [esclavo, maestro, usb, bateria, sonido, radio, explotada, 3x3, modulos, bisagra, bisagra-0, bisagra-45, bisagra-90, rigido, rigido-3x3, rigido-extraible, extraccion-central, rigido-extraible-huecos, extraccion-huecos]
 show_internals = true;   // PCB, LED, batería, altavoz, imanes y contactos
 show_shell = true;       // carcasa
 shell_alpha = 0.92;      // 1 = opaca; baja para ver el interior
@@ -161,6 +164,23 @@ extract_mouth_flare = 0.4; // abocardado en y de la boca sup./inf. de
 extract_mouth_h = 1.2;     // alto del abocardado de boca
 extract_lift = 5;          // cuánto se levanta el centro en la variante
                            // de validación (7 = totalmente fuera)
+// Huecos hembra en vez de tiras (propuesta de Antonio, 2026-12-30):
+// no hace falta mantener contacto mientras se arrastra. El pad existe
+// solo en la posición asentada y una placa aislante con un hueco por
+// contacto, achaflanado, hace de detente: al levantar, el chaflán
+// obliga a la punta del pogo a retraerse por presión (compresión
+// extra = extract_hole_proud) y luego desliza sobre el aislante, ya
+// sin contacto. La placa real sería más gruesa, embutida en el yugo;
+// lo que manda es su plano frontal, extract_hole_proud por delante
+// del pad (y 0,10 por detrás de la punta de la lengüeta vecina).
+extract_hole_proud = 0.10; // detente: compresión extra al salir
+extract_hole_w = 1.4;      // ancho del hueco (punta Ø0,7 + juego
+                           // lateral 0,3 por lado + margen)
+extract_hole_h_back = 1.3; // alto del hueco junto al pad (juego en
+                           // z de ±0,3 sobre la punta Ø0,7)
+extract_hole_flare = 0.2;  // chaflán: el hueco se abre esto por lado
+                           // (z e y) entre el pad y el frente
+extract_pad_h = 2.4;       // alto del pad asentado (ya no tira)
 
 /* [USB-C] */
 usbc_w = 9.0;
@@ -560,7 +580,7 @@ module hinge_pair(angle) {
 // cuerda queda fuera del paso del nervio para que las caras cierren.
 // Orientación fija,
 // igual que la bisagra: macho norte/oeste, hembra este/sur.
-module rigid_male_west(full = false) {
+module rigid_male_west(full = false, retract = 0) {
     // Nervio somero sobresaliendo de la cara oeste, con chaflán de
     // entrada en la punta (hull base->punta reducida en largo/alto).
     // full=true: lengüeta a toda la altura (extracción vertical);
@@ -584,7 +604,9 @@ module rigid_male_west(full = false) {
     // Libre sobresale rigid_spring_free_proud de la punta; el modelo
     // lo dibuja comprimido rigid_spring_deflection (estado acoplado,
     // caras a rigid_face_gap), tocando el pad hembra sin solaparlo.
-    proud = rigid_spring_free_proud - rigid_spring_deflection;
+    // retract: retracción extra de la punta (salida del detente de
+    // huecos al extraer; lo usan las sondas de validación).
+    proud = rigid_spring_free_proud - rigid_spring_deflection - retract;
     for (i = [-2 : 2]) {
         // Barril (empotrado: de la punta del nervio hacia el interior)
         color([0.35, 0.35, 0.38])
@@ -654,7 +676,7 @@ module rigid_female_cut_east(full = false) {
 // en D a ras de la cara. La cuerda del recorte en D queda fuera del
 // paso del nervio: el nervio (con su juego lateral máximo) nunca
 // toca el acero, y las caras pueden cerrar a rigid_face_gap.
-module rigid_female_lining_east(full = false) {
+module rigid_female_lining_east(full = false, holes = false) {
     // Yugo de acero en el fondo (respalda los pads; en la carcasa real
     // debería unirse por dentro a las placas en D como retorno de flujo)
     color([0.55, 0.58, 0.62])
@@ -671,12 +693,52 @@ module rigid_female_lining_east(full = false) {
         // full=true: pad como tira vertical a toda la altura; al
         // extraer, la punta del pogo recorre su propio pad (sin
         // puentear vecinos ni tocar el yugo) hasta salir por arriba.
+        // holes=true: pad solo en la posición asentada; fuera de ahí
+        // manda la placa aislante con huecos (abajo).
         color(hinge_track_color(i))
             translate([pixel_size/2 - rigid_groove_depth + rigid_yoke_t,
                        i * rigid_track_pitch - w/2,
+                       holes ? rigid_rib_z - extract_pad_h/2 :
                        full ? 0 : rigid_rib_z - rigid_rib_h/2 + 0.3])
                 cube([rigid_pad_t, w,
+                      holes ? extract_pad_h :
                       full ? slave_h : rigid_rib_h - 0.6]);
+    }
+    if (holes) {
+        // Placa aislante a toda la altura con un hueco achaflanado
+        // por contacto. Su frente queda extract_hole_proud por
+        // delante del pad: asentada, la punta del pogo entra en el
+        // hueco y toca el pad; al levantar, el chaflán superior la
+        // obliga a retraerse esa distancia y el contacto se abre a
+        // los ~0,5 mm, sin arrastrar sobre el pad. Entre huecos
+        // quedan 0,9 mm de aislante: la punta (Ø0,7, juego lateral
+        // 0,3) no puede puentear al vecino al salir.
+        pad_x = pixel_size/2 - rigid_groove_depth + rigid_yoke_t
+                + rigid_pad_t;
+        color([0.16, 0.16, 0.20])
+        difference() {
+            translate([pad_x, -rigid_rib_len/2, 0])
+                cube([extract_hole_proud, rigid_rib_len, slave_h]);
+            for (i = [-2 : 2])
+                hull() {
+                    // Boca junto al pad
+                    translate([pad_x - eps,
+                               i * rigid_track_pitch - extract_hole_w/2,
+                               rigid_rib_z - extract_hole_h_back/2])
+                        cube([eps, extract_hole_w, extract_hole_h_back]);
+                    // Boca frontal, abierta por el chaflán
+                    translate([pad_x + extract_hole_proud,
+                               i * rigid_track_pitch
+                                   - (extract_hole_w/2 + extract_hole_flare),
+                               rigid_rib_z
+                                   - (extract_hole_h_back/2
+                                      + extract_hole_flare)])
+                        cube([eps,
+                              extract_hole_w + 2*extract_hole_flare,
+                              extract_hole_h_back
+                                  + 2*extract_hole_flare]);
+                }
+        }
     }
     // Placas de acero en D a ras de la cara, frente a los imanes.
     color([0.55, 0.58, 0.62])
@@ -698,7 +760,8 @@ module rigid_female_lining_east(full = false) {
 
 // Píxel esclavo rígido (maqueta: sin PCB ni internos, difusor completo
 // y punto rojo en la esquina noroeste como marca de orientación).
-module rigid_pixel(center = false, full = false) {
+module rigid_pixel(center = false, full = false, holes = false,
+                   retract = 0) {
     color(concat(center ? shell_color("maestro") : shell_color("esclavo"),
                  [shell_alpha]))
     difference() {
@@ -741,16 +804,16 @@ module rigid_pixel(center = false, full = false) {
     // que hacía bailar la pieza apoyada cara abajo)
     color([0.85, 0.20, 0.20])
         translate([-6, 6, slave_h - 0.28]) cylinder(h = 0.3, r = 1.1);
-    rigid_male_west(full);                       // oeste macho
-    rotate([0, 0, -90]) rigid_male_west(full);   // norte macho
-    rigid_female_lining_east(full);                    // pistas este
-    rotate([0, 0, -90]) rigid_female_lining_east(full); // pistas sur
+    rigid_male_west(full, retract);              // oeste macho
+    rotate([0, 0, -90]) rigid_male_west(full, retract); // norte macho
+    rigid_female_lining_east(full, holes);             // pistas este
+    rotate([0, 0, -90]) rigid_female_lining_east(full, holes); // sur
 }
 
 // Dos píxeles pegados este(hembra)-oeste(macho): paso = pixel_size.
-module rigid_pair(full = false) {
-    translate([-pixel_size/2, 0, 0]) rigid_pixel(full = full);
-    translate([ pixel_size/2, 0, 0]) rigid_pixel(full = full);
+module rigid_pair(full = false, holes = false) {
+    translate([-pixel_size/2, 0, 0]) rigid_pixel(full = full, holes = holes);
+    translate([ pixel_size/2, 0, 0]) rigid_pixel(full = full, holes = holes);
     echo(str("Rigido corregido: paso=", pixel_size,
              " hueco_entre_caras=", rigid_face_gap,
              " nervio=", rigid_rib_len, "x", rigid_rib_h,
@@ -764,12 +827,22 @@ module rigid_pair(full = false) {
 
 // Malla 3x3 rígida sin huecos (centro tintado como maestro, mismo grosor
 // para que las caras sigan pegadas).
-module rigid_3x3(full = false, center_lift = 0) {
+module rigid_3x3(full = false, center_lift = 0, holes = false) {
     for (x = [-1 : 1])
         for (y = [-1 : 1])
             translate([x * pixel_size, y * pixel_size,
                        (x == 0 && y == 0) ? center_lift : 0])
-                rigid_pixel(x == 0 && y == 0, full);
+                // Con huecos y el centro levantado, los pogo que
+                // apuntan al centro (los suyos y los de los vecinos
+                // este/sur) ya salieron del detente: se dibujan
+                // retraídos extract_hole_proud, deslizando sobre
+                // la placa aislante.
+                rigid_pixel(x == 0 && y == 0, full, holes,
+                            retract = (holes && center_lift > 0
+                                       && ((x == 0 && y == 0)
+                                           || (x == 1 && y == 0)
+                                           || (x == 0 && y == -1)))
+                                      ? extract_hole_proud : 0);
 }
 
 // ---------- selección ----------
@@ -785,6 +858,10 @@ else if (variant == "rigido-3x3") rigid_3x3();
 else if (variant == "rigido-extraible") rigid_pair(full = true);
 else if (variant == "extraccion-central")
     rigid_3x3(full = true, center_lift = extract_lift);
+else if (variant == "rigido-extraible-huecos")
+    rigid_pair(full = true, holes = true);
+else if (variant == "extraccion-huecos")
+    rigid_3x3(full = true, center_lift = extract_lift, holes = true);
 else module_piece(variant);
 
 // Comprobaciones de cordura (se ven en la consola de OpenSCAD)
@@ -834,3 +911,18 @@ assert(extract_mouth_flare > 0 && extract_mouth_h < slave_h/2,
        "Boca de extracción sin abocardado útil");
 assert(rigid_rib_len + 2*rigid_groove_clear < pixel_size,
        "La lengüeta extraíble no cabe en el borde");
+// Huecos hembra: el detente no debe chocar con la lengüeta vecina,
+// ni agotar el recorrido del pogo al salir, ni atrapar la punta con
+// el juego lateral máximo; y entre huecos debe quedar aislante.
+assert(rigid_groove_depth - rigid_yoke_t - rigid_pad_t
+       - extract_hole_proud - rigid_rib_out > 0.05,
+       "La placa de huecos choca con la lengüeta vecina");
+assert(rigid_spring_deflection + extract_hole_proud
+       < rigid_spring_travel_max - 0.15,
+       "Salir del detente agota el recorrido del pogo");
+assert(extract_hole_w > rigid_pogo_tip_d + 2*rigid_groove_clear,
+       "El hueco atrapa la punta con el juego lateral máximo");
+assert(rigid_track_pitch - (extract_hole_w + 2*extract_hole_flare) >= 0.5,
+       "Entre huecos no queda aislante suficiente");
+assert(extract_pad_h > extract_hole_h_back + 2*extract_hole_flare,
+       "El pad asentado no cubre la boca del hueco");
