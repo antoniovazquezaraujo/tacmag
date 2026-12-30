@@ -128,11 +128,8 @@ typedef struct {
      * latido hacia los demás y el vecino de otro lado nos diera
      * por desaparecidos (falsa desconexión, 2026-12-30). */
     uint32_t last_link_tx_ms[TACMAG_SIDE_COUNT];
-    /* Última actividad de usuario/aplicación (toque propio u orden
-     * recibida que no sea mantenimiento HELLO/HEARTBEAT/ACK). Es
-     * la que gobierna el nivel de sueño: si el mantenimiento
-     * contara como actividad, la inactividad nunca pasaría de
-     * 1 s y DEEP (10 s) no se activaría nunca (2026-12-30). */
+    /* Última actividad de usuario/aplicación para el sueño. Se excluye
+     * el mantenimiento de enlaces y de topología, incluso al reenviarlo. */
     uint32_t last_user_activity_ms;
     /* Un solo mensaje pendiente de ACK en v0 (ver protocolo): propio
      * o reenviado (ACK salto a salto). Un pendiente propio no lo

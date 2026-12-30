@@ -5,9 +5,11 @@ CC ?= cc
 CFLAGS ?= -std=c99 -Wall -Wextra -Werror -O2
 INC = -I. -I../ch32v203-node -I../rp2354-master -I../common
 SRC = tacmag_rsim.c ../ch32v203-node/tacmag_node.c \
+      ../ch32v203-node/tacmag_idle.c \
       ../ch32v203-node/tacmag_light.c ../rp2354-master/tacmag_master.c \
       ../common/tacmag_protocol.c
 HDR = tacmag_rsim.h ../ch32v203-node/tacmag_node.h \
+      ../ch32v203-node/tacmag_idle.h \
       ../rp2354-master/tacmag_master.h ../common/tacmag_protocol.h
 
 test_robustez: tests/test_robustez.c $(SRC) $(HDR)

@@ -56,10 +56,8 @@ typedef enum {
 
 typedef struct {
     uint32_t now_ms;
-    uint32_t last_activity_ms; /* última actividad de usuario/aplicación:
-                               * toque u orden, NO mantenimiento
-                               * HELLO/HEARTBEAT/ACK (si contara,
-                               * DEEP nunca se activaría) */
+    uint32_t last_activity_ms; /* actividad de usuario/aplicación,
+                                * sin mantenimiento de red */
     bool work_pending;         /* RX encolado, TX en curso o ACK */
     bool animating;            /* blink/breathe/patrón en marcha */
     bool touch_active;         /* dedo presente o muestreo fino */
