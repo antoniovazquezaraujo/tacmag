@@ -17,7 +17,7 @@ probarla tocando sin hardware.
 | `dado.lua` | 3×3 | Tira un dado con animación | Tirar |
 | `semaforo.lua` | 1×3 o 3×3 | Verde→ámbar→rojo en ciclo | Botón de peatón: acorta el verde |
 | `dibujo.lua` | cualquiera | Lienzo por celdas | Tocar cicla color/pincel, deslizar pinta, toque largo borra |
-| `simon.lua` | 2×2+ | Memoria de secuencia por cuadrantes, como el juguete: reposo en negro, destellos de atracción y luz solo mientras se pulsa | Tocar para empezar y repetir la secuencia |
+| `simon.lua` | 2×2+ con los 4 cuadrantes ocupados | Memoria de secuencia por cuadrantes, como el juguete: reposo en negro, destellos de atracción y luz solo mientras se pulsa; no empieza si falta un cuadrante ni reinicia durante el rojo de fallo | Tocar para empezar y repetir la secuencia |
 | `metronomo.lua` | 7×5 | Péndulo, BPM y acento cada 4 | Izquierda −5 BPM, derecha +5 |
 
 Temporizador, Simon y metrónomo piden pitido con

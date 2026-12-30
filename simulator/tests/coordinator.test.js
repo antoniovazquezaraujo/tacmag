@@ -357,7 +357,7 @@ test('runtime coordinado: soltar con duración y toque largo', () => {
   runtime.tick(1800); // 680 ms sin soltar: toque largo, una vez
   runtime.tick(1920); runtime.refresh('p-2-2');
   runtime.tick(2600);
-  assert.deepEqual(events.filter((e) => e.startsWith('long')), ['long 2,2 600']);
+  assert.deepEqual(events.filter((e) => e.startsWith('long')), ['long 2,2 680']); // al confirmar el esclavo >=600
   runtime.release('p-2-2');
   assert.equal(events.at(-1), 'release 2,2 1480');
 });
@@ -405,4 +405,67 @@ test('toque largo sin señal de vida no dispara (retirar pulsado)', () => {
   runtime.refresh('p-1-1');
   runtime.tick(5100);
   assert.equal(events.length, 1);
+});
+
+
+test('toque largo: retirar a los 401 ms no borra (confirmación esclavo)', () => {
+  const runtime = createCoordinator({ pixels: grid(3, 3) });
+  const events = [];
+  runtime.tacmag.on_long_touch((p, ms) => events.push(ms));
+  runtime.tick(0);
+  runtime.touch('p-1-1');
+  runtime.tick(200); runtime.refresh('p-1-1'); // confirma 200 ms
+  runtime.tick(400); runtime.refresh('p-1-1'); // confirma 400 ms
+  // Retirada a los 401 ms: el refresco de 400 ms sigue fresco a
+  // los 600 ms, pero el esclavo nunca confirmó 600 ms.
+  runtime.tick(600);
+  runtime.tick(1000);
+  assert.deepEqual(events, []);
+  // Si el dedo sigue y el esclavo confirma 600 ms, dispara.
+  runtime.refresh('p-1-1');
+  runtime.tick(1100);
+  assert.equal(events.length, 1);
+});
+
+test('Simon: forma sin cuatro cuadrantes no empieza; reinicio espera al rojo', () => {
+  const apps = require('../coordinated-apps.js');
+  // Forma en L: 3 arriba + 1; falta el cuadrante inferior derecho.
+  const lshape = [
+    { id: 'a', x: 0, y: 0 }, { id: 'b', x: 1, y: 0 },
+    { id: 'c', x: 2, y: 0 }, { id: 'd', x: 0, y: 1 }
+  ];
+  let runtime = createCoordinator({ pixels: lshape });
+  let app = apps.simon(runtime.tacmag);
+  assert.equal(app.state().valid, false);
+  runtime.touch('a'); runtime.release('a');
+  assert.equal(app.state().phase, 'idle');
+  assert.equal(app.state().length, 0);
+
+  // Reiniciar durante el rojo de fallo no oculta la primera jugada.
+  const orders = new Map();
+  runtime = createCoordinator({
+    pixels: grid(2, 2),
+    sendLight: (id, order) => orders.set(id, order)
+  });
+  app = apps.simon(runtime.tacmag);
+  let now = 0;
+  const advance = (ms) => {
+    for (let t = 0; t < ms; t += 100) { now += 100; runtime.tick(now); }
+  };
+  runtime.touch('p-0-0'); runtime.release('p-0-0');
+  advance(1200); // destello + negro -> input
+  assert.equal(app.state().phase, 'input');
+  const cells = ['p-0-0', 'p-1-0', 'p-0-1', 'p-1-1'];
+  const wrong = cells[app.state().sequence[0] % 4];
+  runtime.touch(wrong); runtime.release(wrong); // fallo: rojo 600 ms
+  assert.equal(app.state().phase, 'over');
+  runtime.touch('p-0-0'); runtime.release('p-0-0'); // demasiado pronto
+  assert.equal(app.state().phase, 'over', 'no reinicia durante el rojo');
+  advance(700); // termina el rojo
+  runtime.touch('p-0-0'); runtime.release('p-0-0');
+  assert.equal(app.state().phase, 'playback');
+  assert.equal(app.state().length, 1);
+  advance(400); // primer destello visible, no tapado por rojo
+  const lit = [...orders.values()].filter((o) => o.type === 'light');
+  assert.equal(lit.length, 1);
 });

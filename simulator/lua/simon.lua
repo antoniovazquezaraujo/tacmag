@@ -31,6 +31,14 @@ local function quadrant(pixel)
   return right + bottom + 1
 end
 
+-- Los cuatro cuadrantes deben tener al menos un píxel: con una
+-- forma en L la secuencia podría pedir el que no existe.
+local function quadrants_complete()
+  local seen = {}
+  for _, pixel in ipairs(tacmag.pixels()) do seen[quadrant(pixel)] = true end
+  return seen[1] and seen[2] and seen[3] and seen[4]
+end
+
 local function held_quadrant(q)
   for _, hq in pairs(held) do
     if hq == q then return true end
@@ -95,6 +103,7 @@ end)
 
 tacmag.on_touch(function(pixel)
   if phase == "idle" or phase == "over" then
+    if fail_flash or not quadrants_complete() then return end
     if not seeded then
       math.randomseed(tacmag.now_ms())
       seeded = true
@@ -132,7 +141,7 @@ tacmag.on_release(function(pixel)
     render(nil)
     tacmag.after(600, function()
       fail_flash = false
-      render(nil)
+      if phase == "over" then render(nil) end
     end)
   elseif pending == "next" then
     pending = nil
@@ -149,6 +158,13 @@ tacmag.on_release(function(pixel)
 end)
 
 tacmag.on_shape(function()
+  if not quadrants_complete() and phase ~= "idle" then
+    phase = "idle"
+    sequence = {}
+    pending = nil
+    fail_flash = false
+    held = {}
+  end
   render(phase == "idle" and attract_on and attract or nil)
 end)
 render(attract)

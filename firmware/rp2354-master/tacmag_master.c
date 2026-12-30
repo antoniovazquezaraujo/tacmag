@@ -771,6 +771,7 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
                     src->touch_boot_epoch_valid = true;
                     src->last_touch_seq_valid = false;
                     src->touch_pressed = false;
+                    src->last_touch_held_ms = 0;
                 }
             }
             /* Trama TOUCH vieja reordenada (p. ej. una repetición
@@ -788,10 +789,13 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
              * (corte, reinicio del esclavo). */
             if (pressed && held > 0 && src->touch_pressed) {
                 src->last_touch_refresh_ms = now_of(master);
+                src->last_touch_held_ms = held;
                 break;
             }
-            if (pressed)
+            if (pressed) {
                 src->last_touch_refresh_ms = now_of(master);
+                src->last_touch_held_ms = held;
+            }
             src->touch_pressed = pressed;
             master->stat_touches++;
             if (master->hal.on_touch)
@@ -882,8 +886,10 @@ void tacmag_master_local_touch(tacmag_master_t *master, bool pressed,
     recompute_coords(master);
     if (self) {
         self->touch_pressed = pressed;
-        if (pressed)
+        if (pressed) {
             self->last_touch_refresh_ms = now_of(master);
+            self->last_touch_held_ms = held_ms;
+        }
     }
     master->stat_touches++;
     if (self && master->hal.on_touch)

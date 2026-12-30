@@ -23,9 +23,11 @@ al soltar con la duración en ms (la que mide el esclavo, o la que
 ha visto el maestro si el esclavo no la manda) y `on_long_touch`
 cuando lleva 600 ms pulsado sin soltar — dispara en el tick del
 maestro, con el dedo aún puesto, una sola vez por pulsación, y
-solo con señal de vida fresca del esclavo (repite el pulsado cada
-200 ms; retirar el píxel pulsado corta la repetición y no dispara
-un toque largo fantasma).
+solo cuando el propio esclavo confirma haber alcanzado los
+600 ms (repite el pulsado cada 200 ms con la duración ya pulsada;
+la frescura sola no basta, porque retirar a los 401 ms dejaba un
+refresco de 400 ms aún fresco a los 600 ms). Retirar el píxel
+pulsado corta la repetición y no dispara un toque largo fantasma.
 Deslizar el dedo es la secuencia natural: pulsar en un píxel,
 pulsar en el siguiente sin haber soltado el anterior, soltar el
 anterior; `dibujo.lua` pinta así con pincel y borra con toque

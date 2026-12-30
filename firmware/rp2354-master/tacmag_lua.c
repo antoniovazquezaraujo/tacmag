@@ -920,12 +920,13 @@ static void check_long_touches(tacmag_lua_app_t *app, uint32_t now_ms)
         held = now_ms - app->pressed[i].start_ms;
         if (held < TACMAG_LUA_LONG_TOUCH_MS)
             continue;
-        /* Sin señal de vida fresca no hay toque largo: el píxel
-         * pudo ser retirado con el dedo puesto (corta la
-         * repetición al quedarse sin energía) y aún no lo sabe
-         * el timeout de vecino. El píxel propio del maestro no
-         * repite: su dedo es local y no puede desaparecer. Si el
-         * refresco llega tarde, el toque largo dispara entonces. */
+        /* Sin confirmación del esclavo de haber llegado a
+         * 600 ms no hay toque largo: un refresco de 400 ms sigue
+         * "fresco" a los 600 ms aunque la pieza se retirara a
+         * los 401 ms. El píxel propio del maestro no repite: su
+         * dedo es local y no puede desaparecer. Si la
+         * confirmación de 600/800 ms llega tarde, dispara
+         * entonces. */
         if (id != app->master->id) {
             const tacmag_master_node_t *node = NULL;
             unsigned n;
@@ -934,6 +935,7 @@ static void check_long_touches(tacmag_lua_app_t *app, uint32_t now_ms)
                     app->master->nodes[n].id == id)
                     node = &app->master->nodes[n];
             if (!node || !node->touch_pressed ||
+                node->last_touch_held_ms < TACMAG_LUA_LONG_TOUCH_MS ||
                 now_ms - node->last_touch_refresh_ms >
                     TACMAG_LUA_TOUCH_FRESH_MS)
                 continue;
