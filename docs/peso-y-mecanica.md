@@ -1,0 +1,399 @@
+# Peso y mecánica: estimaciones y límites
+
+Estimaciones orientativas para discutir diseño antes del prototipo.
+No son datos de componentes reales: cada cifra lleva sus supuestos y
+habrá que pesar piezas y medir imanes/contactos de verdad.
+
+Modelo de referencia: `cad/tacmag.scad` (píxel 20×20 mm; esclavo 7 mm
+de grosor, maestro 10 mm, batería 12 mm, sonido 10 mm; 2 imanes de
+Ø4×2 mm y 5 contactos por lado).
+
+## Supuestos de materiales
+
+| Material | Densidad usada | Notas |
+| --- | ---: | --- |
+| Carcasa PLA/PETG impreso | 1,2 g/cm³ | Con relleno parcial pesaría menos; inyectado ABS/PC parecido |
+| PCB FR4 | 1,85 g/cm³ | Placa de 1 mm |
+| Imanes NdFeB | 7,5 g/cm³ | 8 imanes Ø4×2 mm por pieza ≈ 1,5 g |
+| Difusor acrílico/PC | 1,2 g/cm³ | Lámina de 1 mm |
+| Batería LiPo | — | Celda plana 16×14×6 mm ≈ 400–600 mAh, unos 8–11 g |
+| Altavoz mini Ø13 mm | — | Unos 3–5 g según modelo |
+
+## Peso estimado por pieza
+
+Desglose orientativo de un esclavo:
+
+| Parte | Peso |
+| --- | ---: |
+| Carcasa (paredes, suelo, marco) | 1,2–2,0 g |
+| PCB + componentes (MCU, LED, chip táctil, pasivos) | 1,0–1,8 g |
+| 8 imanes Ø4×2 mm | ≈1,5 g |
+| 20 contactos laterales + muelles/láminas | 0,3–0,8 g |
+| Difusor + electrodo capacitivo | 0,3–0,5 g |
+| Tornillos/insertos/adhesivo/margen | 0,5–1,5 g |
+| **Total esclavo** | **≈5–9 g** |
+
+| Pieza | Peso estimado |
+| --- | ---: |
+| Píxel esclavo | 5–9 g |
+| Píxel USB | 6–10 g |
+| Píxel maestro sin batería grande | 8–14 g |
+| Módulo batería | 14–20 g |
+| Módulo sonido | 9–14 g |
+| Conjunto 3×3 (8 esclavos + maestro) | 48–86 g |
+| 3×3 + módulo batería | 62–106 g |
+| Panel 5×5 (24 esclavos + maestro) | 128–230 g |
+
+Lecturas:
+
+- Los imanes son una fracción importante del peso del esclavo. Reducir
+  su tamaño aligera, pero también reduce fuerza de unión.
+- La batería manda en el peso total: por eso tiene sentido que sea un
+  módulo separable y repartible, no parte de cada píxel.
+- Un 3×3 de mano, por debajo de ~100 g con batería, es razonable como
+  juguete/objeto de sobremesa. Un 5×5 ya es objeto de mesa o pared, no
+  de bolsillo.
+- Si el producto final se inyecta y se miniaturiza, los pesos bajarán;
+  si se imprime en 3D con paredes gruesas, subirán.
+
+## Fuerza magnética necesaria
+
+Cada interfaz entre dos piezas tiene 2 imanes enfrentados. Referencias
+orientativas (a verificar con el imán concreto y midiendo):
+
+- Un imán NdFeB Ø4×2 mm contra acero grueso puede anunciar del orden
+  de 0,4–0,9 kg de tracción ideal. Imán contra imán, con carcasa de por
+  medio y alineación imperfecta, rinde bastante menos.
+- La unión real falla antes por **deslizamiento (cizalla)** y por
+  **pelado** (una esquina se abre y la palanca hace el resto) que por
+  tracción pura perpendicular.
+
+Objetivos de diseño propuestos para medir en prototipo:
+
+| Magnitud | Objetivo orientativo por interfaz |
+| --- | ---: |
+| Tracción perpendicular | > 5–10 N (≈0,5–1 kg) |
+| Cizalla (deslizar una pieza sobre otra) | > 2–3 N |
+| Pelado desde una esquina | Que no se abra con el peso propio en voladizo de 2–3 piezas |
+
+Comprobación rápida: un esclavo de 8 g pesa ≈0,08 N. Incluso una fila
+de 5 piezas en voladizo carga la primera interfaz con ≈0,4 N más el
+momento de palanca. El problema no es el peso estático, es el uso real:
+agarrar la malla por una esquina, sacudidas, niños, caídas y el par que
+hace un módulo batería pesado pegado en un extremo.
+
+Si la fuerza no basta, palancas de diseño: imanes más grandes o más
+gruesos, imanes más cerca de las esquinas (más brazo contra el pelado),
+encaje mecánico ligero (rebaje/labio) que ayude en cizalla sin impedir
+separar a mano, o aceptar que las estructuras grandes van apoyadas.
+
+Y al revés: si la unión es demasiado fuerte, separar piezas se vuelve
+incómodo y se puede arrancar un difusor o dañar contactos. Hay un punto
+dulce que solo se encuentra probando con las manos.
+
+## Ángulos de doblado y contactos
+
+La vista 3D web permite doblar hasta 160°, pero eso es una maqueta
+visual, no una promesa física. Con caras laterales planas:
+
+- Al doblar, un borde de la cara se abre y el opuesto se cierra. Los
+  contactos del lado que se abre pierden presión enseguida si son
+  planos; los pogo pins con 0,5–1 mm de recorrido aguantan algo más.
+- Con bisel de ~0,8 mm y cantos redondeados como en el CAD, un doblado
+  cómodo y repetible probablemente esté en **20–45° por interfaz** sin
+  perder contacto, a medir.
+- Una esquina de 90° (cubo, caja) exige otra geometría: bordes
+  biselados a 45° tipo bisagra, contactos en arco cerca del eje de
+  giro, o piezas esquina específicas. No sale gratis de la tesela plana.
+- Plegar 180° (cara contra cara) requeriría bisagra flexible o imanes
+  en la cara, otro diseño distinto.
+
+Reglas prácticas para el diseño de contactos:
+
+- Contactos cerca del eje de giro sufren menos desplazamiento.
+- Duplicar `+` y `GND` (borde `+ GND D GND +`) da redundancia si un
+  contacto pierde presión al doblar.
+- El protocolo debe tolerar microcortes: reintentos, deduplicación y
+  redescubrimiento de vecinos ya están previstos en el protocolo v0.
+- Imanes cerca de las esquinas estabilizan el ángulo; imanes cerca del
+  centro dejan «bailar» la unión.
+
+## Riesgos mecánicos principales
+
+- **Pelado y caída**: estructuras agarradas por una esquina; módulo
+  batería pesado en un extremo.
+- **Desgaste de contactos**: roce al acoplar/doblar, oxidación,
+  suciedad, dedos. Contactos dorados o láminas elásticas a estudiar.
+- **Imanes que se salen**: deben ir encajados/pegados con retención
+  mecánica, no solo adhesivo; un imán suelto es peligroso si se traga.
+- **Polaridad**: el patrón de imanes debe atraer en los 4 giros y no
+  crear posiciones «falsas» medio acopladas con contactos cruzados.
+- **Cortocircuitos al acoplar torcido**: contactos expuestos que se
+  tocan entre sí durante el acople; protección eléctrica y geometría
+  que guíe la alineación.
+- **Difusor y tacto**: el electrodo capacitivo debe funcionar a través
+  del difusor sin falsos toques al agarrar la malla por los bordes.
+- **Batería**: celda LiPo en módulo separable = protección mecánica,
+  no pincharla con tornillos/imanes, y carga segura.
+- **Tolerancias de impresión**: huecos de imán y encajes necesitan
+  holguras (en el CAD: 0,15–0,25 mm) y pruebas con la impresora real.
+
+## Qué medir en cuanto haya piezas
+
+1. Peso real por pieza y por conjunto.
+2. Fuerza de tracción, cizalla y pelado por interfaz (dinamómetro o
+   pesas), en los 4 giros.
+3. Ángulo de doblado al que se pierde contacto eléctrico, y si el
+   protocolo lo recupera sin reinicios.
+4. Ciclos de acople/desacople hasta que un contacto falle.
+5. Caída desde altura de mesa: qué se separa, qué se rompe.
+
+## Idea de Antonio: cilindro-imán con pistas (2026-12-29)
+
+Al ver el CAD, Antonio señaló que imanes/contactos planos no giran: al
+doblar una pieza sobre otra se abre una cuña y los contactos se sueltan.
+Su propuesta: que el borde forme un **cilindro** —un cilindro de imán con
+varias **pistas de contacto alrededor**—. Interpretación a modelar:
+barril cilíndrico a lo largo de cada borde, con bandas conductoras
+anulares separadas axialmente (`+ GND D GND +` como anillos), de modo que
+dos cilindros tangentes mantengan contacto en la línea de tangencia
+mientras giran uno sobre otro. A validar: presión de contacto (el imán
+aporta la fuerza), desgaste de pistas, cortos entre anillos, fabricación
+del cilindro con pistas aisladas y rango angular útil.
+
+### Macho/hembra por orientación (idea de Antonio)
+
+Norte y oeste macho (cilindro convexo), este y sur hembra (cuna cóncava):
+siempre encaja macho con hembra y la orientación de cada píxel queda
+fijada (se sabe cuál es "arriba"). Consecuencia a asumir: un píxel girado
+90°/180° ya no encaja con vecinos en la misma orientación; todas las
+piezas comparten orientación, lo cual ayuda a letras/juegos pero limita
+formas 3D. La cuna hembra además da más superficie de contacto que dos
+cilindros tangentes.
+
+### Modelo CAD de la bisagra (2026-12-29)
+
+Implementado en `cad/tacmag.scad` sin tocar las variantes anteriores:
+`variant = "bisagra"` (ángulo en `hinge_angle`), `"bisagra-0"`,
+`"bisagra-45"` y `"bisagra-90"`. Dos píxeles esclavo unidos por el borde
+este(hembra)–oeste(macho); cada píxel lleva macho en norte/oeste, hembra
+en este/sur y un punto rojo en la esquina noroeste como marca de
+orientación. Es maqueta mecánica: sin PCB ni internos.
+
+Geometría asumida (parámetros `hinge_*` en el CAD):
+
+| Parámetro | Valor | Motivo |
+| --- | ---: | --- |
+| Radio cilindro macho | 2,3 mm | Cabe en el grosor de 7 mm sin sobresalir por la cara luminosa |
+| Holgura radial a la cuna | 0,25 mm (cuna r=2,55) | Tolerancia de impresión inicial |
+| Altura del eje de giro | 4,6 mm | Cerca de la cara superior: permite cerrar hacia arriba |
+| Longitud del cilindro | 18,4 mm | Casi todo el borde de 20 mm, deja las esquinas |
+| Pistas anulares | 5 bandas `+ GND D GND +`, ancho 2,4 mm (GND 2,88), paso 3,2 mm | Separación axial entre pistas ≈0,8 mm (0,56 junto a GND) |
+| Saliente de pista macho | 0,06 mm sobre el núcleo | La pista toca; el núcleo-imán no roza |
+| Revestimiento hembra | Media caña por pista, cara interior a 0,01 mm de la pista macho | Contacto visual en el modelo; en real manda la presión magnética |
+
+Detalles que salieron al modelar:
+
+- **Hombro macho aliviado**: sin rebajar la franja superior junto al
+  borde macho con un alivio cilíndrico concéntrico (r=2,55), esa franja
+  barrería la pieza vecina al cerrar más de ~40°. Con el alivio, la
+  sección 2D cierra sin solape de carcasas hasta ~110° (comprobado por
+  muestreo numérico de la sección, no renderizado: OpenSCAD no está
+  instalado en esta máquina). Objetivo práctico: **0–90°**.
+- **Solo cierra en un sentido** (hacia la cara luminosa, como cerrar un
+  libro). Doblar al revés choca enseguida con las caras planas: una
+  malla que deba doblar en ambos sentidos necesitaría eje centrado y
+  menos ángulo, o aceptar esta asimetría como parte del diseño.
+- La cuna hembra **abre una ranura en la cara superior** del borde
+  este/sur (el eje a 4,6 + r 2,55 supera los 7 mm): el borde hembra no
+  tiene labio superior. Hay que ver si eso debilita la carcasa o recoge
+  suciedad, y si el difusor debe retranquearse (en el modelo va
+  reducido a 14×14 mm para no chocar al cerrar a 90°).
+- El macho **sobresale 2,3 mm** del cuadrado nominal 20×20 en los
+  bordes norte/oeste del perímetro de la malla; entre piezas encaja en
+  la cuna y el paso entre centros sigue siendo 20 mm.
+- La cuna entra 2,55 mm desde el borde: llega a 7,45 mm del centro,
+  así que la PCB actual de 16,8 mm (semilado 8,4) **chocaría** en los
+  bordes este/sur. Habrá que estrecharla, recortarle las esquinas o
+  bajarla de cota.
+- **Esquinas sin resolver**: los cilindros norte/oeste se cruzan en la
+  esquina noroeste y las cunas este/sur se cortan en la sureste; en el
+  modelo se solapan sin más. Al cerrar a 90°, los bordes perpendiculares
+  de ambas piezas (p. ej. los dos cilindros norte) pueden interferir en
+  las esquinas. Es el siguiente problema geométrico.
+- Peso: un núcleo-imán macizo de r≈1,8 mm × 18,4 mm pesaría ~1,4 g por
+  borde macho (~2,8 g por pieza, frente a ~1,5 g de los 8 imanes
+  Ø4×2 actuales), más el inserto ferromagnético o imán de la cuna.
+  Probablemente el núcleo sea un tubo o segmentos, no macizo.
+
+A validar físicamente antes de darlo por bueno:
+
+1. Presión de contacto real: ¿la atracción macho–cuna aprieta las
+   pistas lo bastante en todo el rango 0–90°, también con la malla en
+   vertical o boca abajo? ¿Hace falta muelle/lámina elástica en la cuna?
+2. Resistencia de contacto y microcortes al girar despacio y con
+   vibración; desgaste de pistas tras cientos de ciclos de giro.
+3. Cortos entre pistas vecinas al acoplar torcido o con suciedad
+   metálica en la ranura de la cuna.
+4. Fabricación del cilindro con pistas aisladas: segmentos metálicos
+   alternos con separadores, tubo con anillos prensados, o pista
+   depositada; y cómo se conecta cada pista a la PCB.
+5. Polaridad: el imán del macho debe atraer la cuna sin crear una
+   posición de equilibrio torcida; qué pasa si se intenta macho-macho.
+6. Fuerza de separación y pelado con esta geometría frente a los
+   objetivos de la tabla de fuerza magnética.
+7. Holgura real necesaria según impresora/proceso (0,25 mm es un
+   punto de partida) y si la holgura se nota como «baile» de la unión.
+
+## Decisión de Antonio: primero rígido, luego bisagra (2026-12-29)
+
+El giro no es lo importante: normalmente serán pantallas planas. Primero
+una versión macho/hembra **sin giro**, con píxeles pegados y pocos huecos
+entre luces, para probar la idea y el prototipo. Cuando funcione, una
+segunda versión con bisagras que giren 90° en ambos sentidos (uso
+especial, p. ej. pulsera). Alternativa comentada para el giro bidireccional:
+píxel más ancho (paso mayor, marco entre pantalla y cilindros), a costa de
+huecos visibles.
+
+### Modelo CAD rígido sin giro (2026-12-29)
+
+Implementado en `cad/tacmag.scad` sin tocar las variantes anteriores ni
+la bisagra: `variant = "rigido"` (dos píxeles pegados) y
+`variant = "rigido-3x3"` (malla 3×3 sin huecos, centro tintado como
+maestro con el mismo grosor). Macho norte/oeste, hembra este/sur, punto
+rojo en la esquina noroeste. Es maqueta mecánica: sin PCB ni internos.
+
+Geometría asumida (parámetros `rigid_*` en el CAD):
+
+| Parámetro | Valor | Motivo |
+| --- | ---: | --- |
+| Paso entre centros | 20 mm | Caras planas pegadas (`rigid_face_gap = 0`), sin el `gap` visual de 0,6 |
+| Difusor | 15,5×15,5 mm | Completo: hueco entre luces 4,5 mm (bisagra: 14 mm, hueco 6) |
+| Esquina del píxel rígido | r = 1,2 mm | Cara plana hasta ±8,8 mm (antes r = 2,2, ±7,8: imán/acero asomaban ~1 mm por la esquina) |
+| Nervio macho | 11,6 mm largo × 3 mm alto, sobresale 1,2 mm, chaflán 0,4×45° en la punta | Guía y alinea sin eje de giro; acortado desde 14 mm para dejar sitio a imán/acero fuera de su paso |
+| Ranura hembra | 1,9 mm profunda, holgura 0,3 mm por lado, boca abocardada 0,3 (z) / 0,2 (extremos) | El nervio entra sin tocar fondo (punta a 0,7 mm del fondo, 0,3 del yugo): mandan las caras. Holgura de impresión: con error e por pieza queda 0,3−2e (e=0,05→0,2; e=0,1→0,1; e=0,15→0) |
+| Contactos | 5 pogo elásticos `+ GND D GND +` en el macho (barril Ø1,1, punta Ø0,7), paso 2,3 mm, contra pads hembra de 1,55 mm (GND 1,86) sobre yugo de acero de 0,4 mm | Compresión explícita: libre sobresale 0,55 de la punta del nervio (alcance 1,75), el pad está a 1,4 tras la cara, compresión nominal **0,35 mm** con caras a 0, recorrido útil máx. 0,70 mm. Con error de stack ±0,15 la compresión queda 0,20–0,50: ni hueco ni fondo. Fuerza a especificar ≤0,25 N/contacto (≤1,25 N/interfaz de empuje separador) |
+| Imanes macho | 2 por borde macho, **Ø4×3 mm** a ras de cara, a ±7,8 mm | 4 imanes por píxel (norte+oeste), no 8. Ø3×2 no llegaba (ver fuerza abajo); Ø4×2 tampoco de sobra: el grosor manda |
+| Hembra | Placas de acero **en D Ø4,2×0,8 mm** a ras, cuerda a 6,35 mm del centro, + yugo de 0,4 mm en el fondo | Sin imán: el macho tira del acero. La cuerda queda fuera del nervio (±5,8) + juego máximo (0,3) con 0,25 mm de margen: ya no bloquea el cierre. Bolsillos: holgura 0,15 (imán) / 0,10 (acero) |
+
+Comparación rígido vs bisagra:
+
+- **Rígido**: pantalla plana de verdad, píxeles pegados, difusor mayor,
+  sin ranura abierta en la cara superior, sin alivios, imanes pequeños
+  y estándar. No dobla: separar es tirar en perpendicular (o deslizar).
+  Es la versión para probar electrónica, contactos, tacto y aplicaciones.
+- **Bisagra**: dobla 0–90° en un sentido, pero exige cilindro-imán con
+  pistas anulares (fabricación a medida), difusor reducido, ranura en la
+  cara hembra, esquinas sin resolver y más peso. Queda para una segunda
+  versión de uso especial (pulsera, esquinas), idealmente girando en
+  ambos sentidos.
+- En ambas, la orientación es fija (macho norte/oeste): la interfaz
+  eléctrica `+ GND D GND +` y el protocolo no cambian entre versiones, así
+  que lo probado en rígido debería trasladarse a la bisagra.
+- Perímetro: en rígido sobresale el nervio 1,2 mm en norte/oeste (y la
+  punta del pogo libre hasta 1,75 mm, expuesta a golpes/cortos) y la
+  ranura queda vista en este/sur; en bisagra sobresale el cilindro
+  2,3 mm. Si molesta, tapas de borde ciegas son una pieza más a diseñar.
+
+A validar físicamente: fuerza real Ø4×3 contra la placa en D, si el
+nervio guía sin atascarse con holgura 0,3, resistencia/desgaste de los
+pogo al acoplar en perpendicular, y si separar a mano es cómodo sin
+arrancar difusores.
+
+### Corrección de la pareja que no cerraba (2026-12-30)
+
+La validación por software encontró que la geometría anterior **no
+podía cerrar**: el disco de acero hembra Ø3,4×0,25 a ±8 mm llegaba
+hasta 6,3 mm del centro, dentro de la boca de la ranura (±7,2) y del
+paso del nervio de 14 mm (±7,0): solape 0,67 mm³/interfaz y choque
+cuando aún quedaban 1,3 mm entre caras, sin contacto eléctrico y con
+la fuerza magnética al ~11 %. Además los pads planos tenían compresión
+nominal cero y la fuerza estimada (2,1–3,7 N/interfaz) quedaba bajo el
+objetivo de 5–10 N. La corrección aplicada en `cad/tacmag.scad`
+(parámetros `rigid_*`, tabla de arriba) reparte de nuevo el borde:
+nervio de 11,6 mm y contactos a paso 2,3 en el centro; imán Ø4×3 y
+acero en D Ø4,2×0,8 fuera del paso del nervio; pogo elásticos con
+compresión nominal de 0,35 mm y recorrido de 0,70 mm; holgura de
+ranura 0,3 mm/lado con chaflán y boca abocardada; esquina r = 1,2 y
+punto de orientación a ras (antes resalte de 0,3 mm). El modelo se
+dibuja en estado acoplado (pogo ya comprimido 0,35 mm).
+
+Verificación con OpenSCAD real (AppImage en `tools/openscad/`, STL/PNG
+en `cad/render/`, sondas en `cad/validacion-mecanica-probes.scad`):
+
+- `rigido` y `rigido-3x3` renderizan con exit 0, `Simple: yes`, sin
+  errores de assert (los asserts nuevos comprueban que la cuerda en D
+  queda fuera del nervio+juego y que el stack pogo/pad cierra).
+- Intersección este–oeste y norte–sur con caras pegadas (paso 20):
+  volumen **≈2×10⁻¹⁴ mm³** (cero; solo queda el plano de contacto, de
+  grosor 0 en x = 10 mm). Antes: 0,67 mm³. Diagonal y hueco entre
+  caras de 0,01 mm: intersección vacía. Es decir, las caras cierran a
+  **hueco 0** (el diseñado) sin interferencia, y la punta del pogo toca
+  el pad exactamente en ese plano (alcance comprimido 1,40 mm = pad a
+  1,40 mm tras la cara).
+- Comprobación cruzada de volúmenes STL: píxel 2.725,88 mm³, pareja
+  5.451,77 (= 2× píxel), 3×3 24.532,95 (= 9× píxel): solape cero en
+  las 12 interfaces internas del 3×3. Bbox 3×3: 61,4×61,4×7,02 mm
+  (el 1,4 extra es nervio+pogo del perímetro norte/oeste).
+- Poka-yoke intacto: macho–macho solapa 79,8 mm³ a paso 20 (bloquea),
+  hembra–hembra cierra sin atracción ni contacto.
+- En planta: pads de 1,55 mm a paso 2,3 (separación 0,75; 0,59 junto a
+  GND); con el juego lateral máximo de 0,3 mm quedan 0,29 mm antes de
+  puentear el pad vecino y la punta del pogo (Ø0,7) sigue sobre su pad
+  (0,35+0,3 = 0,65 < 0,775 de semiancho). Juego angular teórico:
+  guiñada ≈3,0° y balanceo ≈14° si se fuerza, pero con las caras
+  pegadas por los imanes no hay balanceo libre; a medir el «clac» real.
+
+Fuerza magnética reestimada (anclas de catálogo sobre acero grueso,
+derating estimado por placa finita/recorte en D/desalineación; el
+recorte en D solo quita el 8,3 % del área del imán):
+
+| Escenario (interfaz, 2 imanes) | Catálogo/ímán | Estimada en TacMag | Con entrehierro 0,1 mm |
+| --- | ---: | ---: | ---: |
+| Ø3×2 N42, acero mejorado en D ×0,8 (derating 0,70–0,85) | 2,65 N (0,27 kgf) | 3,7–4,5 N | 3,2–3,9 N |
+| Ø3×2 N52 (est. +24 %), acero mejorado | 3,28 N | 4,6–5,6 N | 4,0–4,9 N |
+| Ø4×2 N42, placa en D (derating 0,65–0,80) | 3,34 N (0,34 kgf) | 4,3–5,3 N | 3,9–4,9 N |
+| **Ø4×3 N42, placa en D (adoptado)** | **5,20 N (0,53 kgf)** | **6,8–8,3 N** | **6,1–7,5 N** |
+| Ø4×3 N52 (est.), placa en D | 6,45 N | 8,4–10,3 N | 7,6–9,3 N |
+
+Lectura: ni con el acero corregido llega el Ø3×2 al objetivo de
+5–10 N (y el Ø4×2 solo roza el mínimo); el salto está en el grosor.
+Con Ø4×3 N42 la interfaz estimada es **6,8–8,3 N** (6,1–7,5 N con
+0,1 mm de entrehierro por recubrimiento/adhesivo; el factor de gap
+para Ø4×3 es 0,95 a 0,05 mm y 0,90 a 0,1 mm), dentro del objetivo.
+Descontando el empuje máximo de los 5 pogo (1,25 N) quedan 5,5–7,1 N
+de apriete neto; el pelado desde el borde superior sería del orden de
+la mitad, 3,4–4,2 N, y el momento resistente en voladizo
+F×3,5 mm ≈ 24–29 N·mm (antes 7–13), suficiente para filas cortas con
+margen. Separar a mano en perpendicular (7–8 N) sigue siendo cómodo,
+con el pelado por una esquina como vía natural. Si la medición real
+cae en el extremo bajo, la palanca siguiente es N52 (8,4–10,3 N
+estimados) o unir por dentro placas en D y yugo como retorno de flujo
+antes que más imanes. Fuentes de catálogo: Ø4×3 N42 0,53 kgf y
+Ø4×2 N42 0,34 kgf (First4Magnets/AMF Magnets, contra acero grueso);
+Ø3×2 N42 0,27 kgf ya citado en `validacion-mecanica.md`.
+
+Coste/peso del cambio: imán Ø4×3 = 0,28 g (4/píxel = 1,13 g, frente a
+0,42 g con Ø3×2); placa en D = 0,08 g (4 = 0,31 g); yugo de fondo
+0,11 g (2 = 0,22 g). Imán+acero por píxel ≈1,66 g frente a ≈0,56 g
+antes (**+1,1 g/píxel**; el esclavo rígido estimado pasa de
+≈2,9–4,7 g a ≈4,0–5,8 g). En coste, el Ø4×3 en pack pequeño de
+catálogo sale a ~0,23 £/ud (pack de 20, 4,62 £) y en volumen/AliExpress
+debería quedar en céntimos; el acero en D es chapa de 0,8 mm troquelada
+(material despreciable, manda el troquel/corte en serie corta). El
+coste nuevo a vigilar son los pogo: 10 por píxel (2 bordes macho × 5)
+a 0,10–0,40 €/ud en cantidad pequeña serían 1–4 €/píxel; una lámina
+elástica troquelada en peine (5 dedos por borde, mismo recorrido
+0,35/0,70 mm y ≤0,25 N/dedo) sería la alternativa barata en serie.
+
+Lo que esta corrección **no** resuelve (sigue para la carcasa hueca):
+el fondo de ranura queda a 8,1 mm del centro y el bolsillo del imán
+tiene 3 mm de profundidad, así que ambos rompen la pared de 1,2 mm y
+entran en la cavidad (PCB de 16,8 mm incompatible: habrá que
+estrecharla a ≲15,4 mm, recortarla o poner bosses); y los bolsillos de
+imán/acero de bordes adyacentes se cruzan en las esquinas en la
+maqueta maciza (ya pasaba con Ø3×2, con Ø4×3 es más marcado): al
+diseñar la carcasa habrá que escalonar cotas por orientación, miterar
+bolsillos o aceptar Ø4×2 N52 (5,4–6,6 N estimados) como compromiso.
+La fuerza real, la holgura imprimible y la resistencia de contacto
+siguen exigiendo impresión y medición.

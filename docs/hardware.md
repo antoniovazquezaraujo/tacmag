@@ -27,13 +27,14 @@ Alternativa para uso no portátil: un píxel fino con conector USB —inicialmen
 
 ## Contactos por arista
 
-Propuesta inicial: cinco contactos físicos, con tres funciones eléctricas, dispuestos simétricamente:
+Cinco contactos físicos, con tres funciones eléctricas, dispuestos simétricamente (orden adoptado el 2026-12-30, sustituye a `+ D GND D +`):
 
 ```text
-positivo — datos — masa — datos — positivo
+positivo — masa — datos — masa — positivo
++        GND     D       GND     +
 ```
 
-La simetría hace que, al enfrentar dos aristas, positivo caiga sobre positivo, masa sobre masa y datos sobre datos aunque el píxel esté girado. Duplicar positivo ayuda a repartir corriente y duplicar datos aporta redundancia si un contacto pierde presión al doblar la malla. El contacto central de masa podría ser más ancho.
+Es un palíndromo: al enfrentar dos aristas o girar el píxel 180°, positivo cae sobre positivo, masa sobre masa y datos (centro) sobre datos. Duplicar positivo **y** masa reparte la corriente del borde entre dos contactos por rail y baja la resistencia de lazo un 29 % a Rc = 100 mΩ (0,17 → 0,12 Ω); el precio es perder el segundo contacto de datos (sin redundancia ni par diferencial en D). Los dos GND flanquean a D como guarda. Detalle, simetría y phantom power en `docs/comunicacion-electrica.md`.
 
 Aparte de los contactos eléctricos, cada arista llevaría pequeños imanes para la unión mecánica.
 

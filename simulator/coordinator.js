@@ -15,7 +15,11 @@
     const sendLight = opts.sendLight || (() => {});
     const log = opts.log || (() => {});
     const font = opts.font || {};
-    const handlers = { touch: [], shape: [], neighbor: [] };
+    // Módulos de capacidad (batería/sonido/radio): no ocupan celda
+    // de pantalla; se anuncian aparte (docs/modulos.md).
+    let modules = (opts.modules || []).map((mod) => ({ ...mod }));
+    let power = { level: null, charging: true, ...(opts.power || {}) };
+    const handlers = { touch: [], shape: [], neighbor: [], capability: [] };
     const timers = [];
     let timerSeq = 0;
 
@@ -59,6 +63,28 @@
       on_touch(fn) { handlers.touch.push(fn); },
       on_shape(fn) { handlers.shape.push(fn); },
       on_neighbor(fn) { handlers.neighbor.push(fn); },
+      on_capability(fn) { handlers.capability.push(fn); },
+      power: {
+        level() { return power.level; },
+        charging() { return Boolean(power.charging); },
+        sources() {
+          const sources = modules
+            .filter((mod) => mod.type === 'bateria')
+            .map((mod) => ({ type: 'bateria', id: mod.id, level: mod.level ?? null }));
+          if (power.charging) sources.unshift({ type: 'usb', level: null });
+          return sources;
+        }
+      },
+      sound: {
+        available() { return modules.some((mod) => mod.type === 'sonido'); },
+        note() { return false; },
+        tone() { return false; },
+        stop() { return false; }
+      },
+      radio: {
+        available() { return modules.some((mod) => mod.type === 'radio'); },
+        send() { return false; }
+      },
       every(ms, fn) {
         timers.push({ id: ++timerSeq, every: ms, next: nowMs + ms, fn });
       },
@@ -93,22 +119,47 @@
       clear() {
         for (const pixel of pixels) tacmag.off(pixel);
       },
+      // Misma regla que el binding Lua (firmware/rp2354-master/
+      // tacmag_lua.c, docs/validacion-texto.md): el texto mide
+      // len*4-1 columnas x 5 filas y se centra sobre la caja
+      // envolvente de la forma. Vertical siempre:
+      // origenY = floor((alto-5)/2). Horizontal si cabe
+      // (len*4-1 <= ancho): origenX = floor((ancho-(len*4-1))/2)
+      // y offset se ignora (sin scroll). Si no cabe, scroll con
+      // ciclo (len+3)*4 columnas, centrado vertical igualmente.
+      // En formas irregulares las celdas ausentes no reciben orden.
       text(value, offset, color) {
         const s = shape();
-        const raw = String(value || 'HOLA').toUpperCase()
+        const normalized = String(value || 'HOLA').toUpperCase()
           .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        const text = (raw || 'HOLA') + '   ';
+        const raw = normalized || 'HOLA';
+        const textWidth = raw.length * 4 - 1;
+        const fits = textWidth <= s.width;
+        const originX = fits ? Math.floor((s.width - textWidth) / 2) : 0;
+        const originY = Math.floor((s.height - 5) / 2);
+        const cycle = (raw.length + 3) * 4;
+        const scroll = Math.trunc(offset || 0);
         for (const pixel of pixels) {
           const localX = pixel.x - s.min_x;
           const localY = pixel.y - s.min_y;
-          const row = localY - Math.floor((s.height - 5) / 2);
+          const row = localY - originY;
           let on = false;
           if (row >= 0 && row <= 4) {
-            const column = localX + (offset || 0);
-            const charIndex = Math.floor(column / 4) % text.length;
-            const glyphColumn = column % 4;
-            const glyph = font[text[charIndex]] || font['?'];
-            on = glyphColumn !== 3 && glyph && glyph[row][glyphColumn] === '1';
+            let column;
+            if (fits) {
+              column = localX - originX;
+              if (column < 0 || column >= textWidth) column = -1;
+            } else {
+              column = (((localX + scroll) % cycle) + cycle) % cycle;
+            }
+            if (column >= 0) {
+              const charIndex = Math.floor(column / 4);
+              const glyphColumn = column % 4;
+              const glyph = charIndex < raw.length
+                ? (font[raw[charIndex]] || font['?'])
+                : font[' '];
+              on = glyphColumn !== 3 && glyph && glyph[row][glyphColumn] === '1';
+            }
           }
           if (on) tacmag.light(pixel, color || '#4ade80');
           else tacmag.off(pixel);
@@ -136,6 +187,20 @@
       },
       neighbor(event) {
         for (const fn of handlers.neighbor) fn(event);
+      },
+      setModules(nextModules) {
+        const before = new Set(modules.map((mod) => mod.type));
+        modules = (nextModules || []).map((mod) => ({ ...mod }));
+        const after = new Set(modules.map((mod) => mod.type));
+        const names = { bateria: 'battery', sonido: 'sound', radio: 'radio' };
+        for (const type of Object.keys(names)) {
+          if (before.has(type) !== after.has(type)) {
+            for (const fn of handlers.capability) fn(names[type], after.has(type));
+          }
+        }
+      },
+      setPower(nextPower) {
+        power = { ...power, ...(nextPower || {}) };
       },
       tick(nextNowMs) {
         nowMs = nextNowMs;

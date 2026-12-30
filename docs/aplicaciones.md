@@ -4,6 +4,18 @@
 
 - Intermitente o señalizador para bicicleta con dos o tres píxeles.
 - Avisador luminoso.
+- **Avisador/timbre entre dos fragmentos por radio** (propuesta de
+  Antonio, 2026-12-30; caso de uso en evaluación, no producto decidido):
+  dos fragmentos con módulo radio se sincronizan juntándolos y pulsando
+  (clave intercambiada por los contactos, sin PIN) y luego tocar uno
+  enciende el otro en otra habitación. Cada extremo sería píxel +
+  batería + radio, con un rol mínimo «avisador» en firmware fijo del
+  módulo radio, sin maestro ni Lua. Recomendación de protocolo: ESP-NOW
+  con escucha por duty-cycle sincronizado; autonomía estimada en espera
+  de ~1,4 días con celda realista de ~180 mAh a latencia de timbre
+  (periodo 250 ms), ~3 días aceptando ~0,5 s de latencia, y solo horas
+  con escucha continua. Detalle completo en `docs/modulos.md`, «Caso de
+  uso en evaluación: avisador/timbre entre dos fragmentos».
 - Temporizador o metrónomo.
 - Botón programable con respuesta luminosa.
 

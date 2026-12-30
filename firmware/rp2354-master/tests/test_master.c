@@ -1,0 +1,270 @@
+/*
+ * Tests de escritorio de la lógica portable del maestro.
+ * HAL falso: captura lo transmitido por lado y permite inyectar
+ * tramas como si llegaran de vecinos/reenvíos.
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "tacmag_master.h"
+
+static int checks;
+static int failures;
+
+#define CHECK(cond)                                                     \
+    do {                                                                \
+        checks++;                                                       \
+        if (!(cond)) {                                                  \
+            failures++;                                                 \
+            printf("FALLO %s:%d: %s\n", __FILE__, __LINE__, #cond);     \
+        }                                                               \
+    } while (0)
+
+typedef struct {
+    uint32_t now;
+    uint8_t tx[4][4096];
+    size_t tx_len[4];
+    int touches;
+    uint32_t last_touch_id;
+    int shape_events;
+    tacmag_shape_t last_shape;
+    int capability_events;
+    char last_capability[16];
+    bool last_capability_present;
+    int local_orders;
+} fake_t;
+
+static void fake_tx(void *ctx, tacmag_side_t side,
+                    const uint8_t *bytes, size_t len)
+{
+    fake_t *fake = (fake_t *)ctx;
+    if (fake->tx_len[side] + len <= sizeof(fake->tx[side])) {
+        memcpy(fake->tx[side] + fake->tx_len[side], bytes, len);
+        fake->tx_len[side] += len;
+    }
+}
+
+static uint32_t fake_now(void *ctx)
+{
+    return ((fake_t *)ctx)->now;
+}
+
+static void fake_local(void *ctx, uint8_t type,
+                       const uint8_t *payload, uint8_t payload_len)
+{
+    fake_t *fake = (fake_t *)ctx;
+    (void)type; (void)payload; (void)payload_len;
+    fake->local_orders++;
+}
+
+static void fake_touch(void *ctx, const tacmag_master_node_t *pixel,
+                       bool pressed, uint16_t held_ms)
+{
+    fake_t *fake = (fake_t *)ctx;
+    (void)held_ms;
+    if (pressed) {
+        fake->touches++;
+        fake->last_touch_id = pixel->id;
+    }
+}
+
+static void fake_shape(void *ctx, const tacmag_shape_t *shape)
+{
+    fake_t *fake = (fake_t *)ctx;
+    fake->shape_events++;
+    fake->last_shape = *shape;
+}
+
+static void fake_capability(void *ctx, const char *capability, bool present,
+                            uint32_t node_id)
+{
+    fake_t *fake = (fake_t *)ctx;
+    (void)node_id;
+    fake->capability_events++;
+    strncpy(fake->last_capability, capability,
+            sizeof(fake->last_capability) - 1);
+    fake->last_capability_present = present;
+}
+
+static void make_master(tacmag_master_t *master, fake_t *fake)
+{
+    tacmag_master_hal_t hal;
+    memset(fake, 0, sizeof(*fake));
+    fake->now = 1000;
+    memset(&hal, 0, sizeof(hal));
+    hal.ctx = fake;
+    hal.tx = fake_tx;
+    hal.now_ms = fake_now;
+    hal.local_light = fake_local;
+    hal.on_touch = fake_touch;
+    hal.on_shape = fake_shape;
+    hal.on_capability = fake_capability;
+    tacmag_master_init(master, &hal, 100);
+}
+
+static uint16_t seq_counter = 1;
+
+static void inject(tacmag_master_t *master, tacmag_side_t side,
+                   uint8_t type, uint32_t src, uint32_t dst,
+                   const uint8_t *payload, uint8_t payload_len)
+{
+    tacmag_frame_t frame;
+    uint8_t wire[TACMAG_MAX_WIRE];
+    size_t len = 0, i;
+    memset(&frame, 0, sizeof(frame));
+    frame.type = type;
+    frame.src = src;
+    frame.dst = dst;
+    frame.seq = seq_counter++;
+    frame.ttl = TACMAG_TTL_DEFAULT;
+    frame.payload_len = payload_len;
+    if (payload_len)
+        memcpy(frame.payload, payload, payload_len);
+    if (tacmag_encode(&frame, wire, sizeof(wire), &len) != TACMAG_OK)
+        return;
+    for (i = 0; i < len; i++)
+        tacmag_master_rx_byte(master, side, wire[i]);
+}
+
+static void inject_hello(tacmag_master_t *master, tacmag_side_t side,
+                         uint32_t id, uint8_t role)
+{
+    uint8_t payload[8];
+    size_t len = tacmag_payload_hello(payload, role, 0, 1, 0);
+    inject(master, side, TACMAG_MSG_HELLO, id, TACMAG_ID_BROADCAST,
+           payload, (uint8_t)len);
+}
+
+static void inject_neighbor(tacmag_master_t *master, uint32_t from,
+                            tacmag_side_t side, bool connected, uint32_t id)
+{
+    uint8_t payload[8];
+    size_t len = tacmag_payload_neighbor(payload, (uint8_t)side, connected, id);
+    /* Llega reenviado por el este; el lado de entrada no es el de
+     * la arista reportada. */
+    inject(master, TACMAG_SIDE_EAST, TACMAG_MSG_NEIGHBOR, from, 100,
+           payload, (uint8_t)len);
+}
+
+/* ¿Salió alguna trama de este tipo/destino por este lado? */
+static bool tx_has(fake_t *fake, tacmag_side_t side,
+                   uint8_t type, uint32_t dst)
+{
+    tacmag_parser_t parser;
+    tacmag_frame_t frame;
+    size_t i;
+    tacmag_parser_init(&parser);
+    for (i = 0; i < fake->tx_len[side]; i++) {
+        if (tacmag_parser_feed(&parser, fake->tx[side][i], &frame) &&
+            frame.type == type && frame.dst == dst)
+            return true;
+    }
+    return false;
+}
+
+static void clear_tx(fake_t *fake)
+{
+    memset(fake->tx_len, 0, sizeof(fake->tx_len));
+}
+
+int main(void)
+{
+    tacmag_master_t master;
+    fake_t fake;
+    tacmag_shape_t shape;
+    const tacmag_master_node_t *node;
+    uint8_t payload[8];
+    size_t len;
+
+    make_master(&master, &fake);
+
+    /* Solo el maestro: forma 1x1, sin capacidades extra. */
+    tacmag_master_shape(&master, &shape);
+    CHECK(shape.count == 1 && shape.width == 1 && shape.is_rectangle);
+    CHECK(!tacmag_master_has_capability(&master, TACMAG_CAP_SOUND));
+
+    /* Vecino directo al este y otro a dos saltos vía NEIGHBOR. */
+    inject_hello(&master, TACMAG_SIDE_EAST, 101, TACMAG_ROLE_SLAVE);
+    inject_neighbor(&master, 101, TACMAG_SIDE_EAST, true, 102);
+    inject_neighbor(&master, 102, TACMAG_SIDE_WEST, true, 101);
+    tacmag_master_shape(&master, &shape);
+    CHECK(shape.count == 3 && shape.width == 3 && shape.height == 1);
+    node = tacmag_master_find(&master, 102);
+    CHECK(node && node->has_coord && node->x == 2 && node->y == 0);
+    CHECK(tacmag_master_region_index(&master, node, 0, 0, 3, 1) == 2);
+
+    /* Batería pegada al norte: capacidad, no celda; no desplaza. */
+    inject_hello(&master, TACMAG_SIDE_NORTH, 200, 3 /* batería */);
+    tacmag_master_shape(&master, &shape);
+    CHECK(shape.count == 3 && shape.batteries == 1);
+    CHECK(fake.capability_events >= 1);
+    CHECK(strcmp(fake.last_capability, "battery") == 0);
+    CHECK(fake.last_capability_present);
+
+    /* Sonido al sur: capacidad anunciada, forma intacta. */
+    inject_hello(&master, TACMAG_SIDE_SOUTH, 201, 4 /* sonido */);
+    tacmag_master_shape(&master, &shape);
+    CHECK(shape.count == 3 && shape.sound_modules == 1);
+    CHECK(tacmag_master_has_capability(&master, TACMAG_CAP_SOUND));
+
+    /* Toque reenviado desde el píxel lejano, dos veces la misma
+     * trama (dedup): un solo evento. */
+    len = tacmag_payload_touch(payload, true, 0);
+    inject(&master, TACMAG_SIDE_EAST, TACMAG_MSG_TOUCH, 102, 100,
+           payload, (uint8_t)len);
+    CHECK(fake.touches == 1 && fake.last_touch_id == 102);
+    seq_counter--; /* repetir secuencia: debe deduplicarse */
+    inject(&master, TACMAG_SIDE_EAST, TACMAG_MSG_TOUCH, 102, 100,
+           payload, (uint8_t)len);
+    CHECK(fake.touches == 1);
+
+    /* Orden de luz al lejano: sale solo por el este (ruta BFS). */
+    clear_tx(&fake);
+    CHECK(tacmag_master_light(&master, 102, 255, 0, 0, 200));
+    CHECK(tx_has(&fake, TACMAG_SIDE_EAST, TACMAG_MSG_LIGHT, 102));
+    CHECK(!tx_has(&fake, TACMAG_SIDE_NORTH, TACMAG_MSG_LIGHT, 102));
+    CHECK(!tx_has(&fake, TACMAG_SIDE_SOUTH, TACMAG_MSG_LIGHT, 102));
+
+    /* Orden a un módulo no-pantalla o desconocido: rechazada. */
+    CHECK(!tacmag_master_light(&master, 200, 255, 0, 0, 200));
+    CHECK(!tacmag_master_light(&master, 999, 255, 0, 0, 200));
+
+    /* Orden al propio maestro: local, sin cable. */
+    clear_tx(&fake);
+    CHECK(tacmag_master_pattern(&master, 100, TACMAG_PATTERN_WARM, 255));
+    CHECK(fake.local_orders == 1);
+    CHECK(fake.tx_len[TACMAG_SIDE_EAST] == 0);
+
+    /* Sin USB y con una batería al 20 % para 3 píxeles: límite
+     * recortado por nivel bajo; POWER lo actualiza. */
+    len = tacmag_payload_power(payload, 5000, 20);
+    inject(&master, TACMAG_SIDE_NORTH, TACMAG_MSG_POWER, 200, 100,
+           payload, (uint8_t)len);
+    CHECK(tacmag_master_power_level(&master) == 20);
+    tacmag_master_set_usb_powered(&master, false);
+    CHECK(master.brightness_limit < 255);
+    CHECK(master.brightness_limit >= 24);
+    tacmag_master_set_usb_powered(&master, true);
+    CHECK(master.brightness_limit == 255);
+
+    /* Quitar el píxel lejano por NEIGHBOR: la forma se encoge. */
+    inject_neighbor(&master, 101, TACMAG_SIDE_EAST, false, 102);
+    tacmag_master_shape(&master, &shape);
+    CHECK(shape.count == 2 && shape.width == 2);
+
+    /* Expiración: sin noticias durante el timeout, los nodos salen
+     * y se avisa de la forma; el maestro queda solo. */
+    fake.now += TACMAG_MASTER_NODE_TIMEOUT_MS + 1000;
+    tacmag_master_tick(&master);
+    tacmag_master_shape(&master, &shape);
+    CHECK(shape.count == 1);
+    CHECK(fake.shape_events >= 1);
+    CHECK(!tacmag_master_has_capability(&master, TACMAG_CAP_SOUND));
+
+    /* Toque local del maestro. */
+    tacmag_master_local_touch(&master, true, 0);
+    CHECK(fake.touches == 2 && fake.last_touch_id == 100);
+
+    printf("test_master: %d checks, %d fallos\n", checks, failures);
+    return failures ? 1 : 0;
+}

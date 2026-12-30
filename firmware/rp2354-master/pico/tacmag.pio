@@ -1,0 +1,64 @@
+; TacMag maestro RP2354/Pico 2 — programas PIO.
+;
+; Enlaces a vecinos: un hilo por lado, semiduplex open-drain,
+; reposo en alto con pull-up, 8N1 (docs/protocolo-v0.md).
+;  - RX: 4 state machines en PIO0 (una por lado).
+;  - TX: 4 state machines en PIO1 (una por lado). El pin lleva la
+;    funcion PIO1 (es quien lo puede tirar a masa); la entrada del
+;    pad esta siempre conectada, asi que PIO0 puede leerlo aunque
+;    la funcion seleccionada sea PIO1 (datasheet RP2350, GPIO:
+;    "the input is always connected"). A validar en placa.
+;  - LED WS2812 local: 1 state machine en PIO2.
+; Ambos programas UART corren a 8 ciclos por bit
+; (clkdiv = reloj_sistema / (baud * 8)).
+
+.program tacmag_uart_rx
+; Espera el bit de start, muestrea 8 bits en su centro y comprueba
+; el bit de stop. Autopush de 8 bits: el byte queda en los 8 bits
+; altos de la palabra del FIFO RX. Si el stop llega en bajo
+; (colision/ruido), espera a que la linea vuelva a alto y se
+; resincroniza; el parser COBS descarta la trama corrupta.
+.wrap_target
+    wait 0 pin 0            ; bit de start
+    set x, 7          [10]  ; 1,5 bits hasta el centro del bit 0
+bitloop:
+    in pins, 1              ; muestrea el bit
+    jmp x-- bitloop   [6]   ; 8 ciclos por bit en total
+    jmp pin good_stop       ; bit de stop en alto: byte bueno
+    wait 1 pin 0            ; framing error: resincronizar
+good_stop:
+    nop                     ; (pioasm exige instruccion tras la etiqueta)
+.wrap
+
+.program tacmag_uart_tx_od
+; TX open-drain: el valor de salida del pin es siempre 0; lo que
+; se modula es la direccion. pindir=1 tira la linea a masa (0
+; logico), pindir=0 la suelta y el pull-up la pone en alto (1).
+; Por eso la CPU empuja el byte INVERTIDO (~byte): un bit 1 en el
+; FIFO significa "tirar a masa". El side-set es pindirs: start=1
+; (masa), reposo/stop=0 (suelto). Nunca se fuerza un 1.
+.side_set 1 opt pindirs
+.wrap_target
+    pull block side 0 [7]   ; reposo suelto; stop del byte anterior
+    set x, 7   side 1 [7]   ; bit de start: a masa, 8 ciclos
+bitloop:
+    out pindirs, 1          ; bit (invertido) a la direccion
+    jmp x-- bitloop   [6]   ; 8 ciclos por bit en total
+.wrap
+
+.program tacmag_ws2812
+; WS2812B clasico: 10 ciclos por bit a 800 kHz, dato GRB de 24
+; bits alineado a la izquierda en el FIFO (autopull de 24).
+.side_set 1
+.define public T1 2
+.define public T2 5
+.define public T3 3
+.wrap_target
+bitloop:
+    out x, 1       side 0 [T3 - 1]
+    jmp !x do_zero side 1 [T1 - 1]
+do_one:
+    jmp bitloop    side 1 [T2 - 1]
+do_zero:
+    nop            side 0 [T2 - 1]
+.wrap

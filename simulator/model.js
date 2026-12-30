@@ -8,8 +8,12 @@
  * su reloj local y la información que aprende por gossip de sus vecinos.
  *
  * La alimentación sí es física: una componente solo funciona si contiene
- * al menos un maestro (batería) o un píxel USB. Sin fuente de energía, los
- * esclavos no se encienden, no responden a toques y no envían mensajes.
+ * una fuente (maestro por USB, píxel USB o módulo batería encendido).
+ * Sin fuente de energía, los esclavos no se encienden, no responden a
+ * toques y no envían mensajes. Batería/sonido/radio son módulos de
+ * capacidad: ocupan sitio físico y relevan mensajes, pero no son
+ * celdas de pantalla ni entran en la forma que ve la aplicación
+ * (docs/modulos.md).
  */
 (function (global) {
   'use strict';
@@ -21,7 +25,11 @@
     oeste: { dx: -1, dy: 0, opposite: 'este' }
   };
   const DIRECTION_NAMES = Object.keys(DIRECTIONS);
-  const TYPE_RANK = { esclavo: 1, usb: 2, maestro: 3 };
+  const TYPE_RANK = { esclavo: 1, usb: 2, maestro: 3, bateria: 0, sonido: 0, radio: 0 };
+  const MODULE_TYPES = new Set(['bateria', 'sonido', 'radio']);
+  const POWER_SOURCE_TYPES = new Set(['maestro', 'usb', 'bateria']);
+  function isModuleType(type) { return MODULE_TYPES.has(type); }
+  function isScreenType(type) { return !isModuleType(type); }
   const framework = typeof module !== 'undefined' && module.exports
     ? require('./framework.js')
     : global.TacMagFramework;
@@ -30,8 +38,11 @@
     : global.TacMagApps).apps;
   const TYPE_LABEL = {
     esclavo: 'Esclavo',
-    maestro: 'Maestro (batería/Wi-Fi)',
-    usb: 'Alimentado por USB'
+    maestro: 'Maestro (USB, Lua)',
+    usb: 'Alimentado por USB',
+    bateria: 'Módulo batería (no pantalla)',
+    sonido: 'Módulo sonido (no pantalla)',
+    radio: 'Módulo radio (no pantalla)'
   };
 
   const FONT_3X5 = {
@@ -98,11 +109,12 @@
   class PixelNode {
     constructor({ id, type = 'esclavo', transport, log }) {
       this.id = id;
-      this.type = TYPE_RANK[type] ? type : 'esclavo';
+      this.type = Object.prototype.hasOwnProperty.call(TYPE_RANK, type) ? type : 'esclavo';
+      this.isModule = isModuleType(this.type);
       this.transport = transport;
       this.log = log || function () {};
       this.now = 0;
-      this.powered = this.type !== 'esclavo';
+      this.powered = POWER_SOURCE_TYPES.has(this.type);
       this.ports = {};
       for (const direction of DIRECTION_NAMES) {
         this.ports[direction] = { connected: false, neighborId: null, neighborType: null };
@@ -140,6 +152,7 @@
     }
 
     _rememberSelf(refreshHeartbeat) {
+      if (this.isModule) return; // capacidad, no celda de pantalla
       const old = this.knownNodes.get(this.id);
       this.knownNodes.set(this.id, {
         id: this.id,
@@ -382,6 +395,10 @@
     }
 
     touch() {
+      if (this.isModule) {
+        this.log(`${this.id}: módulo ${this.type}, no es celda táctil de pantalla`);
+        return false;
+      }
       if (!this.powered) {
         this.log(`${this.id}: toque ignorado, sin alimentación`);
         return false;
@@ -554,7 +571,7 @@
       }
       if (Array.isArray(payload.entries)) {
         for (const entry of payload.entries) {
-          if (!entry || entry.id === this.id || !entry.coord) continue;
+          if (!entry || entry.id === this.id || !entry.coord || isModuleType(entry.type)) continue;
           const old = this.knownNodes.get(entry.id);
           if (!old || entry.seq > old.seq ||
               (entry.seq === old.seq && entry.originatedAt > old.originatedAt)) {
@@ -578,6 +595,15 @@
     handleMessage(envelope) {
       const { direction, payload } = envelope;
       if (!payload || !payload.kind) return;
+      if (this.isModule) {
+        // Relevo físico sin estado de pantalla: pasa gossip y
+        // mensajes de aplicación, pero no hola/coordenadas (un
+        // píxel tras un módulo no debe heredar una celda falsa).
+        if (this.powered && (payload.kind === 'gossip' || payload.kind === 'app-message')) {
+          this.sendToNeighbors(payload, direction);
+        }
+        return;
+      }
       if (payload.kind === 'hola') {
         this.handleHello(direction, payload.node);
       } else if (payload.kind === 'coordenadas') {
@@ -618,7 +644,8 @@
     }
 
     bounds() {
-      const entries = Array.from(this.knownNodes.values()).filter((e) => e.coord);
+      const entries = Array.from(this.knownNodes.values())
+        .filter((e) => e.coord && isScreenType(e.type));
       if (!entries.length || !this.coord) return null;
       const xs = entries.map((e) => e.coord.x);
       const ys = entries.map((e) => e.coord.y);
@@ -632,12 +659,17 @@
     }
 
     setExternalOrder(order) {
+      if (this.isModule) return;
       this.externalOrder = order ? clone(order) : null;
       this.externalSince = this.now;
       this.updateLight();
     }
 
     updateLight() {
+      if (this.isModule) {
+        this.light = { on: false, color: '#1f2937', brightness: 0 };
+        return this.light;
+      }
       if (!this.powered) {
         this.light = { on: false, color: '#030712', brightness: 0 };
         return this.light;
@@ -702,6 +734,10 @@
       }
       const due = this.inbox.splice(0, this.inbox.length);
       for (const envelope of due) this.handleMessage(envelope);
+      if (this.isModule) {
+        this.updateLight();
+        return;
+      }
 
       const ready = [];
       this.timers = this.timers.filter((timer) => {
@@ -730,6 +766,7 @@
         id: this.id,
         type: this.type,
         typeLabel: TYPE_LABEL[this.type],
+        isModule: this.isModule,
         powered: this.powered,
         coord: clone(this.coord),
         originId: this.originId,
@@ -786,7 +823,7 @@
             }
           }
         }
-        const powered = component.some((node) => node.type === 'maestro' || node.type === 'usb');
+        const powered = component.some((node) => POWER_SOURCE_TYPES.has(node.type));
         for (const node of component) node.setPowered(powered);
       }
       this.queue = this.queue.filter((message) => {
@@ -926,9 +963,28 @@
         position: this.positionOf(node.id)
       }));
     }
+
+    /* Solo píxeles de pantalla alimentados: lo que ve la app. */
+    screenPixels() {
+      return this.snapshot()
+        .filter((node) => !node.isModule && node.powered)
+        .map((node) => ({
+          id: node.id, x: node.position.x, y: node.position.y, type: node.type
+        }));
+    }
+
+    /* Módulos de capacidad presentes, fuera de la forma. */
+    modules() {
+      return this.snapshot()
+        .filter((node) => node.isModule)
+        .map((node) => ({ id: node.id, type: node.type, powered: node.powered }));
+    }
   }
 
-  const api = { Mesh, PixelNode, DIRECTIONS, TYPE_LABEL, FONT_3X5 };
+  const api = {
+    Mesh, PixelNode, DIRECTIONS, TYPE_LABEL, FONT_3X5,
+    isModuleType, isScreenType
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.PixelesModel = api;
 })(typeof window !== 'undefined' ? window : globalThis);
