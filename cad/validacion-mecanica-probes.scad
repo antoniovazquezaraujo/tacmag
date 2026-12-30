@@ -42,6 +42,36 @@ else if (probe == "inter-hembra-hembra")
         rigid_pixel();
         translate([20, 0, 0]) rotate([0, 0, 180]) rigid_pixel();
     }
+else if (probe == "pixel-huecos") rigid_pixel(full = true, holes = true);
+else if (probe == "inter-huecos-ew")
+    // Pareja de huecos asentada a paso 20: solape debe ser 0.
+    intersection() {
+        rigid_pixel(full = true, holes = true);
+        translate([20, 0, 0]) rigid_pixel(full = true, holes = true);
+    }
+else if (probe == "inter-huecos-lift05")
+    // Vecino levantado 0,5 mm con la punta ya retraída por el
+    // chaflán del detente: solape debe ser 0.
+    intersection() {
+        rigid_pixel(full = true, holes = true);
+        translate([20, 0, 0.5])
+            rigid_pixel(full = true, holes = true,
+                        retract = 0.10); // = extract_hole_proud (use no importa variables)
+    }
+else if (probe == "inter-huecos-lift05-sin-retraer")
+    // Lo mismo sin retraer: debe solapar (es el material que el
+    // chaflán convierte en fuerza de retracción).
+    intersection() {
+        rigid_pixel(full = true, holes = true);
+        translate([20, 0, 0.5]) rigid_pixel(full = true, holes = true);
+    }
+else if (probe == "inter-huecos-lift25")
+    intersection() {
+        rigid_pixel(full = true, holes = true);
+        translate([20, 0, 2.5])
+            rigid_pixel(full = true, holes = true,
+                        retract = 0.10); // = extract_hole_proud (use no importa variables)
+    }
 else assert(false, str("probe desconocida: ", probe));
 
 echo(str("PROBE ", probe));
