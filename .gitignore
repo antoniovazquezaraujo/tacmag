@@ -1,7 +1,17 @@
 # Dependencias descargables y binarios de test
 tools/lua/
 tools/lua-*.tar.gz
+tools/riscv-gcc/
+tools/ch32v20x-sdk/
+tools/xpack-riscv*.tar.gz
+tools/xpack-riscv*.tar.gz.sha
+tools/pico-sdk/
+tools/arm-gcc/
+tools/arm-gnu-toolchain*.tar.xz
+firmware/ch32v203-node/build/
+firmware/rp2354-master/pico/build/
 firmware/**/test_*
 firmware/**/demo_mesh_sim
 firmware/**/lua_binding.o
 !firmware/**/tests/
+firmware/ch32v203-node/ch32/build/
