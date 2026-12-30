@@ -2,68 +2,133 @@
 
 > *Tactile + magnetic*: píxeles magnéticos táctiles y programables.
 
-Una red flexible de bloques LED táctiles de aproximadamente 2×2 cm que se unen magnéticamente en las formas y tamaños que desee el usuario. Cada bloque es a la vez un píxel luminoso, una superficie táctil y un nodo de una red programable.
+TacMag es una red de bloques LED táctiles de unos 2×2 cm que se unen
+magnéticamente en la forma que quieras: una línea, un panel, una letra o un
+objeto. Cada bloque es a la vez un píxel luminoso, una superficie táctil y un
+nodo de una red programable, así que las mismas piezas sirven para construir
+un intermitente de bicicleta, un panel de letras, un juego, un instrumento o
+una lamparita inteligente de un solo píxel.
 
-La idea no es fabricar un único aparato, sino un pequeño ordenador tangible con el que construir aplicaciones distintas reutilizando las mismas piezas:
-
-- Un intermitente para bicicleta hecho con dos o tres píxeles.
-- Un sistema de comunicación con letras desplazándose.
-- Una alarma.
-- Un instrumento musical.
-- Un adorno o superficie luminosa reactiva.
-- Juegos e interfaces que cambian según la forma construida.
-
-Tocar un píxel puede encender otro, propagar una señal a los vecinos o ejecutar un programa.
+*In short: TacMag is a set of ~2×2 cm magnetic, touch-sensitive LED pixels
+that snap together into any shape and form a programmable network. A master
+pixel runs Lua applications; slave pixels report touches and show light;
+battery, radio and sound are detachable modules. Software prototype
+validated, hardware not built yet.*
 
 ## Estado
 
-Fase de concepto y documentación, con una **primera versión funcional del
-simulador** en [`simulator/`](simulator/README.md). Todavía no hay hardware
-construido ni decisiones cerradas de implementación.
+**Prototipo de software validado; hardware todavía sin construir.**
 
-El simulador es una aplicación web autocontenida (sin dependencias): se abre
-`simulator/index.html` en el navegador. Cada píxel virtual es un nodo
-independiente que solo se comunica con sus vecinos mediante mensajes. Incluye
-rejilla editable, añadir/retirar píxeles durante la ejecución, toques, tipos
-esclavo/maestro/USB y cinco aplicaciones de ejemplo: Intermitente, Onda
-táctil, Letras desplazándose, Tres en raya y Un píxel. Una componente sin maestro/USB
-permanece apagada; en el diseño actual, sin USB ni batería encendida también. El modelo tiene pruebas automatizadas en
-`simulator/tests/model.test.js` (`node --test tests/model.test.js` desde
-`simulator/`).
+- Simulador web funcional, con aplicaciones de ejemplo (Intermitente, Onda
+  táctil, Letras, Tres en raya y Un píxel/IntelliLamp).
+- Firmware de maestro y esclavo escrito y compilado para sus chips reales
+  (RP2354/Pico 2 y CH32V203), sin warnings.
+- Validación por software extensa: protocolo y malla con inyección de fallos
+  y fuzzing, sandbox Lua con límites, modelo eléctrico y CAD renderizado y
+  comprobado en OpenSCAD. Informe en
+  [docs/validacion-software.md](docs/validacion-software.md).
+- **Pendiente de hardware:** no se ha comprado ni montado nada todavía. El
+  tacto tras el difusor, los contactos magnéticos, el consumo real y la
+  fuerza de los imanes solo se podrán confirmar con placas reales.
 
-## Documentación
+Las cifras de autonomía y consumo que aparecen en la documentación son
+estimaciones de modelo, no mediciones.
+
+## Arquitectura
+
+- **Maestro (RP2354):** se alimenta por USB, ejecuta la aplicación en
+  **Lua** (con sandbox y límites de memoria e instrucciones) y mantiene el
+  estado global: forma de la malla, turnos, puntuación, texto. Las
+  aplicaciones se escriben contra la API `tacmag` — pensada para que las
+  genere un LLM a partir de una descripción en lenguaje natural — y el
+  maestro envía órdenes de luz a los píxeles y recibe sus toques.
+- **Esclavos (CH32V203):** firmware fijo y común, sin Lua. Detectan el toque
+  (TouchKey integrado), encienden su LED RGB, hablan con sus cuatro vecinos
+  y reenvían mensajes. Duermen entre eventos para ahorrar batería.
+- **Módulos externos** (no ocupan celda de pantalla):
+  - **Batería:** módulo solo-batería, desmontable; se pueden conectar varias
+    a la vez y repartirlas por el perímetro. El formato estándar propuesto
+    es **2×1** (650 mAh), con USB-C de carga y botón táctil de pulsación
+    larga para encender/apagar el sistema.
+  - **Radio:** Bluetooth/Wi-Fi opcional, para conectar con el móvil u otro
+    TacMag.
+  - **Sonido:** anuncia su capacidad al maestro; la aplicación lo usa si
+    está y sigue sin él si no.
+- **Energía:** sin USB ni batería encendida, un fragmento de malla permanece
+  apagado: no se enciende ni responde a toques. Un píxel solo ya sirve como
+  lamparita/interruptor táctil si es el maestro (con batería si va suelto).
+- **Mecánica:** primera versión rígida macho/hembra (norte/oeste macho,
+  este/sur hembra, orientación fija) para probar la idea; la versión con
+  bisagra que gira 90° vendrá después. Contactos por borde:
+  `+ GND D GND +`.
+
+Detalle en [docs/arquitectura-v1.md](docs/arquitectura-v1.md),
+[docs/modulos.md](docs/modulos.md) y
+[docs/microcontroladores.md](docs/microcontroladores.md).
+
+## Probar el simulador
+
+Sin instalar nada: abre [`simulator/index.html`](simulator/index.html) en el
+navegador. Es una aplicación web autocontenida, sin dependencias ni servidor.
+
+En el simulador puedes tocar píxeles, añadir y retirar piezas durante la
+ejecución, probar las escenas preparadas (tres píxeles, rejilla 5×5, panel
+de letras, tres en raya 3×3, un solo píxel) y ver qué sabe cada píxel. Una
+componente sin energía permanece apagada, como en el diseño real.
+
+También hay una vista 3D interactiva en `3d/index.html` y el CAD paramétrico
+en `cad/tacmag.scad` (OpenSCAD).
+
+Tests del simulador (con Node):
+
+```bash
+node --test simulator/tests/
+```
+
+## Estructura del repositorio
+
+```text
+simulator/   Simulador web, runtime coordinado y ejemplos Lua
+firmware/    Maestro RP2354, esclavo CH32V203, protocolo común,
+             emulador de malla en PC, arnés Lua en host y robustez
+docs/        Concepto, arquitectura, módulos, protocolo, validación,
+             presupuesto y estado del proyecto
+cad/         Modelo OpenSCAD de las carcasas (rígida, bisagra, módulos)
+3d/          Vista 3D web interactiva
+sim/         Modelo eléctrico/de potencia ejecutable
+scripts/     Verificadores (p. ej. pinmux)
+```
+
+Documentos para empezar:
 
 - [Concepto](docs/concepto.md)
-- [Arquitectura y organización de la red](docs/arquitectura.md)
-- [Hardware y contactos](docs/hardware.md)
-- [Comunicación eléctrica entre píxeles](docs/comunicacion-electrica.md)
-- [Aplicaciones posibles](docs/aplicaciones.md)
-- [Preguntas abiertas](docs/preguntas-abiertas.md)
-- [Simulador](docs/simulador.md) y [cómo abrirlo](simulator/README.md)
-- [Modelo de programación propuesto](docs/programacion.md)
-- [Framework para aplicaciones](docs/framework.md)
-- [API](docs/api.md) y [propuesta de API pública v0](docs/api-v0.md)
-- [Antecedente: Boxes (2014)](docs/antecedente-boxes.md)
-- [TacMag v0 — especificación inicial](docs/tacmag-v0.md)
-- [Software de cada píxel](docs/software-pixeles.md)
-- [Modelo de ejecución: coordinador y píxeles](docs/modelo-ejecucion.md)
-- [Bytecode y aplicaciones generadas por LLM](docs/bytecode.md)
 - [Arquitectura v1: maestro Lua y esclavos fijos](docs/arquitectura-v1.md)
-- [Microcontroladores: ESP32-C3 para maestro y esclavos](docs/microcontroladores.md)
-- [Presupuesto del prototipo físico](docs/presupuesto-prototipo.md)
+- [Módulos: batería, sonido y radio](docs/modulos.md)
 - [Protocolo binario v0 entre píxeles](docs/protocolo-v0.md)
-- [Prototipo físico: pines, cableado y plan de pruebas](docs/prototipo-fisico.md)
-- [Firmware de nodo ESP32-C3](firmware/README.md)
-- [Módulos: píxeles, batería, sonido y radio](docs/modulos.md)
-- [Peso y mecánica: estimaciones y límites](docs/peso-y-mecanica.md)
-- Vista 3D web interactiva: `3d/index.html` (abrir en el navegador)
-- CAD paramétrico inicial: `cad/tacmag.scad` (OpenSCAD; variantes
-  esclavo/maestro/USB/batería/sonido/radio, vista explotada, 3×3 y módulos)
+- [Validación por software](docs/validacion-software.md)
+- [LEDs y consumo](docs/leds.md)
+- [Peso y mecánica](docs/peso-y-mecanica.md)
+- [Presupuesto del prototipo físico](docs/presupuesto-prototipo.md)
+- [Antecedente: Boxes (2014)](docs/antecedente-boxes.md)
 
-## Principios iniciales
+## Desarrollo
 
-1. **La forma es parte del programa.** La aplicación depende de cómo se unen los píxeles, no solo del software cargado.
-2. **Reconfiguración en caliente.** Se pueden añadir o retirar píxeles durante la ejecución y la malla debe reorganizarse.
-3. **Pocos módulos especiales.** La mayoría de píxeles deben ser finos, sencillos y baratos; batería (externa, solo-batería, varias a la vez, con USB-C de carga y botón táctil de pulsación larga) y radio Bluetooth/Wi-Fi son módulos externos opcionales, no incluidos de fábrica. El maestro va por USB/corriente; sin USB ni batería encendida, apagado.
-4. **Sin orientación obligatoria.** Un píxel debería poder conectarse girado sin que el usuario tenga que preocuparse por la polaridad o el orden de los contactos.
-5. **Flexibilidad física.** Sería deseable que las uniones mantuvieran el contacto eléctrico permitiendo doblar o plegar la malla.
+Flujo en [CONTRIBUTING.md](CONTRIBUTING.md), en resumen:
+
+- `main` es la rama estable y protegida: solo entra por PR desde `develop`.
+- `develop` es la rama de integración.
+- El trabajo se hace en ramas cortas (`dev/<tema>`, `fix/<problema>`) desde
+  `develop` y entra por PR, con los tests en verde y revisión cruzada de
+  quien no la escribió.
+
+## Licencia
+
+Copyright © 2026 Antonio Vázquez Araujo.
+
+TacMag usa dos licencias, según el tipo de material:
+
+- **Software y documentación** (firmware, simulador, herramientas y textos):
+  [Apache License 2.0](LICENSE).
+- **Diseños de hardware** (CAD, carcasas, PCB y demás materiales de diseño
+  físico): [CERN Open Hardware Licence Version 2 - Permissive
+  (CERN-OHL-P)](LICENSE-HARDWARE).
