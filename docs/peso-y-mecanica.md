@@ -398,6 +398,20 @@ bolsillos o aceptar Ø4×2 N52 (5,4–6,6 N estimados) como compromiso.
 La fuerza real, la holgura imprimible y la resistencia de contacto
 siguen exigiendo impresión y medición.
 
+## Solape de imanes: verificado (2026-12-30)
+
+Otra revisión reportó 23,03 mm³ de solapamiento de imanes. Medido
+con OpenSCAD (intersección de la pareja a paso 20 y volumen del
+3×3 extraíble con el centro levantado): **entre piezas el solape
+es 0** en la variante rígida y en la extraíble vigente; el volumen
+del conjunto es exactamente N× el de un píxel. Lo que sí existía
+era solape *interno del modelo*: imán y placa de acero iban
+embutidos en el sólido de la carcasa sin bolsillo recortado (y en
+la maqueta simétrica antigua `esclavo`/`3x3`, imanes contra borde
+de PCB, ya documentado como maqueta visual en
+`validacion-mecanica.md`). Corregido recortando bolsillos de imán
+Ø4+0,3 y de acero en D+0,2 en `rigid_pixel`.
+
 ## Extracción de un píxel central (2026-12-30)
 
 Problema detectado por Antonio: en una malla grande, ¿cambiar un píxel

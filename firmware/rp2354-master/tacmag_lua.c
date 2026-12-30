@@ -880,6 +880,8 @@ static void cb_touch(void *ctx, const tacmag_master_node_t *pixel,
         if (slot < TACMAG_MASTER_MAX_NODES) {
             app->pressed[slot].id = pixel->id;
             app->pressed[slot].start_ms = now;
+            app->pressed[slot].x = pixel->x;
+            app->pressed[slot].y = pixel->y;
             app->pressed[slot].long_fired = false;
         }
         call_pixel_handler(app, &app->touch_ref, &app->touch_strikes,
@@ -931,6 +933,41 @@ static void cb_shape(void *ctx, const tacmag_shape_t *shape)
 {
     tacmag_lua_app_t *app = (tacmag_lua_app_t *)ctx;
     int result;
+    unsigned i;
+    /* Un píxel retirado (o en un fragmento cortado) con el dedo
+     * puesto nunca mandará su soltar: sintetizar on_release aquí o
+     * la app se queda con el dedo bloqueado (p. ej. el pincel de
+     * dibujo pintando para siempre) y el toque largo fantasma. */
+    for (i = 0; i < TACMAG_MASTER_MAX_NODES; i++) {
+        uint32_t id = app->pressed[i].id;
+        const tacmag_master_node_t *node = NULL;
+        unsigned n;
+        if (!id)
+            continue;
+        for (n = 0; n < TACMAG_MASTER_MAX_NODES; n++) {
+            const tacmag_master_node_t *cand = &app->master->nodes[n];
+            if (cand->used && cand->id == id && cand->has_coord) {
+                node = cand;
+                break;
+            }
+        }
+        if (node)
+            continue;
+        {
+            tacmag_master_node_t gone;
+            uint32_t now = app->master->hal.now_ms(app->master->hal.ctx);
+            memset(&gone, 0, sizeof(gone));
+            gone.used = true;
+            gone.id = id;
+            gone.has_coord = true;
+            gone.x = app->pressed[i].x;
+            gone.y = app->pressed[i].y;
+            app->pressed[i].id = 0;
+            call_pixel_handler(app, &app->release_ref,
+                               &app->release_strikes, "on_release",
+                               &gone, true, now - app->pressed[i].start_ms);
+        }
+    }
     if (app->shape_ref == LUA_NOREF)
         return;
     if (!event_reserve_ok(app))

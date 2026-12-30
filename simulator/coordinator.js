@@ -179,7 +179,22 @@
     return {
       tacmag,
       setPixels(nextPixels) {
+        const previous = new Map(pixels.map((pixel) => [pixel.id, pixel]));
         pixels = (nextPixels || []).map((pixel) => ({ ...pixel }));
+        // Un píxel retirado con el dedo puesto nunca mandará su
+        // soltar: sintetizarlo aquí o la app se queda con el dedo
+        // (y p. ej. el pincel de dibujo) bloqueado para siempre.
+        const present = new Set(pixels.map((pixel) => pixel.id));
+        for (const [id, entry] of [...pressed]) {
+          if (present.has(id)) continue;
+          pressed.delete(id);
+          const pixel = previous.get(id);
+          if (pixel) {
+            for (const fn of handlers.release) {
+              fn({ ...pixel }, nowMs - entry.startMs);
+            }
+          }
+        }
         const currentShape = shape();
         for (const fn of handlers.shape) fn(currentShape);
       },

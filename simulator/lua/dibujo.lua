@@ -9,6 +9,12 @@ local palette = { nil, "#22d3ee", "#f472b6", "#4ade80", "#f59e0b" }
 local canvas = {} -- clave "x,y" -> índice de paleta
 local held = {}   -- id de píxel -> true mientras el dedo está puesto
 local brush = 2   -- índice de paleta del pincel (cian)
+-- Al deslizar, el sensor anterior puede soltar un instante antes
+-- de que pulse el siguiente (o al revés, según umbrales): un toque
+-- en otro píxel justo tras soltar cuenta como deslizamiento, no
+-- como toque nuevo que cicla el color.
+local last_release_id, last_release_ms = nil, -1000
+local SLIDE_GRACE_MS = 150
 
 local function render()
   for _, pixel in ipairs(tacmag.pixels()) do
@@ -27,7 +33,10 @@ end
 
 tacmag.on_touch(function(pixel)
   local key = pixel.x .. "," .. pixel.y
-  if any_held_except(pixel.id) then
+  local sliding = any_held_except(pixel.id)
+    or (last_release_id ~= nil and last_release_id ~= pixel.id
+        and tacmag.now_ms() - last_release_ms <= SLIDE_GRACE_MS)
+  if sliding then
     -- El dedo viene deslizando desde otro píxel: pintar, no ciclar.
     canvas[key] = brush
   else
@@ -40,6 +49,7 @@ end)
 
 tacmag.on_release(function(pixel)
   held[pixel.id] = nil
+  last_release_id, last_release_ms = pixel.id, tacmag.now_ms()
 end)
 
 tacmag.on_long_touch(function()

@@ -211,24 +211,72 @@ int main(void)
     CHECK(r > g && r > 40);
     tacmag_lua_host_destroy(&host);
 
-    /* --- Dibujo 3x3: toque cicla color y vuelve a apagado --- */
+    /* --- Dibujo 3x3: cicla, desliza pintando, largo borra --- */
     grid(&host, 3, 3, 1, 1);
     CHECK(tacmag_lua_host_load_file(&host, "../../simulator/lua/dibujo.lua"));
     tacmag_lua_host_step(&host, 300);
     touch_at(&host, 0, 0, 1, 1);
-    tacmag_lua_host_step(&host, 300);
+    tacmag_lua_host_step(&host, 200);
     led_at(&host, 0, 0, 1, 1, &r, &g, &b);
     CHECK(g > r); /* cian */
+    tacmag_lua_host_release(&host, id_at(0, 0));
+    tacmag_lua_host_step(&host, 200);
     touch_at(&host, 0, 0, 1, 1);
-    tacmag_lua_host_step(&host, 300);
+    tacmag_lua_host_step(&host, 120);
     led_at(&host, 0, 0, 1, 1, &r, &g, &b);
-    CHECK(r > g); /* rosa */
-    touch_at(&host, 2, 2, 1, 1);
-    tacmag_lua_host_step(&host, 300);
-    led_at(&host, 2, 2, 1, 1, &r, &g, &b);
-    CHECK(g > r); /* otra celda, independiente */
+    CHECK(r > g); /* rosa: segundo toque cicla */
+    /* Deslizar sin soltar (antes de los 600 ms de toque largo):
+     * pinta rosa (pincel) en la fila. */
+    touch_at(&host, 1, 0, 1, 1);
+    tacmag_lua_host_step(&host, 120);
+    touch_at(&host, 2, 0, 1, 1);
+    tacmag_lua_host_step(&host, 200);
+    led_at(&host, 1, 0, 1, 1, &r, &g, &b);
+    CHECK(r > g); /* pintada rosa, no cian: no cicló */
+    led_at(&host, 2, 0, 1, 1, &r, &g, &b);
+    CHECK(r > g);
+    tacmag_lua_host_release(&host, id_at(0, 0));
+    tacmag_lua_host_release(&host, id_at(1, 0));
+    tacmag_lua_host_step(&host, 200);
+    /* (2,0) sigue pulsado: a los 600 ms, toque largo borra todo. */
+    tacmag_lua_host_step(&host, 700);
     led_at(&host, 0, 0, 1, 1, &r, &g, &b);
-    CHECK(r > g); /* la primera conserva su color */
+    CHECK(r < 40 && g < 40);
+    led_at(&host, 2, 0, 1, 1, &r, &g, &b);
+    CHECK(r < 40 && g < 40);
+    tacmag_lua_host_release(&host, id_at(2, 0));
+    tacmag_lua_host_step(&host, 100);
+    tacmag_lua_host_destroy(&host);
+
+    /* Dibujo, orden real de deslizamiento: el sensor anterior
+     * suelta ANTES de que pulse el siguiente. Debe pintar con el
+     * pincel (rosa), no ciclar a cian. Y retirar un píxel pulsado
+     * no deja el pincel bloqueado: el siguiente toque cicla. */
+    grid(&host, 3, 3, 1, 1);
+    CHECK(tacmag_lua_host_load_file(&host, "../../simulator/lua/dibujo.lua"));
+    tacmag_lua_host_step(&host, 300);
+    touch_at(&host, 0, 0, 1, 1);
+    tacmag_lua_host_step(&host, 150);
+    tacmag_lua_host_release(&host, id_at(0, 0));
+    tacmag_lua_host_step(&host, 400); /* toque separado: cicla a rosa */
+    touch_at(&host, 0, 0, 1, 1);
+    tacmag_lua_host_step(&host, 150);
+    tacmag_lua_host_release(&host, id_at(0, 0)); /* suelta... */
+    tacmag_lua_host_step(&host, 30);
+    touch_at(&host, 1, 0, 1, 1);                /* ...y pulsa el vecino */
+    tacmag_lua_host_step(&host, 200);
+    led_at(&host, 1, 0, 1, 1, &r, &g, &b);
+    CHECK(r > g); /* rosa pincel, no cian ciclado */
+    /* Retirar (1,0) con el dedo puesto: sin release real. Tras la
+     * expiración, tocar (2,0) debe ciclar (cian), no pintar rosa. */
+    tacmag_lua_host_remove(&host, id_at(1, 0));
+    tacmag_lua_host_step(&host, 8000);
+    touch_at(&host, 2, 0, 1, 1);
+    tacmag_lua_host_step(&host, 300);
+    led_at(&host, 2, 0, 1, 1, &r, &g, &b);
+    CHECK(g > r); /* cian: cicló, pincel no bloqueado */
+    tacmag_lua_host_release(&host, id_at(2, 0));
+    tacmag_lua_host_step(&host, 100);
     tacmag_lua_host_destroy(&host);
 
     /* --- Simon 2x2: repetir bien crece; fallar pone todo rojo --- */

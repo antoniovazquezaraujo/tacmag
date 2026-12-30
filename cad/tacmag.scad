@@ -705,6 +705,33 @@ module rigid_pixel(center = false, full = false) {
         rounded_plate(pixel_size, pixel_size, slave_h, rigid_corner_r);
         rigid_female_cut_east(full);                    // este hembra
         rotate([0, 0, -90]) rigid_female_cut_east(full); // sur hembra
+        // Bolsillos de imán (oeste/norte) y de acero en D
+        // (este/sur): sin ellos el imán quedaba embutido en el
+        // sólido de la carcasa (solape interno del modelo, no
+        // entre piezas: la intersección pareja a paso 20 es 0).
+        for (a = [0, -90]) rotate([0, 0, a])
+            for (y = [-rigid_magnet_off, rigid_magnet_off])
+                translate([-pixel_size/2 - eps, y, rigid_rib_z])
+                    rotate([0, 90, 0])
+                        cylinder(h = rigid_magnet_t + eps,
+                                 d = rigid_magnet_d
+                                     + 2*rigid_magnet_pocket_clear);
+        for (a = [0, -90]) rotate([0, 0, a])
+            for (sgn = [-1, 1])
+                intersection() {
+                    translate([pixel_size/2 - rigid_steel_t, sgn * rigid_magnet_off,
+                               rigid_rib_z])
+                        rotate([0, 90, 0])
+                            cylinder(h = rigid_steel_t + eps,
+                                     d = rigid_steel_d
+                                         + 2*rigid_steel_pocket_clear);
+                    translate([pixel_size/2 - rigid_steel_t - eps,
+                               sgn > 0 ? rigid_steel_chord : -pixel_size/2,
+                               rigid_rib_z - rigid_steel_d/2])
+                        cube([rigid_steel_t + 2*eps,
+                              pixel_size/2 - rigid_steel_chord,
+                              rigid_steel_d]);
+                }
     }
     color([1.0, 0.97, 0.88, 0.85])
         translate([0, 0, slave_h - 0.28])
