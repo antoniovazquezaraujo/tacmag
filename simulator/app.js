@@ -196,8 +196,14 @@ function simonMeshIsSuitable() {
   if (pixels.length < 4) return false;
   const xs = pixels.map((p) => p.x);
   const ys = pixels.map((p) => p.y);
-  return Math.max(...xs) - Math.min(...xs) >= 1 &&
-    Math.max(...ys) - Math.min(...ys) >= 1;
+  const minX = Math.min(...xs); const minY = Math.min(...ys);
+  const width = Math.max(...xs) - minX + 1;
+  const height = Math.max(...ys) - minY + 1;
+  if (width < 2 || height < 2) return false;
+  const seen = new Set(pixels.map((p) =>
+    ((p.x - minX) * 2 >= width ? 1 : 0) +
+    ((p.y - minY) * 2 >= height ? 2 : 0) + 1));
+  return [1, 2, 3, 4].every((q) => seen.has(q));
 }
 
 function setApp(appId) {

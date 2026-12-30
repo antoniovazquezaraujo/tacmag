@@ -59,13 +59,14 @@ extern "C" {
 #define TACMAG_LUA_MAX_LOG_CHARS          240u
 /* Toque largo: on_long_touch dispara una vez por pulsación cuando
  * el dedo lleva este tiempo sin soltar (derivado en el maestro).
- * Solo dispara con señal de vida fresca: el esclavo repite el
- * TOUCH pulsado cada TACMAG_TOUCH_REPEAT_MS (200 ms) mientras el
- * dedo sigue puesto, y el maestro exige un refresco de menos de
- * TACMAG_LUA_TOUCH_FRESH_MS. Retirar el píxel con el dedo puesto
- * corta la repetición (se queda sin energía) mucho antes de que
- * el timeout de vecino (3,5 s) note la desaparición: sin esta
- * guarda, el toque largo fantasma borraba p. ej. el dibujo. */
+ * Solo dispara cuando el propio esclavo confirma haber alcanzado
+ * el umbral: repite el TOUCH pulsado cada TACMAG_TOUCH_REPEAT_MS
+ * (200 ms) con la duración ya pulsada, y el maestro exige una
+ * confirmación >=600 ms además de fresca (<350 ms). La frescura
+ * sola no basta: retirar a los 401 ms dejaba un refresco de
+ * 400 ms que a los 600 ms aún parecía fresco y borraba el dibujo.
+ * Retirar el píxel corta la repetición al quedarse sin energía,
+ * mucho antes de que el timeout de vecino (3,5 s) lo note. */
 #define TACMAG_LUA_LONG_TOUCH_MS          600u
 #define TACMAG_LUA_TOUCH_FRESH_MS         350u
 

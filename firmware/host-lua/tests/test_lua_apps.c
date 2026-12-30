@@ -277,8 +277,11 @@ int main(void)
     tacmag_lua_host_step(&host, 200);
     led_at(&host, 1, 0, 1, 1, &r, &g, &b);
     CHECK(r > g); /* rosa pincel, no cian ciclado */
-    /* Retirar (1,0) con el dedo puesto: sin release real. Tras la
+    /* Retirar (1,0) con el dedo puesto tras 450 ms: el esclavo
+     * confirmó 400 ms y ese refresco aún es fresco a los 600 ms,
+     * pero nunca confirmó el umbral: no debe borrar. Tras la
      * expiración, tocar (2,0) debe ciclar (cian), no pintar rosa. */
+    tacmag_lua_host_step(&host, 250);
     tacmag_lua_host_remove(&host, id_at(1, 0));
     tacmag_lua_host_step(&host, 8000);
     /* Retirar pulsado NO es un toque largo: lo pintado se conserva. */
@@ -351,8 +354,44 @@ int main(void)
         tacmag_lua_host_step(&host, 200);
         led_at(&host, 1, 1, 0, 0, &r, &g, &b);
         CHECK(r > g && r > 40); /* fallo al soltar: todo rojo */
+        /* Reiniciar durante el rojo no debe tapar la primera
+         * jugada: el toque se ignora hasta que acabe la animación. */
+        touch_at(&host, 0, 0, 0, 0);
+        tacmag_lua_host_release(&host, MASTER);
+        tacmag_lua_host_step(&host, 200);
+        led_at(&host, 1, 1, 0, 0, &r, &g, &b);
+        CHECK(r > g && r > 40); /* sigue rojo, sin partida nueva */
         tacmag_lua_host_step(&host, 800);
         CHECK(simon_flash(&host) == 0); /* y vuelta a negro, no fijo */
+        touch_at(&host, 0, 0, 0, 0); /* ahora sí reinicia */
+        tacmag_lua_host_release(&host, MASTER);
+        CHECK(simon_wait_flash(&host) >= 1); /* primera jugada visible */
+    }
+    tacmag_lua_host_destroy(&host);
+
+    /* --- Simon forma en L: falta un cuadrante, no empieza --- */
+    tacmag_lua_host_init(&host);
+    CHECK(tacmag_lua_host_add_master(&host, 0, 0, MASTER));
+    CHECK(tacmag_lua_host_add_slave(&host, 1, 0, id_at(1, 0)));
+    CHECK(tacmag_lua_host_add_slave(&host, 2, 0, id_at(2, 0)));
+    CHECK(tacmag_lua_host_add_slave(&host, 0, 1, id_at(0, 1)));
+    tacmag_lua_host_step(&host, 1600);
+    CHECK(tacmag_lua_host_load_file(&host, "../../simulator/lua/simon.lua"));
+    tacmag_lua_host_step(&host, 300);
+    touch_at(&host, 0, 0, 0, 0); /* intento de empezar */
+    tacmag_lua_host_release(&host, MASTER);
+    {
+        /* Si empezara, solo destellaría un cuadrante y luego input
+         * en negro; en atracción sigue rotando por varios. */
+        int seen[5] = {0, 0, 0, 0, 0};
+        int i, distinct = 0, q;
+        for (i = 0; i < 40; i++) {
+            q = simon_flash(&host);
+            if (q >= 1 && q <= 4) seen[q] = 1;
+            tacmag_lua_host_step(&host, 100);
+        }
+        for (q = 1; q <= 4; q++) distinct += seen[q];
+        CHECK(distinct >= 3); /* sigue en atracción, sin partida */
     }
     tacmag_lua_host_destroy(&host);
 

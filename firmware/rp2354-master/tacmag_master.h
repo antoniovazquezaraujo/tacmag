@@ -90,9 +90,11 @@ typedef struct {
     /* Dedo puesto y última señal de vida: el esclavo repite el
      * TOUCH pulsado cada 200 ms; el callback on_touch solo se
      * llama en transiciones, la repetición solo refresca esto.
-     * El toque largo exige refresco fresco (ver tacmag_lua.h). */
+     * El toque largo exige que el esclavo confirme la duración
+     * umbral, no solo un refresco fresco (ver tacmag_lua.h). */
     bool touch_pressed;
     uint32_t last_touch_refresh_ms;
+    uint16_t last_touch_held_ms; /* duración confirmada por esclavo */
     uint16_t last_touch_seq;   /* última trama TOUCH aceptada */
     bool last_touch_seq_valid;
     uint8_t touch_boot_epoch;  /* época del esclavo en curso */

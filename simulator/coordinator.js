@@ -26,7 +26,7 @@
     // con un refresco fresco. Aquí repetir = llamar touch() otra
     // vez con el mismo id (la UI lo hace mientras el ratón sigue).
     const TOUCH_FRESH_MS = 350;
-    const pressed = new Map(); // id -> {startMs, lastRefreshMs, longFired}
+    const pressed = new Map(); // id -> {startMs, lastRefreshMs, confirmedHeldMs, longFired}
     const timers = [];
     let timerSeq = 0;
 
@@ -207,7 +207,7 @@
         const pixel = pixels.find((p) => p.id === pixelId);
         if (!pixel) return false;
         pressed.set(pixelId, { startMs: nowMs, lastRefreshMs: nowMs,
-                               longFired: false });
+                               confirmedHeldMs: 0, longFired: false });
         for (const fn of handlers.touch) fn({ ...pixel });
         return true;
       },
@@ -217,6 +217,7 @@
         const entry = pressed.get(pixelId);
         if (!entry) return false;
         entry.lastRefreshMs = nowMs;
+        entry.confirmedHeldMs = nowMs - entry.startMs;
         return true;
       },
       release(pixelId) {
@@ -250,8 +251,11 @@
         // Toque largo derivado: dispara con el dedo aún puesto.
         for (const [id, entry] of pressed) {
           if (entry.longFired || nowMs - entry.startMs < LONG_TOUCH_MS) continue;
-          // Sin refresco fresco no hay toque largo: la pieza pudo
-          // retirarse con el dedo puesto (borrado fantasma).
+          // Sin confirmación del esclavo de >=600 ms no hay toque
+          // largo: un refresco de 400 ms sigue fresco a los 600 ms
+          // aunque la pieza se retirara a los 401 ms (borrado
+          // fantasma). La frescura sola no basta.
+          if (entry.confirmedHeldMs < LONG_TOUCH_MS) continue;
           if (nowMs - entry.lastRefreshMs > TOUCH_FRESH_MS) continue;
           entry.longFired = true;
           const pixel = pixels.find((p) => p.id === id);

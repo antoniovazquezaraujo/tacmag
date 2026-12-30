@@ -296,6 +296,13 @@
       const { x, y } = localXY(tacmag, pixel);
       return (x * 2 >= s.width ? 1 : 0) + (y * 2 >= s.height ? 2 : 0) + 1;
     }
+    // Los cuatro cuadrantes deben tener al menos un píxel: con una
+    // forma en L (3 arriba + 1) la secuencia podría pedir el
+    // cuadrante que físicamente no existe.
+    function quadrantsComplete() {
+      const seen = new Set(tacmag.pixels().map(quadrant));
+      return [1, 2, 3, 4].every((q) => seen.has(q));
+    }
     function render(flash) {
       for (const pixel of tacmag.pixels()) {
         const q = quadrant(pixel);
@@ -327,6 +334,7 @@
     });
     tacmag.on_touch((pixel) => {
       if (phase === 'idle' || phase === 'over') {
+        if (failFlash || !quadrantsComplete()) return;
         sequence = [tacmag.random(1, 4)];
         startPlayback();
         return;
@@ -346,16 +354,27 @@
       if (held.size > 0) { render(null); return; }
       if (pending === 'over') {
         pending = null; phase = 'over'; failFlash = true; render(null);
-        tacmag.after(600, () => { failFlash = false; render(null); });
+        tacmag.after(600, () => {
+          failFlash = false;
+          if (phase === 'over') render(null);
+        });
       } else if (pending === 'next') {
         pending = null;
         sequence.push(tacmag.random(1, 4));
         phase = 'playback'; playIndex = -1; showing = true; render(null);
       } else render(null);
     });
-    tacmag.on_shape(() => render(phase === 'idle' && attractOn ? attract : null));
+    tacmag.on_shape(() => {
+      if (!quadrantsComplete() && phase !== 'idle') {
+        // Forma imposible a mitad de partida: a reposo, sin pedir
+        // un cuadrante inexistente.
+        phase = 'idle'; sequence = []; pending = null;
+        failFlash = false; held.clear();
+      }
+      render(phase === 'idle' && attractOn ? attract : null);
+    });
     render(attract);
-    return { state: () => ({ phase, length: sequence.length,
+    return { state: () => ({ phase, length: sequence.length, valid: quadrantsComplete(),
       sequence: [...sequence], attract, held: held.size }) };
   }
 
