@@ -997,7 +997,7 @@ overruns y latencia táctil en deep (≤50 ms + debounce).
 ### Corrección 2026-12-30 (revisión externa): DEEP inalcanzable y latido global
 
 Una revisión externa del commit `288495c` encontró dos bugs reales,
-reproducidos con tests y corregidos (sin subir aún):
+reproducidos con tests y corregidos (subidos en `e47b93a` y PR #2):
 
 1. **DEEP nunca se activaba**: el HAL marcaba actividad con cada
    byte RX/TX, incluido el heartbeat propio y el del vecino cada
