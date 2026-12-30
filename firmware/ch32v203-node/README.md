@@ -1,15 +1,17 @@
-# Firmware esclavo CH32V203C8T6 (esqueleto)
+# Firmware esclavo CH32V203C8T6
 
 Esqueleto del firmware fijo del píxel esclavo para el **CH32V203C8T6**
 (TouchKey integrado, 4 USART, sin radio; ver `docs/microcontroladores.md`).
 Reutiliza el codec portable de `firmware/common/tacmag_protocol` y sigue
 `docs/protocolo-v0.md`.
 
-**Honestidad de estado:** la lógica portable está escrita y testeada en
-escritorio. **No compila para el chip todavía**: falta el toolchain WCH
-(MounRiver / gcc RISC-V), el SDK de periféricos de WCH y una placa
-(WeAct CH32V203C8T6 + WCH-LinkE) para escribir y verificar el HAL real.
-Nada de esto está probado en hardware.
+**Estado:** la lógica portable está testeada en escritorio y el
+firmware **compila para el chip real** (2026-12-30, SDK oficial de
+WCH + xPack riscv gcc; ver `ch32/README.md`): `.bin` de 9.956 B de
+64 KB de flash, RAM estática ~4,3 KB de 20 KB, cero warnings. El
+HAL es real (4 USART half-duplex, TouchKey, WS2812B, SysTick, UID)
+pero **nada está probado en hardware todavía**: falta placa
+(WeAct CH32V203C8T6 + WCH-LinkE) y osciloscopio.
 
 ## Estructura
 
@@ -18,8 +20,9 @@ firmware/ch32v203-node/
   tacmag_node.h/.c    máquina de estados del nodo (portable, testeada)
   tacmag_light.h/.c   motor de luz local (portable, testeado)
   tacmag_hal.h        frontera con el chip: tx por lado, LED, reloj
-  hal_ch32v203.h/.c   esqueleto HAL del chip (TODOs, sin registros aún)
-  main_ch32v203.c     main previsto en placa
+  hal_ch32v203.h/.c   HAL real del chip (con -DTACMAG_TARGET_CH32V203)
+  main_ch32v203.c     main en placa
+  ch32/               Makefile+README de build para el chip
   board_config.h      pinmux contrastado con datasheet V3.0 y WeAct
   tests/test_node.c   tests de escritorio con HAL falso
   Makefile            make test (gcc/cc de escritorio)
