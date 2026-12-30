@@ -273,8 +273,8 @@ Geometría asumida (parámetros `rigid_*` en el CAD):
 | Nervio macho | 11,6 mm largo × 3 mm alto, sobresale 1,2 mm, chaflán 0,4×45° en la punta | Guía y alinea sin eje de giro; acortado desde 14 mm para dejar sitio a imán/acero fuera de su paso |
 | Ranura hembra | 1,9 mm profunda, holgura 0,3 mm por lado, boca abocardada 0,3 (z) / 0,2 (extremos) | El nervio entra sin tocar fondo (punta a 0,7 mm del fondo, 0,3 del yugo): mandan las caras. Holgura de impresión: con error e por pieza queda 0,3−2e (e=0,05→0,2; e=0,1→0,1; e=0,15→0) |
 | Contactos | 5 pogo elásticos `+ GND D GND +` en el macho (barril Ø1,1, punta Ø0,7), paso 2,3 mm, contra pads hembra de 1,55 mm (GND 1,86) sobre yugo de acero de 0,4 mm | Compresión explícita: libre sobresale 0,55 de la punta del nervio (alcance 1,75), el pad está a 1,4 tras la cara, compresión nominal **0,35 mm** con caras a 0, recorrido útil máx. 0,70 mm. Con error de stack ±0,15 la compresión queda 0,20–0,50: ni hueco ni fondo. Fuerza a especificar ≤0,25 N/contacto (≤1,25 N/interfaz de empuje separador) |
-| Imanes macho | 2 por borde macho, **Ø4×3 mm** a ras de cara, a ±7,8 mm | 4 imanes por píxel (norte+oeste), no 8. Ø3×2 no llegaba (ver fuerza abajo); Ø4×2 tampoco de sobra: el grosor manda |
-| Hembra | Placas de acero **en D Ø4,2×0,8 mm** a ras, cuerda a 6,35 mm del centro, + yugo de 0,4 mm en el fondo | Sin imán: el macho tira del acero. La cuerda queda fuera del nervio (±5,8) + juego máximo (0,3) con 0,25 mm de margen: ya no bloquea el cierre. Bolsillos: holgura 0,15 (imán) / 0,10 (acero) |
+| Imanes macho | 2 por borde macho, **bloque 4,0×3,0×3,0 mm** (ancho en el borde × alto z × profundidad axial) a ras de cara, a ±7,8 mm, **escalonados en z**: oeste centro z=1,75 (0,25–3,25), norte centro z=5,25 (3,75–6,75) | 4 imanes por píxel (norte+oeste), no 8. El bloque sustituye al cilindro Ø4×3, cuyos cruces en esquina se intersectaban dentro del píxel (ver «Solape de imanes en esquina» abajo); área de cara 12 mm² frente a 12,57 del Ø4 (≈95 %) |
+| Hembra | Placas de acero **rectangulares 3,6×3,2×0,8 mm** a ras, centro a 8,1 mm (de 6,3 a 9,9), a la misma z que el imán enfrentado (este bajo, sur alto), + yugo de 0,4 mm en el fondo | Sin imán: el macho tira del acero. El borde interior (6,3) queda fuera del nervio (±5,8) + juego máximo (0,3) con 0,2 mm de margen: no bloquea el cierre. Bolsillos rectangulares: holgura 0,15 (imán) / 0,10 (acero), también escalonados (hueco en z de 0,10 entre bolsillo bajo y alto) |
 
 Comparación rígido vs bisagra:
 
@@ -295,10 +295,11 @@ Comparación rígido vs bisagra:
   ranura queda vista en este/sur; en bisagra sobresale el cilindro
   2,3 mm. Si molesta, tapas de borde ciegas son una pieza más a diseñar.
 
-A validar físicamente: fuerza real Ø4×3 contra la placa en D, si el
-nervio guía sin atascarse con holgura 0,3, resistencia/desgaste de los
-pogo al acoplar en perpendicular, y si separar a mano es cómodo sin
-arrancar difusores.
+A validar físicamente: fuerza real del bloque 4×3×3 contra la placa
+rectangular, si el nervio guía sin atascarse con holgura 0,3,
+resistencia/desgaste de los pogo al acoplar en perpendicular, si
+separar a mano es cómodo sin arrancar difusores, y el efecto del
+escalonado en z (momento y registro, ver «Solape de imanes en esquina» abajo).
 
 ### Corrección de la pareja que no cerraba (2026-12-30)
 
@@ -311,8 +312,10 @@ la fuerza magnética al ~11 %. Además los pads planos tenían compresión
 nominal cero y la fuerza estimada (2,1–3,7 N/interfaz) quedaba bajo el
 objetivo de 5–10 N. La corrección aplicada en `cad/tacmag.scad`
 (parámetros `rigid_*`, tabla de arriba) reparte de nuevo el borde:
-nervio de 11,6 mm y contactos a paso 2,3 en el centro; imán Ø4×3 y
-acero en D Ø4,2×0,8 fuera del paso del nervio; pogo elásticos con
+nervio de 11,6 mm y contactos a paso 2,3 en el centro; imán y acero
+fuera del paso del nervio (entonces Ø4×3 contra acero en D
+Ø4,2×0,8, después sustituidos por el bloque escalonado de la
+sección «Solape de imanes en esquina»); pogo elásticos con
 compresión nominal de 0,35 mm y recorrido de 0,70 mm; holgura de
 ranura 0,3 mm/lado con chaflán y boca abocardada; esquina r = 1,2 y
 punto de orientación a ras (antes resalte de 0,3 mm). El modelo se
@@ -322,8 +325,9 @@ Verificación con OpenSCAD real (AppImage en `tools/openscad/`, STL/PNG
 en `cad/render/`, sondas en `cad/validacion-mecanica-probes.scad`):
 
 - `rigido` y `rigido-3x3` renderizan con exit 0, `Simple: yes`, sin
-  errores de assert (los asserts nuevos comprueban que la cuerda en D
-  queda fuera del nervio+juego y que el stack pogo/pad cierra).
+  errores de assert (los asserts comprueban que el acero queda fuera
+  del nervio+juego y que el stack pogo/pad cierra; cifras de esta
+  lista medidas con la geometría Ø4×3/en D de entonces).
 - Intersección este–oeste y norte–sur con caras pegadas (paso 20):
   volumen **≈2×10⁻¹⁴ mm³** (cero; solo queda el plano de contacto, de
   grosor 0 en x = 10 mm). Antes: 0,67 mm³. Diagonal y hueco entre
@@ -346,41 +350,53 @@ en `cad/render/`, sondas en `cad/validacion-mecanica-probes.scad`):
 
 Fuerza magnética reestimada (anclas de catálogo sobre acero grueso,
 derating estimado por placa finita/recorte en D/desalineación; el
-recorte en D solo quita el 8,3 % del área del imán):
+recorte en D solo quita el 8,3 % del área del imán). La fila del
+bloque adoptado se estima escalando la del Ø4×3 por área de cara:
+12 mm² (4×3) frente a 12,57 mm² (Ø4), es decir ≈95 %:
 
 | Escenario (interfaz, 2 imanes) | Catálogo/ímán | Estimada en TacMag | Con entrehierro 0,1 mm |
 | --- | ---: | ---: | ---: |
 | Ø3×2 N42, acero mejorado en D ×0,8 (derating 0,70–0,85) | 2,65 N (0,27 kgf) | 3,7–4,5 N | 3,2–3,9 N |
 | Ø3×2 N52 (est. +24 %), acero mejorado | 3,28 N | 4,6–5,6 N | 4,0–4,9 N |
 | Ø4×2 N42, placa en D (derating 0,65–0,80) | 3,34 N (0,34 kgf) | 4,3–5,3 N | 3,9–4,9 N |
-| **Ø4×3 N42, placa en D (adoptado)** | **5,20 N (0,53 kgf)** | **6,8–8,3 N** | **6,1–7,5 N** |
+| Ø4×3 N42, placa en D (anterior, descartado por esquinas) | 5,20 N (0,53 kgf) | 6,8–8,3 N | 6,1–7,5 N |
 | Ø4×3 N52 (est.), placa en D | 6,45 N | 8,4–10,3 N | 7,6–9,3 N |
+| **Bloque 4×3×3 N42, placa rectangular 3,6×3,2×0,8 (adoptado)** | — (escalado por área, ≈95 % del Ø4×3) | **6,5–7,9 N** | **5,8–7,2 N** (mismo factor de gap) |
 
 Lectura: ni con el acero corregido llega el Ø3×2 al objetivo de
 5–10 N (y el Ø4×2 solo roza el mínimo); el salto está en el grosor.
-Con Ø4×3 N42 la interfaz estimada es **6,8–8,3 N** (6,1–7,5 N con
-0,1 mm de entrehierro por recubrimiento/adhesivo; el factor de gap
-para Ø4×3 es 0,95 a 0,05 mm y 0,90 a 0,1 mm), dentro del objetivo.
-Descontando el empuje máximo de los 5 pogo (1,25 N) quedan 5,5–7,1 N
-de apriete neto; el pelado desde el borde superior sería del orden de
-la mitad, 3,4–4,2 N, y el momento resistente en voladizo
-F×3,5 mm ≈ 24–29 N·mm (antes 7–13), suficiente para filas cortas con
-margen. Separar a mano en perpendicular (7–8 N) sigue siendo cómodo,
-con el pelado por una esquina como vía natural. Si la medición real
-cae en el extremo bajo, la palanca siguiente es N52 (8,4–10,3 N
-estimados) o unir por dentro placas en D y yugo como retorno de flujo
-antes que más imanes. Fuentes de catálogo: Ø4×3 N42 0,53 kgf y
-Ø4×2 N42 0,34 kgf (First4Magnets/AMF Magnets, contra acero grueso);
-Ø3×2 N42 0,27 kgf ya citado en `validacion-mecanica.md`.
+Con el bloque 4×3×3 N42 la interfaz estimada es **6,5–7,9 N**
+(5,8–7,2 N con 0,1 mm de entrehierro por recubrimiento/adhesivo,
+aplicando el mismo factor de gap estimado para el Ø4×3: 0,95 a
+0,05 mm y 0,90 a 0,1 mm), dentro del objetivo de 5–10 N. Es una
+estimación por escalado de área, no una medición: la placa va
+desplazada 0,3 mm hacia la esquina respecto al centro del imán y
+deja su franja interior de 0,5 mm sin acero directamente enfrentado
+(solape directo imán-acero 3,5×3,0 = 10,5 mm²), así que el efecto
+real de ese desplazamiento hay que medirlo. Descontando el empuje
+máximo de los 5 pogo (1,25 N) quedan 5,3–6,7 N de apriete neto.
+El pelado y el momento resistente ya no son uniformes: con el
+escalonado en z dependen de la orientación de la interfaz (ver
+«Solape de imanes en esquina» abajo). Separar a mano en perpendicular
+(6,5–7,9 N estimados) sigue siendo cómodo, con el pelado por una
+esquina como vía natural. Si la medición real cae en el extremo
+bajo, la palanca siguiente es el grado N52 o unir por dentro placas
+y yugo como retorno de flujo antes que más imanes. Fuentes de
+catálogo: Ø4×3 N42 0,53 kgf y Ø4×2 N42 0,34 kgf
+(First4Magnets/AMF Magnets, contra acero grueso); Ø3×2 N42
+0,27 kgf ya citado en `validacion-mecanica.md`.
 
 Coste/peso del cambio: imán Ø4×3 = 0,28 g (4/píxel = 1,13 g, frente a
 0,42 g con Ø3×2); placa en D = 0,08 g (4 = 0,31 g); yugo de fondo
 0,11 g (2 = 0,22 g). Imán+acero por píxel ≈1,66 g frente a ≈0,56 g
 antes (**+1,1 g/píxel**; el esclavo rígido estimado pasa de
-≈2,9–4,7 g a ≈4,0–5,8 g). En coste, el Ø4×3 en pack pequeño de
-catálogo sale a ~0,23 £/ud (pack de 20, 4,62 £) y en volumen/AliExpress
-debería quedar en céntimos; el acero en D es chapa de 0,8 mm troquelada
-(material despreciable, manda el troquel/corte en serie corta). El
+≈2,9–4,7 g a ≈4,0–5,8 g). Con el bloque adoptado apenas cambia:
+bloque 4×3×3 = 0,27 g (4 = 1,08 g) y placa rectangular = 0,07 g
+(4 = 0,29 g), unos 0,07 g/píxel menos. En coste, el Ø4×3 en pack
+pequeño de catálogo sale a ~0,23 £/ud (pack de 20, 4,62 £) y en
+volumen/AliExpress debería quedar en céntimos; la placa es chapa de
+0,8 mm troquelada (material despreciable, manda el troquel/corte en
+serie corta). El
 coste nuevo a vigilar son los pogo: 10 por píxel (2 bordes macho × 5)
 a 0,10–0,40 €/ud en cantidad pequeña serían 1–4 €/píxel; una lámina
 elástica troquelada en peine (5 dedos por borde, mismo recorrido
@@ -390,27 +406,133 @@ Lo que esta corrección **no** resuelve (sigue para la carcasa hueca):
 el fondo de ranura queda a 8,1 mm del centro y el bolsillo del imán
 tiene 3 mm de profundidad, así que ambos rompen la pared de 1,2 mm y
 entran en la cavidad (PCB de 16,8 mm incompatible: habrá que
-estrecharla a ≲15,4 mm, recortarla o poner bosses); y los bolsillos de
-imán/acero de bordes adyacentes se cruzan en las esquinas en la
-maqueta maciza (ya pasaba con Ø3×2, con Ø4×3 es más marcado): al
-diseñar la carcasa habrá que escalonar cotas por orientación, miterar
-bolsillos o aceptar Ø4×2 N52 (5,4–6,6 N estimados) como compromiso.
-La fuerza real, la holgura imprimible y la resistencia de contacto
-siguen exigiendo impresión y medición.
+estrecharla a ≲15,4 mm, recortarla o poner bosses). El cruce de
+imanes/acero y de sus bolsillos en las esquinas sí queda resuelto
+con el bloque escalonado en z de la sección siguiente. La fuerza
+real, la holgura imprimible y la resistencia de contacto siguen
+exigiendo impresión y medición.
 
-## Solape de imanes: verificado (2026-12-30)
+## Solape de imanes en esquina: corregido (2026-12-30)
 
-Otra revisión reportó 23,03 mm³ de solapamiento de imanes. Medido
-con OpenSCAD (intersección de la pareja a paso 20 y volumen del
-3×3 extraíble con el centro levantado): **entre piezas el solape
-es 0** en la variante rígida y en la extraíble vigente; el volumen
-del conjunto es exactamente N× el de un píxel. Lo que sí existía
-era solape *interno del modelo*: imán y placa de acero iban
-embutidos en el sólido de la carcasa sin bolsillo recortado (y en
-la maqueta simétrica antigua `esclavo`/`3x3`, imanes contra borde
-de PCB, ya documentado como maqueta visual en
-`validacion-mecanica.md`). Corregido recortando bolsillos de imán
-Ø4+0,3 y de acero en D+0,2 en `rigid_pixel`.
+Otra revisión reportó 23,03 mm³ de solapamiento de imanes. La
+verificación anterior de esta sección concluyó que era solo solape
+con la carcasa (elementos embutidos en el sólido sin bolsillo) y
+que entre piezas el solape era 0. **Eso era incompleto y el dato
+reportado era correcto**: la intersección entre piezas a paso 20
+sí era 0, pero no se habían aislado los elementos *dentro del
+mismo píxel*, y ahí los perpendiculares se cruzaban de verdad.
+Con imanes cilíndricos Ø4×3 a ±7,8 mm y z=3,5 en los cuatro
+bordes y placas en D Ø4,2×0,8 a la misma cota, medido con
+OpenSCAD intersectando los elementos de cada esquina:
+
+| Esquina | Cruce | Volumen de intersección |
+| --- | --- | ---: |
+| Noroeste | imán oeste × imán norte | **23,026 mm³** |
+| Noreste | imán norte × acero este | 3,273 mm³ |
+| Suroeste | imán oeste × acero sur | 3,273 mm³ |
+| Sureste | acero este × acero sur | 0,854 mm³ |
+
+Es decir, el diseño cilíndrico no era montable tal cual: en la
+esquina noroeste los dos imanes ocupaban en gran parte el mismo
+sitio. Los bolsillos recortados después tampoco lo resolvían,
+porque los propios bolsillos se cruzaban.
+
+### Corrección: bloque escalonado en z
+
+Implementado en `cad/tacmag.scad` (módulos `rigid_magnets_west(z)`,
+`rigid_steel_east(z)` y sus bolsillos, agrupados en
+`rigid_elements_low()` / `rigid_elements_high()`):
+
+- Imán de **bloque 4,0×3,0×3,0 mm** (ancho en el borde × alto z ×
+  profundidad axial), 2 por borde macho a ±7,8 mm, a ras de cara.
+  Área de cara 12 mm² frente a 12,57 mm² del Ø4 (≈95 %): fuerza
+  de interfaz estimada **6,5–7,9 N** por escalado de la estimación
+  del Ø4×3 (tabla de arriba), dentro del objetivo de 5–10 N.
+  Estimación, no medición.
+- Cotas z **escalonadas por orientación**: oeste (imán) y este
+  (acero) bajos, centro z=1,75 (imán 0,25–3,25; acero 0,15–3,35);
+  norte (imán) y sur (acero) altos, centro z=5,25 (imán
+  3,75–6,75; acero 3,65–6,85). En cada esquina un elemento va
+  bajo y el perpendicular alto, con 0,30 mm de hueco en z entre
+  elementos.
+- Placa de acero **rectangular 3,6×3,2×0,8 mm**, centro a 8,1 mm
+  (de 6,3 a 9,9: fuera del paso del nervio ±5,8 + juego 0,3, con
+  0,2 mm de margen), a la misma z que el imán al que se enfrenta.
+- Bolsillos rectangulares con holgura 0,15 (imán) / 0,10 (acero);
+  entre bolsillo bajo y alto quedan 0,10 mm en z en el peor caso
+  (acero-acero sureste). Los asserts del CAD comprueban el hueco
+  en z de elementos y bolsillos, que el acero no invade el paso
+  del nervio y que nada se sale del grosor de 7 mm.
+
+Verificación con OpenSCAD real (AppImage en `tools/openscad/`,
+volúmenes STL con `read_stl` de `cad/analisis_mecanica.py`):
+
+- Sonda nueva `inter-bajos-altos` en
+  `cad/validacion-mecanica-probes.scad` (elementos bajos contra
+  altos del mismo píxel, las 4 esquinas): **objeto vacío, sin
+  archivo STL**, es decir intersección 0. Antes sumaba
+  30,426 mm³ entre las cuatro esquinas.
+- Las variantes `rigido`, `rigido-extraible`,
+  `extraccion-central`, `rigido-extraible-huecos` y
+  `extraccion-huecos` renderizan con `Simple: yes`, sin warnings
+  ni errores de assert: la extracción con huecos sigue funcionando
+  con el bloque escalonado.
+- Pareja de huecos asentada a paso 20 (sonda `inter-huecos-ew`,
+  ya existente): volumen ≈1,4×10⁻¹⁴ mm³ (solo el plano de contacto,
+  de grosor 0); igual en `inter-ew` e `inter-ns` de la variante
+  rígida. Solape entre piezas: 0.
+- Volúmenes: píxel de huecos 2.720,66 mm³ y pareja 5.441,31 mm³
+  (= 2× píxel); 3×3 de huecos con el centro levantado 5 mm:
+  24.484,76 mm³ frente a 9× píxel = 24.485,91 mm³. La diferencia
+  de −1,15 mm³ es exactamente la retracción de las 30 puntas de
+  pogo que salen del detente (30 × π×0,35²×0,10 ≈ 1,15 mm³), no
+  solape: el centro sale sin tocar a los vecinos. Y el 3×3 de
+  tiras con el centro levantado (`extraccion-central`) da
+  24.431,67 mm³ = 9× el píxel extraíble (2.714,63 mm³).
+
+### Riesgos del escalonado: momento y registro en z (a medir)
+
+El escalonado resuelve la geometría, pero la atracción ya no actúa
+en el centro del grosor (z=3,5, donde van nervio y contactos),
+sino desplazada ±1,75 mm según la orientación. Eso introduce dos
+riesgos que el diseño anterior no tenía y que **no están medidos**:
+
+- **Momento de cabeceo por interfaz**: con la fuerza estimada de
+  6,5–7,9 N actuando a 1,75 mm del centro, el par es de
+  ≈11–14 N·mm por interfaz. En interfaces este-oeste los imanes
+  bajos tiran de la parte inferior de las caras (tendencia a
+  abrirse por arriba); en norte-sur los altos tiran de la
+  superior (tendencia a abrirse por abajo). Un píxel en malla
+  recibe ambos pares en ejes perpendiculares: puede cabecear
+  hasta que la lengüeta/ranura o las caras hagan tope, con
+  huecos en cuña entre caras y escalón entre difusores. El pelado
+  magnético puro (sin contar el ataque mecánico de la lengüeta)
+  se vuelve anisótropo: pelar desde el borde superior costaría
+  del orden de F×1,75/7 ≈ 1,6–2,0 N en una interfaz este-oeste
+  frente a F×5,25/7 ≈ 4,9–5,9 N en una norte-sur, y al revés
+  pelando desde abajo. A medir: pelado desde arriba y desde abajo
+  en ambas orientaciones, hueco entre caras y planitud de
+  difusores en malla, y si el cabeceo descarga algún pogo.
+- **Registro en z**: el detente magnético que centra en z (clave
+  en la versión extraíble, sin labio) ahora centra a cotas
+  distintas por orientación, aunque el asiento sigue siendo
+  consistente entre vecinos (bajo contra bajo, alto contra alto),
+  así que no debería haber escalón sistemático. Lo que no se sabe
+  es la rigidez de ese centrado frente a gravedad, fricción de
+  lengüeta y el detente de huecos (±0,3 mm de juego): si el
+  equilibrio queda desplazado, la planitud objetivo de
+  ±0,3–0,5 mm puede no cumplirse, y la fuerza de extracción
+  vertical puede diferir de la estimada con imanes centrados.
+  A medir: escalón z entre difusores tras insertar/extraer
+  repetidamente, y curva fuerza-desplazamiento al levantar el
+  centro.
+- **Paredes finas de bolsillo**: el bolsillo de acero bajo llega
+  a z=0,05 y el alto a z=6,95 (0,05 mm del suelo/techo del
+  píxel), y entre bolsillos de esquina quedan 0,10 mm en z. En
+  la maqueta maciza no pasa nada, pero en la carcasa hueca eso no
+  es una pared imprimible: habrá que decidir si el bolsillo abre
+  al suelo/techo y cómo se retiene la placa (adhesivo, tapa,
+  inserto). Igual para el imán (bolsillo a 0,10 mm de suelo/techo).
 
 ## Extracción de un píxel central (2026-12-30)
 
@@ -457,17 +579,20 @@ Detalles del diseño extraíble:
   levantamiento y luego se abre limpio; el protocolo ya tolera la
   desaparición de un vecino. Aun así, cambiar en caliente debe
   validarse eléctricamente (microcortes al deslizar).
-- **Registro en z**: ya no lo da un labio, lo dan los imanes Ø4×3
-  contra las placas de acero en D, que centran en z como un detente
-  magnético, más el apoyo si la malla va sobre mesa. La planitud
+- **Registro en z**: ya no lo da un labio, lo dan los imanes de
+  bloque contra las placas rectangulares de acero, que centran en
+  z como un detente magnético (a cota baja en interfaces
+  este-oeste y alta en norte-sur, ver riesgos del escalonado
+  arriba), más el apoyo si la malla va sobre mesa. La planitud
   entre caras vecinas (objetivo ±0,3–0,5 mm) pasa a depender de esa
   fuerza de centrado: a medir en prototipo. En panel vertical, la
   fricción magnética por interfaz (μ·N ≈ 0,3 × 7 N ≈ 2 N) sobra
   frente al peso de una pieza (~0,05 N).
 - **Fuerza de extracción estimada**: fricción de 4 interfaces
-  (4 × 6,8–8,3 N normales × μ 0,25–0,4 ≈ 7–13 N) más el arrastre de
-  20 pogo (≤0,25 N axiales cada uno, ≈1–1,5 N de fricción): del
-  orden de **8–15 N** tirando en vertical, sujetando la malla para
+  (4 × 6,5–7,9 N normales estimados × μ 0,25–0,4 ≈ 6,5–12,6 N)
+  más el arrastre de 20 pogo (≤0,25 N axiales cada uno, ≈1–1,5 N
+  de fricción): del orden de **8–14 N** tirando en vertical,
+  sujetando la malla para
   que no se levante entera. Es fuerza de mano razonable, pero la cara
   superior queda a ras y no hay de dónde agarrar: hace falta una
   vía de agarre (ventosa pequeña sobre el difusor, chaflán perimetral
@@ -485,11 +610,11 @@ Detalles del diseño extraíble:
   chapa despreciables frente a imanes y pogo; no cambian imanes,
   contactos ni interfaz eléctrica.
 
-Verificación con OpenSCAD real: la pareja extraíble y el 3×3 con el
-centro levantado renderizan sin error, y el volumen del 3×3 es
-exactamente 9× el volumen de un píxel extraíble (24.646,30 mm³) con
-el centro levantado 0, 2,5, 5 y 7 mm, es decir, solape cero con los
-vecinos en todo el recorrido de salida. La misma comprobación con la
+Verificación con OpenSCAD real (con el bloque escalonado): la
+pareja extraíble y el 3×3 con el centro levantado 5 mm renderizan
+sin error, y el volumen del 3×3 es 24.431,67 mm³ = 9× el de un
+píxel extraíble (2.714,63 mm³), es decir, solape cero con los
+vecinos en esa posición de salida. La misma comprobación con la
 geometría anterior (centro levantado solo 1 mm) pierde 23,58 mm³ de
 volumen: la lengüeta ya está chocando con el labio de la ranura,
 como se esperaba. A validar físicamente: fuerza
@@ -542,7 +667,7 @@ Precio y riesgos:
   ~0,14–0,18 N verticales por contacto con fricción; los 20 pogo
   del píxel central suman ~3 N de pico si salen todos a la vez
   (inclinando un poco salen en secuencia y el pico baja). Total
-  estimado **10–17 N** frente a 8–15 N con tiras: sigue siendo
+  estimado **10–17 N** frente a 8–14 N con tiras: sigue siendo
   fuerza de mano, y el pico es el «clac» de salida. Si molesta,
   bajar el detente a 0,05 mm lo parte por la mitad.
 - **Desgaste concentrado en el chaflán**: cada extracción carga
@@ -565,11 +690,12 @@ Precio y riesgos:
   existiendo: cambiar en caliente se valida eléctricamente igual.
 
 Verificación con OpenSCAD real (sondas `inter-huecos-*` en
-`cad/validacion-mecanica-probes.scad`): pareja asentada a paso 20
-con intersección **0** y volumen exactamente 2× un píxel
-(5.454,27 mm³); 3×3 con el centro a 0 mm = 9× un píxel
-(24.544,24 mm³) y volumen constante con el centro levantado 0,5 /
-2,5 / 5 / 7 mm (los pogo retraídos por el detente), es decir,
-solape cero en todo el recorrido; la intersección de una interfaz
-levantada 0,5 mm sin retraer la punta es 0,014 mm³, que es el
-material que el chaflán convierte en fuerza de retracción.
+`cad/validacion-mecanica-probes.scad`, con el bloque escalonado):
+pareja asentada a paso 20 con intersección ≈1,4×10⁻¹⁴ mm³ (cero;
+solo el plano de contacto) y volumen 5.441,31 mm³ = 2× un píxel
+(2.720,66 mm³); 3×3 con el centro levantado 5 mm: 24.484,76 mm³
+frente a 9× píxel = 24.485,91 mm³, diferencia de −1,15 mm³ que es
+la retracción de las 30 puntas de pogo que salen del detente, no
+solape (ver «Solape de imanes en esquina»); la intersección de una
+interfaz levantada 0,5 mm sin retraer la punta es 0,014 mm³, que
+es el material que el chaflán convierte en fuerza de retracción.

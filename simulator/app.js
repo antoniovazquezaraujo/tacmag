@@ -347,6 +347,8 @@ function frame(now) {
     mesh.tick(dt * speed);
     if (coordinator) {
       syncCoordinator();
+      // Señal de vida del dedo: repetir el pulsado, como el esclavo.
+      if (touchedId !== null) coordinator.refresh(touchedId);
       coordinator.tick(mesh.now);
     }
   }

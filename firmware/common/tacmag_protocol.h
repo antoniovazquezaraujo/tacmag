@@ -208,7 +208,12 @@ size_t tacmag_payload_ack(uint8_t *out, uint16_t acked_seq, uint32_t acked_src);
 size_t tacmag_payload_neighbor(uint8_t *out, uint8_t side, bool connected,
                                uint32_t neighbor_id);
 /* TOUCH: pulsado (0/1), duración previa en ms (uint16 LE, 0 si no aplica) */
-size_t tacmag_payload_touch(uint8_t *out, bool pressed, uint16_t held_ms);
+/* TOUCH: pulsado, duración ms (12 bits, tope 4095) y época de
+ * arranque del esclavo (4 bits altos de la duración). La época
+ * cambia en cada boot: el maestro ignora tramas TOUCH de épocas
+ * anteriores (reordenadas tras un reinicio). */
+size_t tacmag_payload_touch(uint8_t *out, bool pressed, uint16_t held_ms,
+                            uint8_t boot_epoch);
 /* LIGHT: r, g, b, brillo 0-255 */
 size_t tacmag_payload_light(uint8_t *out, uint8_t r, uint8_t g, uint8_t b,
                             uint8_t brightness);

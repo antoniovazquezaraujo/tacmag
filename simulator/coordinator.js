@@ -21,7 +21,12 @@
     let power = { level: null, charging: true, ...(opts.power || {}) };
     const handlers = { touch: [], release: [], longTouch: [], shape: [], neighbor: [], capability: [] };
     const LONG_TOUCH_MS = 600; // mismo umbral que el binding C
-    const pressed = new Map(); // id -> {startMs, longFired}
+    // Señal de vida del dedo, como en el maestro real: el esclavo
+    // repite el pulsado cada 200 ms y el toque largo solo dispara
+    // con un refresco fresco. Aquí repetir = llamar touch() otra
+    // vez con el mismo id (la UI lo hace mientras el ratón sigue).
+    const TOUCH_FRESH_MS = 350;
+    const pressed = new Map(); // id -> {startMs, lastRefreshMs, longFired}
     const timers = [];
     let timerSeq = 0;
 
@@ -201,8 +206,17 @@
       touch(pixelId) {
         const pixel = pixels.find((p) => p.id === pixelId);
         if (!pixel) return false;
-        pressed.set(pixelId, { startMs: nowMs, longFired: false });
+        pressed.set(pixelId, { startMs: nowMs, lastRefreshMs: nowMs,
+                               longFired: false });
         for (const fn of handlers.touch) fn({ ...pixel });
+        return true;
+      },
+      // Señal de vida del dedo (el esclavo repite el pulsado):
+      // refresca sin disparar on_touch otra vez.
+      refresh(pixelId) {
+        const entry = pressed.get(pixelId);
+        if (!entry) return false;
+        entry.lastRefreshMs = nowMs;
         return true;
       },
       release(pixelId) {
@@ -236,6 +250,9 @@
         // Toque largo derivado: dispara con el dedo aún puesto.
         for (const [id, entry] of pressed) {
           if (entry.longFired || nowMs - entry.startMs < LONG_TOUCH_MS) continue;
+          // Sin refresco fresco no hay toque largo: la pieza pudo
+          // retirarse con el dedo puesto (borrado fantasma).
+          if (nowMs - entry.lastRefreshMs > TOUCH_FRESH_MS) continue;
           entry.longFired = true;
           const pixel = pixels.find((p) => p.id === id);
           if (pixel) {

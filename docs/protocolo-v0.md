@@ -130,8 +130,20 @@ origen, no el vecino físico por el que llega). `0x08` reservado.
 
 ## ACK y reintentos
 
-- Los mensajes importantes (`TOUCH`, `NEIGHBOR`, órdenes de luz) llevan
-  `ACK_REQUESTED`. Responde `ACK` el vecino físico que entregó la trama,
+- Durante el primer segundo con el dedo puesto, el esclavo repite
+  el `TOUCH` pulsado cada 200 ms **sin** `ACK_REQUESTED` (la
+  repetición lleva la duración ya pulsada, >0; un pulsar nuevo
+  lleva 0, y los 4 bits altos de la duración son la época de
+  arranque del esclavo, para ignorar tramas reordenadas de antes
+  de un reinicio): es la señal de vida
+  que el maestro exige (refresco de menos de 350 ms) para derivar
+  el toque largo de 600 ms. Retirar el píxel con el dedo puesto lo
+  deja sin energía y corta la repetición mucho antes de que el
+  timeout de vecino (3,5 s) note la desaparición, así que no hay
+  toque largo fantasma (p. ej. borrado accidental del dibujo). El
+  maestro trata la repetición como refresco, no como toque nuevo.
+- Los mensajes importantes (`TOUCH` de pulsar/soltar, `NEIGHBOR`,
+  órdenes de luz) llevan `ACK_REQUESTED`. Responde `ACK` el vecino físico que entregó la trama,
   vaya dirigida a él, a otro o en broadcast, con la secuencia y el origen
   confirmados en el payload: es un ACK **salto a salto**, no extremo a
   extremo, y cada salto reintenta el suyo.

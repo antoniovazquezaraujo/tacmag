@@ -209,7 +209,7 @@ int main(void)
 
     /* Toque reenviado desde el píxel lejano, dos veces la misma
      * trama (dedup): un solo evento. */
-    len = tacmag_payload_touch(payload, true, 0);
+    len = tacmag_payload_touch(payload, true, 0, 1);
     inject(&master, TACMAG_SIDE_EAST, TACMAG_MSG_TOUCH, 102, 100,
            payload, (uint8_t)len);
     CHECK(fake.touches == 1 && fake.last_touch_id == 102);

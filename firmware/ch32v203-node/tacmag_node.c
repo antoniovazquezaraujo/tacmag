@@ -583,6 +583,7 @@ static void node_safe_off(tacmag_node_t *node)
     node->coordinator_seq_valid = false;
     node->report_mask = 0;
     node->report_repeat_mask = 0;
+    node->touch_pressed = false;
     memset(node->neighbors, 0, sizeof(node->neighbors));
     tacmag_light_off(&node->light);
     node->hal.led_set(node->hal.ctx, 0, 0, 0);
@@ -597,6 +598,8 @@ static void node_boot(tacmag_node_t *node)
     node->state = TACMAG_NODE_ACTIVE;
     node->boot_ms = now_of(node);
     node->next_seq = seed_seq(node, node->boot_ms);
+    node->touch_boot_epoch = (uint8_t)((node->next_seq >> 8) & 0xFu);
+    node->touch_pressed = false;
     node->ack_pending = false;
     node->coordinator_id = 0;
     node->coordinator_side = -1;
@@ -689,19 +692,44 @@ void tacmag_node_rx_byte(tacmag_node_t *node, tacmag_side_t side,
         handle_frame(node, side, &frame);
 }
 
+static void send_touch(tacmag_node_t *node, bool pressed,
+                       uint16_t held_ms, bool repeat);
+
 void tacmag_node_touch(tacmag_node_t *node, bool pressed, uint16_t held_ms)
+{
+    if (node->state != TACMAG_NODE_ACTIVE)
+        return;
+    /* Pulsar ya pulsado solo puede ser un toque nuevo sin soltar
+     * registrado (el HAL avisa en transiciones; la repetición de
+     * señal de vida va por send_touch directo): soltar antes para
+     * que el maestro no lo confunda con un refresco. */
+    if (pressed && node->touch_pressed)
+        send_touch(node, false, 0, false);
+    node->touch_pressed = pressed;
+    if (pressed)
+        node->touch_since_ms = now_of(node);
+    node->last_touch_repeat_ms = now_of(node);
+    send_touch(node, pressed, held_ms, false);
+}
+
+static void send_touch(tacmag_node_t *node, bool pressed,
+                       uint16_t held_ms, bool repeat)
 {
     uint8_t payload[8];
     size_t len;
     uint32_t dst;
-    if (node->state != TACMAG_NODE_ACTIVE)
-        return;
     node->last_user_activity_ms = now_of(node);
-    len = tacmag_payload_touch(payload, pressed, held_ms);
+    len = tacmag_payload_touch(payload, pressed, held_ms,
+                               node->touch_boot_epoch);
     dst = node->coordinator_id ? node->coordinator_id
                                : TACMAG_ID_BROADCAST;
+    /* La repetición de señal de vida va sin ACK: perder una se
+     * cura con la siguiente en 200 ms, y pedir ACK cada vez
+     * ocuparía el único pendiente del nodo y congestionaría
+     * el enlace mientras el dedo sigue puesto. */
     send_own(node, TACMAG_MSG_TOUCH, dst, TACMAG_TTL_DEFAULT,
-             TACMAG_FLAG_ACK_REQUESTED, payload, (uint8_t)len,
+             repeat ? 0 : TACMAG_FLAG_ACK_REQUESTED,
+             payload, (uint8_t)len,
              node->coordinator_id ? uplink_mask(node)
                                   : (uint8_t)TACMAG_ALL_SIDES_MASK);
     node->stat_touches_sent++;
@@ -718,6 +746,19 @@ void tacmag_node_tick(tacmag_node_t *node)
 
     if (now - node->last_hello_ms >= TACMAG_HELLO_PERIOD_MS)
         send_hello(node);
+    /* Señal de vida del dedo: repetir el pulsado mientras siga
+     * puesto (ver TACMAG_TOUCH_REPEAT_MS). El maestro lo trata
+     * como refresco, no como un toque nuevo. */
+    if (node->touch_pressed &&
+        now - node->touch_since_ms <= TACMAG_TOUCH_REPEAT_WINDOW_MS &&
+        now - node->last_touch_repeat_ms >= TACMAG_TOUCH_REPEAT_MS) {
+        node->last_touch_repeat_ms = now;
+        /* La repetición lleva la duración ya pulsada (>0): así el
+         * maestro la distingue de un pulsar nuevo (duración 0)
+         * aunque se pierdan refrescos o el soltar anterior. */
+        send_touch(node, true,
+                   (uint16_t)(now - node->touch_since_ms), true);
+    }
     /* Heartbeat adaptativo POR LADO: si por un lado hubo tráfico
      * de enlace local hace <700 ms (HELLO/ACK/latido), ese vecino
      * ya nos marcó vivos y ese lado se salta; los demás lados

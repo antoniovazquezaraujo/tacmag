@@ -110,15 +110,27 @@ hinge_track_proud = 0.06;// cuánto sobresale la pista sobre el núcleo
 // acero Ø3,4 a ±8 invadía la boca de la ranura ±7,2 y chocaba con el
 // nervio de 14 mm cuando quedaban 1,3 mm entre caras). Nuevo reparto
 // del borde de 20 mm: nervio corto de 11,6 + contactos a paso 2,3 en
-// el centro y, fuera del paso del nervio, imán Ø4x3 contra placa de
-// acero en D Ø4,2x0,8 recortada por una cuerda a 6,35 mm del centro.
+// el centro e imán/acero fuera del paso del nervio.
+// Segunda corrección 2026-12-30 (esquinas): con imanes cilíndricos
+// Ø4x3 a ±7,8 y z=3,5 en los cuatro bordes, los elementos
+// perpendiculares se intersectaban DENTRO del mismo píxel (esquina
+// noroeste imán-imán: 23,026 mm³; noreste/suroeste imán-acero:
+// 3,273 mm³ cada una; sureste acero-acero: 0,854 mm³). Ahora el
+// imán es de BLOQUE 4,0 (ancho en el borde) x 3,0 (alto z) x 3,0
+// (profundidad axial) y las cotas z se escalonan por orientación:
+// oeste/este bajos (centro z=1,75; imán 0,25-3,25) y norte/sur
+// altos (centro z=5,25; imán 3,75-6,75), así en cada esquina un
+// elemento va bajo y el perpendicular alto, sin solape. La placa
+// de acero pasa a rectangular 3,6 (ancho) x 3,2 (alto) x 0,8, con
+// centro a 8,1 (de 6,3 a 9,9: fuera del paso del nervio ±5,8 más
+// su juego 0,3) y la misma z que el imán al que se enfrenta.
 // Contactos elásticos: pogo (o lámina equivalente) en el macho con
 // compresión nominal explícita; el modelo se dibuja ACOPLADO, es
 // decir con el pogo ya comprimido rigid_spring_deflection.
 rigid_corner_r = 1.2;    // esquina del píxel rígido (cara plana a ±8,8)
 rigid_rib_len = 11.6;    // longitud del nervio macho (antes 14,0)
 rigid_rib_h = 3.0;       // alto del nervio (z de 2,0 a 5,0 en esclavo 7)
-rigid_rib_z = 3.5;       // cota central del nervio/contactos/imanes
+rigid_rib_z = 3.5;       // cota central del nervio/contactos (no imanes)
 rigid_rib_out = 1.2;     // cuánto sobresale el nervio de la cara macho
 rigid_rib_chamfer = 0.4; // chaflán 45° de la punta del nervio
 rigid_groove_depth = 1.9;// profundidad de la ranura hembra
@@ -138,15 +150,20 @@ rigid_spring_travel_max = 0.70; // recorrido útil máximo del pogo
 rigid_spring_force_n = 0.25;    // fuerza máx. a especificar por contacto
 rigid_pogo_barrel_d = 1.1;      // barril del pogo (empotrado en el nervio)
 rigid_pogo_tip_d = 0.7;         // punta móvil del pogo
-// Imán/acero (antes Ø3x2 contra disco Ø3,4x0,25: 2,1-3,7 N/interfaz,
-// bajo el objetivo 5-10 N; ver docs/peso-y-mecanica.md):
-rigid_magnet_d = 4.0;    // imán macho por esquina del borde (2 por borde)
-rigid_magnet_t = 3.0;    // grosor axial del imán (Ø4x3, no Ø4x2)
-rigid_magnet_off = 7.8;  // distancia del centro a cada imán/acero
-rigid_steel_d = 4.2;     // placa de acero hembra enfrentada al imán
-rigid_steel_t = 0.8;     // grosor de la placa (antes 0,25: saturaba)
-rigid_steel_chord = 6.35;// cuerda del recorte en D: |y| >= 6,35, fuera
-                         // del nervio (±5,8) + juego (0,3) + margen
+// Imán/acero de bloque escalonados en z (ver cabecera del bloque y
+// docs/peso-y-mecanica.md). Antes: cilindro Ø4x3 contra acero en D
+// Ø4,2x0,8, todo a z=3,5, con cruces en las esquinas del píxel.
+rigid_magnet_w = 4.0;    // ancho del bloque a lo largo del borde
+rigid_magnet_h = 3.0;    // alto del bloque en z
+rigid_magnet_t = 3.0;    // profundidad axial del bloque (a ras de cara)
+rigid_magnet_off = 7.8;  // distancia del centro a cada imán (2 por borde)
+rigid_steel_w = 3.6;     // ancho de la placa a lo largo del borde
+rigid_steel_h = 3.2;     // alto de la placa en z
+rigid_steel_t = 0.8;     // grosor axial de la placa (antes 0,25: saturaba)
+rigid_steel_off = 8.1;   // centro de la placa: de 6,3 a 9,9, fuera del
+                         // paso del nervio (±5,8) + juego (0,3) + 0,2
+rigid_magnet_z_low = 1.75;  // centro z oeste (imán) / este (acero)
+rigid_magnet_z_high = 5.25; // centro z norte (imán) / sur (acero)
 rigid_magnet_pocket_clear = 0.15; // holgura del bolsillo del imán
 rigid_steel_pocket_clear = 0.10;  // holgura del bolsillo del acero
 rigid_face_gap = 0;      // hueco diseñado entre caras acopladas
@@ -576,10 +593,83 @@ module hinge_pair(angle) {
 // caras planas quedan pegadas (paso 20, difusor completo de 15,5) y los
 // pogo elásticos de la punta del nervio quedan comprimidos 0,35 mm
 // contra los pads del fondo de la ranura en el modelo; los aprieta
-// la atracción imán Ø4x3 (macho) contra acero en D (hembra), cuya
-// cuerda queda fuera del paso del nervio para que las caras cierren.
+// la atracción del imán de bloque 4x3x3 (macho) contra la placa
+// rectangular de acero (hembra), fuera del paso del nervio para que
+// las caras cierren. Imanes/acero van escalonados en z por
+// orientación (oeste/este bajos, norte/sur altos) para que los
+// elementos perpendiculares no se crucen en las esquinas.
 // Orientación fija,
 // igual que la bisagra: macho norte/oeste, hembra este/sur.
+
+// Imanes de bloque de UN borde macho (oeste en local; el norte es
+// este mismo módulo rotado -90°). z = cota central de los bloques.
+module rigid_magnets_west(z) {
+    // A ras de la cara, a ambos lados del nervio (borde interior a
+    // 5,8 = extremo del nervio, sin invadirlo; exterior a 9,8).
+    color([0.25, 0.25, 0.28])
+    for (s = [-1, 1])
+        translate([-pixel_size/2,
+                   s * rigid_magnet_off - rigid_magnet_w/2,
+                   z - rigid_magnet_h/2])
+            cube([rigid_magnet_t, rigid_magnet_w, rigid_magnet_h]);
+}
+
+// Bolsillos rectangulares de esos imanes (a restar de la carcasa),
+// con holgura rigid_magnet_pocket_clear por lado en ancho y alto.
+module rigid_magnet_pockets_west(z) {
+    for (s = [-1, 1])
+        translate([-pixel_size/2 - eps,
+                   s * rigid_magnet_off
+                       - (rigid_magnet_w
+                          + 2*rigid_magnet_pocket_clear)/2,
+                   z - (rigid_magnet_h
+                        + 2*rigid_magnet_pocket_clear)/2])
+            cube([rigid_magnet_t + eps,
+                  rigid_magnet_w + 2*rigid_magnet_pocket_clear,
+                  rigid_magnet_h + 2*rigid_magnet_pocket_clear]);
+}
+
+// Placas de acero de UN borde hembra (este en local; el sur es este
+// mismo módulo rotado -90°), a ras de la cara y a la misma z que el
+// imán vecino al que se enfrentan.
+module rigid_steel_east(z) {
+    color([0.55, 0.58, 0.62])
+    for (s = [-1, 1])
+        translate([pixel_size/2 - rigid_steel_t,
+                   s * rigid_steel_off - rigid_steel_w/2,
+                   z - rigid_steel_h/2])
+            cube([rigid_steel_t, rigid_steel_w, rigid_steel_h]);
+}
+
+// Bolsillos rectangulares de esas placas (a restar de la carcasa),
+// con holgura rigid_steel_pocket_clear por lado en ancho y alto.
+module rigid_steel_pockets_east(z) {
+    for (s = [-1, 1])
+        translate([pixel_size/2 - rigid_steel_t,
+                   s * rigid_steel_off
+                       - (rigid_steel_w
+                          + 2*rigid_steel_pocket_clear)/2,
+                   z - (rigid_steel_h
+                        + 2*rigid_steel_pocket_clear)/2])
+            cube([rigid_steel_t + eps,
+                  rigid_steel_w + 2*rigid_steel_pocket_clear,
+                  rigid_steel_h + 2*rigid_steel_pocket_clear]);
+}
+
+// Conjuntos bajo/alto del píxel: en cada esquina se cruzan un
+// elemento bajo y uno alto, nunca dos a la misma cota. Las sondas
+// de validación intersectan estos dos conjuntos (debe dar vacío).
+module rigid_elements_low() {
+    rigid_magnets_west(rigid_magnet_z_low); // imanes oeste
+    rigid_steel_east(rigid_magnet_z_low);   // acero este
+}
+module rigid_elements_high() {
+    rotate([0, 0, -90]) rigid_magnets_west(rigid_magnet_z_high); // norte
+    rotate([0, 0, -90]) rigid_steel_east(rigid_magnet_z_high);   // sur
+}
+
+// Nervio/lengüeta macho oeste + pogo (los imanes van aparte, en
+// rigid_elements_low/high, por el escalonado en z).
 module rigid_male_west(full = false, retract = 0) {
     // Nervio somero sobresaliendo de la cara oeste, con chaflán de
     // entrada en la punta (hull base->punta reducida en largo/alto).
@@ -621,12 +711,6 @@ module rigid_male_west(full = false, retract = 0) {
                 rotate([0, 90, 0])
                     cylinder(h = proud + 0.3, d = rigid_pogo_tip_d);
     }
-    // Imanes Ø4x3 a ras de la cara, a ambos lados del nervio
-    // (borde interior a 5,8 = extremo del nervio, sin invadirlo).
-    color([0.25, 0.25, 0.28])
-    for (y = [-rigid_magnet_off, rigid_magnet_off])
-        translate([-pixel_size/2, y, rigid_rib_z]) rotate([0, 90, 0])
-            cylinder(h = rigid_magnet_t, d = rigid_magnet_d);
 }
 
 // Ranura hembra del borde este (hueco a restar de la carcasa), con
@@ -672,13 +756,14 @@ module rigid_female_cut_east(full = false) {
     }
 }
 
-// Yugo de acero del fondo + pads de la ranura este y placas de acero
-// en D a ras de la cara. La cuerda del recorte en D queda fuera del
-// paso del nervio: el nervio (con su juego lateral máximo) nunca
-// toca el acero, y las caras pueden cerrar a rigid_face_gap.
+// Yugo de acero del fondo + pads de la ranura este (las placas de
+// acero a ras van aparte, en rigid_elements_low/high, por el
+// escalonado en z; su borde interior a 6,3 queda fuera del paso del
+// nervio con su juego lateral máximo, y las caras cierran a
+// rigid_face_gap).
 module rigid_female_lining_east(full = false, holes = false) {
     // Yugo de acero en el fondo (respalda los pads; en la carcasa real
-    // debería unirse por dentro a las placas en D como retorno de flujo)
+    // debería unirse por dentro a las placas como retorno de flujo)
     color([0.55, 0.58, 0.62])
         translate([pixel_size/2 - rigid_groove_depth, -rigid_rib_len/2,
                    full ? 0 : rigid_rib_z - rigid_rib_h/2])
@@ -740,22 +825,6 @@ module rigid_female_lining_east(full = false, holes = false) {
                 }
         }
     }
-    // Placas de acero en D a ras de la cara, frente a los imanes.
-    color([0.55, 0.58, 0.62])
-    for (s = [-1, 1])
-        intersection() {
-            translate([pixel_size/2 - rigid_steel_t,
-                       s * rigid_magnet_off, rigid_rib_z])
-                rotate([0, 90, 0])
-                    cylinder(h = rigid_steel_t, d = rigid_steel_d);
-            // Recorte en D: solo |y| >= rigid_steel_chord
-            translate([pixel_size/2 - rigid_steel_t - eps,
-                       s > 0 ? rigid_steel_chord : -pixel_size/2,
-                       rigid_rib_z - rigid_steel_d/2])
-                cube([rigid_steel_t + 2*eps,
-                      pixel_size/2 - rigid_steel_chord,
-                      rigid_steel_d]);
-        }
 }
 
 // Píxel esclavo rígido (maqueta: sin PCB ni internos, difusor completo
@@ -768,33 +837,18 @@ module rigid_pixel(center = false, full = false, holes = false,
         rounded_plate(pixel_size, pixel_size, slave_h, rigid_corner_r);
         rigid_female_cut_east(full);                    // este hembra
         rotate([0, 0, -90]) rigid_female_cut_east(full); // sur hembra
-        // Bolsillos de imán (oeste/norte) y de acero en D
-        // (este/sur): sin ellos el imán quedaba embutido en el
-        // sólido de la carcasa (solape interno del modelo, no
-        // entre piezas: la intersección pareja a paso 20 es 0).
-        for (a = [0, -90]) rotate([0, 0, a])
-            for (y = [-rigid_magnet_off, rigid_magnet_off])
-                translate([-pixel_size/2 - eps, y, rigid_rib_z])
-                    rotate([0, 90, 0])
-                        cylinder(h = rigid_magnet_t + eps,
-                                 d = rigid_magnet_d
-                                     + 2*rigid_magnet_pocket_clear);
-        for (a = [0, -90]) rotate([0, 0, a])
-            for (sgn = [-1, 1])
-                intersection() {
-                    translate([pixel_size/2 - rigid_steel_t, sgn * rigid_magnet_off,
-                               rigid_rib_z])
-                        rotate([0, 90, 0])
-                            cylinder(h = rigid_steel_t + eps,
-                                     d = rigid_steel_d
-                                         + 2*rigid_steel_pocket_clear);
-                    translate([pixel_size/2 - rigid_steel_t - eps,
-                               sgn > 0 ? rigid_steel_chord : -pixel_size/2,
-                               rigid_rib_z - rigid_steel_d/2])
-                        cube([rigid_steel_t + 2*eps,
-                              pixel_size/2 - rigid_steel_chord,
-                              rigid_steel_d]);
-                }
+        // Bolsillos rectangulares de imán (oeste bajo / norte alto)
+        // y de acero (este bajo / sur alto), con su holgura: sin
+        // ellos los elementos quedaban embutidos en el sólido de la
+        // carcasa. Con el escalonado en z tampoco los bolsillos se
+        // cruzan en las esquinas (hueco en z de 0,10 entre el techo
+        // del bolsillo bajo y el suelo del alto; ver asserts).
+        rigid_magnet_pockets_west(rigid_magnet_z_low);
+        rotate([0, 0, -90])
+            rigid_magnet_pockets_west(rigid_magnet_z_high);
+        rigid_steel_pockets_east(rigid_magnet_z_low);
+        rotate([0, 0, -90])
+            rigid_steel_pockets_east(rigid_magnet_z_high);
     }
     color([1.0, 0.97, 0.88, 0.85])
         translate([0, 0, slave_h - 0.28])
@@ -808,6 +862,8 @@ module rigid_pixel(center = false, full = false, holes = false,
     rotate([0, 0, -90]) rigid_male_west(full, retract); // norte macho
     rigid_female_lining_east(full, holes);             // pistas este
     rotate([0, 0, -90]) rigid_female_lining_east(full, holes); // sur
+    rigid_elements_low();   // imanes oeste + acero este (z=1,75)
+    rigid_elements_high();  // imanes norte + acero sur (z=5,25)
 }
 
 // Dos píxeles pegados este(hembra)-oeste(macho): paso = pixel_size.
@@ -820,7 +876,9 @@ module rigid_pair(full = false, holes = false) {
              " sobresale=", rigid_rib_out,
              " ranura_prof=", rigid_groove_depth,
              " holgura_lado=", rigid_groove_clear,
-             " cuerda_acero=", rigid_steel_chord,
+             " acero_de=", rigid_steel_off - rigid_steel_w/2,
+             " a=", rigid_steel_off + rigid_steel_w/2,
+             " iman_z=", rigid_magnet_z_low, "/", rigid_magnet_z_high,
              " compresion_contacto=", rigid_spring_deflection,
              "/", rigid_spring_travel_max));
 }
@@ -880,14 +938,39 @@ assert(hinge_z + hinge_r_male <= slave_h + 0.1,
 assert(hinge_clearance > 0, "La cuna hembra necesita holgura radial");
 assert(2*hinge_track_pitch + hinge_track_w*0.6 < hinge_barrel_len/2,
        "Las pistas anulares se salen del cilindro macho");
-// La cuerda en D debe quedar fuera del nervio con su juego máximo:
-// si no, el acero vuelve a bloquear el cierre (fallo original).
-assert(rigid_steel_chord > rigid_rib_len/2 + rigid_groove_clear,
-       "La placa de acero en D invade el paso del nervio macho");
-assert(rigid_magnet_off - rigid_magnet_d/2 >= rigid_rib_len/2 - 0.01,
+// El borde interior de la placa de acero debe quedar fuera del
+// nervio con su juego máximo: si no, el acero vuelve a bloquear
+// el cierre (fallo original de la pareja que no cerraba).
+assert(rigid_steel_off - rigid_steel_w/2
+       > rigid_rib_len/2 + rigid_groove_clear,
+       "La placa de acero invade el paso del nervio macho");
+assert(rigid_magnet_off - rigid_magnet_w/2 >= rigid_rib_len/2 - 0.01,
        "El imán macho invade el nervio");
-assert(rigid_magnet_off + rigid_steel_d/2 <= pixel_size/2,
+assert(rigid_magnet_off + rigid_magnet_w/2 <= pixel_size/2
+       && rigid_steel_off + rigid_steel_w/2 <= pixel_size/2,
        "Imanes/acero rígidos se salen del borde");
+// Escalonado en z de las esquinas: el techo del elemento bajo
+// (imán 3,25 / acero 3,35) debe quedar por debajo del suelo del
+// alto (acero 3,65 / imán 3,75), y lo mismo entre bolsillos con
+// su holgura (3,45 < 3,55). Si no, vuelven los cruces de esquina
+// (imán-imán NW de 23,026 mm3 con el diseño cilíndrico a z=3,5).
+assert(rigid_magnet_z_low
+           + max(rigid_magnet_h, rigid_steel_h)/2
+       < rigid_magnet_z_high
+           - max(rigid_magnet_h, rigid_steel_h)/2,
+       "Elementos bajo/alto se cruzan en z en las esquinas");
+assert(rigid_magnet_z_low
+           + max(rigid_magnet_h/2 + rigid_magnet_pocket_clear,
+                 rigid_steel_h/2 + rigid_steel_pocket_clear)
+       < rigid_magnet_z_high
+           - max(rigid_magnet_h/2 + rigid_magnet_pocket_clear,
+                 rigid_steel_h/2 + rigid_steel_pocket_clear),
+       "Bolsillos bajo/alto se cruzan en z en las esquinas");
+assert(rigid_magnet_z_low - rigid_steel_h/2 >= 0
+       && rigid_magnet_z_high + rigid_steel_h/2 <= slave_h
+       && rigid_magnet_z_low - rigid_magnet_h/2 >= 0
+       && rigid_magnet_z_high + rigid_magnet_h/2 <= slave_h,
+       "Imanes/acero escalonados se salen del grosor del píxel");
 assert(2*rigid_track_pitch + rigid_track_w*0.6 < rigid_rib_len/2,
        "Los contactos rígidos se salen del nervio");
 // Stack axial de contactos: la punta del pogo comprimida toca justo

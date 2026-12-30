@@ -244,7 +244,11 @@ static void master_rx(tacmag_sim_node_t *m, tacmag_side_t side, uint8_t byte)
                 fr.type != TACMAG_MSG_ACK &&
                 tacmag_dedup_seen_at(&m->m_dedup, fr.src, fr.seq,
                                      m->sim->now_ms);
-    if (!duplicate && fr.type == TACMAG_MSG_TOUCH) {
+    /* La repetición de señal de vida (pulsado con duración >0)
+     * no cuenta como toque, igual que en el maestro real. */
+    if (!duplicate && fr.type == TACMAG_MSG_TOUCH &&
+        !(fr.payload_len >= 3 && fr.payload[0] &&
+          ((fr.payload[1] | (fr.payload[2] << 8)) & 0x0FFFu) > 0)) {
         m->m_touches++;
         m->m_last_touch_src = fr.src;
         m->m_last_touch_pressed = fr.payload_len >= 1 && fr.payload[0];

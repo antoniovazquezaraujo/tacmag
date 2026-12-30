@@ -138,6 +138,7 @@ int main(void)
     inject(&node, TACMAG_SIDE_WEST, &fr);
     CHECK(node.coordinator_id == 0x1111);
     CHECK(tacmag_node_neighbor_mask(&node) == (1u << TACMAG_SIDE_WEST));
+    tacmag_node_touch(&node, false, 100); /* suelta el toque anterior */
     tx_clear(&f);
     tacmag_node_touch(&node, true, 0);
     /* Dirigido solo por el lado padre (oeste, hacia el maestro). */
@@ -150,6 +151,25 @@ int main(void)
                  payload, (uint8_t)plen);
     inject(&node, TACMAG_SIDE_EAST, &fr);
     CHECK(!node.ack_pending);
+    tx_clear(&f);
+
+    /* Señal de vida: con el dedo puesto repite el TOUCH pulsado
+     * cada 200 ms, sin ACK (perder una se cura con la siguiente).
+     * Es lo que permite al maestro no disparar un toque largo
+     * fantasma si retiran el píxel pulsado. */
+    f.now += 200; tacmag_node_tick(&node);
+    CHECK(tx_frame(&f, TACMAG_SIDE_WEST, 0, &fr) &&
+          fr.type == TACMAG_MSG_TOUCH && fr.dst == 0x1111 &&
+          fr.payload[0] == 1 && fr.payload[1] == 200 &&
+          !(fr.flags & TACMAG_FLAG_ACK_REQUESTED));
+    tx_clear(&f);
+    tacmag_node_touch(&node, false, 450); /* suelta: cesa la repetición */
+    tx_clear(&f);
+    f.now += 1000; tacmag_node_tick(&node);
+    { int i, touches = 0;
+      for (i = 0; tx_frame(&f, TACMAG_SIDE_WEST, i, &fr); i++)
+          if (fr.type == TACMAG_MSG_TOUCH && fr.payload[0]) touches++;
+      CHECK(touches == 0); }
     tx_clear(&f);
 
     /* Orden de luz con brillo sobre el límite local (96): se recorta. */

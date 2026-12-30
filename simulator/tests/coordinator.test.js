@@ -261,7 +261,8 @@ test('apps de ejemplo: reloj, temporizador, dado, semáforo, dibujo, Simon, metr
   assert.equal(r.app.state().painted, 3);
   r.runtime.release('p-0-0');
   r.runtime.release('p-1-0');
-  r.advance(700, 100); // p-2-0 sigue pulsado: toque largo
+  // p-2-0 sigue pulsado con su señal de vida: toque largo.
+  for (let i = 0; i < 7; i += 1) { r.runtime.refresh('p-2-0'); r.advance(100, 100); }
   assert.equal(r.app.state().painted, 0);
   r.runtime.release('p-2-0');
 
@@ -295,11 +296,15 @@ test('runtime coordinado: soltar con duración y toque largo', () => {
   assert.deepEqual(events, ['press 0,0', 'release 0,0 120']);
 
   runtime.touch('p-2-2');
+  runtime.tick(1320); runtime.refresh('p-2-2'); // señal de vida del dedo
+  runtime.tick(1520); runtime.refresh('p-2-2');
   runtime.tick(1600); // 480 ms: aún no
   assert.equal(events.filter((e) => e.startsWith('long')).length, 0);
+  runtime.tick(1720); runtime.refresh('p-2-2');
   runtime.tick(1800); // 680 ms sin soltar: toque largo, una vez
+  runtime.tick(1920); runtime.refresh('p-2-2');
   runtime.tick(2600);
-  assert.deepEqual(events.filter((e) => e.startsWith('long')), ['long 2,2 680']);
+  assert.deepEqual(events.filter((e) => e.startsWith('long')), ['long 2,2 600']);
   runtime.release('p-2-2');
   assert.equal(events.at(-1), 'release 2,2 1480');
 });
@@ -329,4 +334,22 @@ test('dibujo: deslizar soltando antes pinta; retirar pulsado no bloquea', () => 
   runtime.touch('p-2-0'); // toque nuevo: cicla a cian
   assert.equal(orders.get('p-2-0').color, '#22d3ee');
   assert.ok(app.state().painted >= 2);
+});
+
+test('toque largo sin señal de vida no dispara (retirar pulsado)', () => {
+  const runtime = createCoordinator({ pixels: grid(3, 3) });
+  const events = [];
+  runtime.tacmag.on_long_touch((p, ms) => events.push(`long ${p.x},${p.y} ${ms}`));
+  runtime.tick(1000);
+  runtime.touch('p-1-1');
+  // La pieza se retira con el dedo puesto: deja de repetir el
+  // pulsado y el maestro aún no lo sabe por timeout. No debe
+  // disparar el toque largo fantasma (borraba el dibujo).
+  runtime.tick(2000);
+  runtime.tick(5000);
+  assert.deepEqual(events, []);
+  // Si el refresco vuelve (dedo sigue ahí), dispara entonces.
+  runtime.refresh('p-1-1');
+  runtime.tick(5100);
+  assert.equal(events.length, 1);
 });

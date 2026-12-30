@@ -330,10 +330,14 @@ size_t tacmag_payload_neighbor(uint8_t *out, uint8_t side, bool connected,
     return 6;
 }
 
-size_t tacmag_payload_touch(uint8_t *out, bool pressed, uint16_t held_ms)
+size_t tacmag_payload_touch(uint8_t *out, bool pressed, uint16_t held_ms,
+                            uint8_t boot_epoch)
 {
     out[0] = pressed ? 1u : 0u;
-    put_u16le(&out[1], held_ms);
+    if (held_ms > 4095u)
+        held_ms = 4095u;
+    put_u16le(&out[1],
+              (uint16_t)(held_ms | ((uint16_t)(boot_epoch & 0xFu) << 12)));
     return 3;
 }
 
