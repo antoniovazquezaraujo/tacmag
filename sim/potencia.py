@@ -654,6 +654,48 @@ def tabla_barra_1x9() -> str:
     return "\n".join(out)
 
 
+def tabla_clip_usb() -> str:
+    """Clip USB de borde (propuesta Antonio 2026-12-30): pieza mínima
+    solo-USB-C que inyecta 5 V por UN borde libre, sin ocupar celda.
+    Cada clip se modela como barra de un segmento (red_con_barras):
+    fuente ideal a v_bus tras un borde de acople. Su techo práctico
+    es el borde: 2 contactos '+' y 2 GND a 0,5 A de diseño = 1 A por
+    clip, y el fusible/limitador del clip debe fijarse ahí."""
+    escenarios = [
+        ("10x10, 1 clip esquina", 10, 10, [(0, 0)]),
+        ("10x10, 1 clip centro de lado", 10, 10, [(9, 4)]),
+        ("10x10, 2 clips centros lados opuestos", 10, 10, [(0, 4), (9, 5)]),
+        ("10x10, 4 clips esquinas", 10, 10,
+         [(0, 0), (0, 9), (9, 0), (9, 9)]),
+        ("10x10, 4 clips centros de lado", 10, 10,
+         [(0, 4), (9, 5), (4, 0), (5, 9)]),
+        ("10x10, 6 clips perímetro", 10, 10,
+         [(0, 0), (0, 9), (9, 0), (9, 9), (0, 4), (9, 5)]),
+        ("1x100, 1 clip extremo", 1, 100, [(0, 0)]),
+        ("1x100, 2 clips (px 26 y 76)", 1, 100, [(0, 25), (0, 75)]),
+        ("1x100, 4 clips cada ~25 px", 1, 100,
+         [(0, 12), (0, 38), (0, 62), (0, 88)]),
+        ("1x100, 5 clips cada 20 px", 1, 100,
+         [(0, 10), (0, 30), (0, 50), (0, 70), (0, 90)]),
+        ("1x100, 10 clips cada 10 px", 1, 100,
+         [(0, 5 + 10 * k) for k in range(10)]),
+    ]
+    out = ["### Clip USB de borde (propuesta, inyección por un borde, "
+           "Rc=100mΩ, techo de diseño 1 A/clip)",
+           "",
+           "| Escenario | I/pixel | I total | Vmin | I borde pixel-pixel "
+           "peor | A por clip (peor) |",
+           "|---|---|---:|---:|---:|---:|"]
+    for nombre, f, c, pos in escenarios:
+        for etq, i_px in (("15,6mA", S.i_tipico), ("38mA", S.i_blanco_max)):
+            r = red_con_barras(f, c, [[[p]] for p in pos], i_px, 0.100)
+            vmin = fmt(r.v_min) + " V" if r.v_min >= 3.0 else "colapso"
+            out.append(
+                f"| {nombre} | {etq} | {fmt(r.i_total)} A | {vmin} | "
+                f"{fmt(r.i_borde_pixel_max)} A | {fmt(max(r.i_por_barra))} A |")
+    return "\n".join(out)
+
+
 def tabla_termica() -> str:
     out = ["### Calentamiento de un contacto de potencia (P=I^2*Rc, dT=P*Rth)",
            "",
@@ -891,8 +933,16 @@ def selftest() -> None:
     # no a 9 (9x650mAh exigiria ~1 Wh/cm3 de celda: no cabe).
     wh_barra = capacidad_celda_wh(165, 15, 8, 0.50) * S.bat_dod * S.boost_eff
     assert 3.5 < wh_barra / 1.80 < 4.5
+    # Clip USB de borde: 4 clips dan blanco pleno en 10x10 y 1x100
+    # sin pasar de 1 A/clip; 1 clip colapsa la tira 1x100.
+    for f, c, pos in ((10, 10, [(0, 4), (9, 5), (4, 0), (5, 9)]),
+                      (1, 100, [(0, 12), (0, 38), (0, 62), (0, 88)])):
+        r = red_con_barras(f, c, [[[p]] for p in pos], S.i_blanco_max, 0.1)
+        assert r.v_min >= S.v_min_diseno and max(r.i_por_barra) <= 1.0, r
+    assert red_con_barras(1, 100, [[[(0, 0)]]], S.i_tipico, 0.1).v_min < 0
     print("selftest OK: cadena analítica == nodal, brillo, simetría 180°, "
-          "R_borde -29%, phantom con/sin solución, barra 1x9 KCL/simetría")
+          "R_borde -29%, phantom con/sin solución, barra 1x9 KCL/simetría, "
+          "clip USB 4 clips blanco pleno 10x10/1x100")
 
 
 def main() -> None:
@@ -908,7 +958,7 @@ def main() -> None:
         return
     print("# Tablas del modelo de potencia TacMag (generado por sim/potencia.py)\n")
     for tabla in (tabla_cadena, tabla_mallas, tabla_brillo, tabla_autonomia,
-                  tabla_barra_1x9, tabla_termica, tabla_phantom,
+                  tabla_barra_1x9, tabla_clip_usb, tabla_termica, tabla_phantom,
                   tabla_cortos, extras):
         print(tabla())
         print()

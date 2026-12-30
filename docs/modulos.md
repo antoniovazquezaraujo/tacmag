@@ -50,6 +50,98 @@ es cuadrada, de unos 2×2 cm; cambia el grosor según lo que lleven dentro
 - Una pieza USB solo-fuente, sin coordinador, queda como variante
   posible de sobremesa, pero no es necesaria en el diseño por defecto:
   maestro-USB para corriente y módulos batería para portátil.
+  Para paneles grandes fijos, esa pieza solo-fuente toma la forma del
+  clip USB de borde siguiente.
+
+### Clip USB de borde (propuesta de Antonio, 2026-12-30)
+
+Pieza mínima de inyección de energía para uso fijo: **no es un píxel
+2×2 ni ocupa celda**. Solo lleva lo justo para su trabajo: entrada
+USB-C, imanes y contactos de acople. Se engancha a un borde libre de
+la malla y mete 5 V por ese borde; con una regleta o alimentador
+múltiple se conectan varios (cinco o seis, los que hagan falta)
+repartidos por los bordes de una plancha grande o a lo largo de una
+tira larga, y la corriente entra repartida en vez de por un solo
+punto. Es el equivalente enchufado de repartir baterías: baterías
+para portátil, clips para fijo.
+
+- **Forma**: una lengüeta del ancho de un borde (2 cm) y apenas unos
+  mm de fondo, lo que ocupe el USB-C; grosor parecido al píxel para
+  apoyar plano. Sin LED, sin tacto, sin micro, sin firmware: no se
+  anuncia al coordinador ni cuenta como celda. El maestro no sabe
+  cuántos hay; solo nota que el raíl aguanta (ver límite de brillo
+  abajo).
+- **Contactos**: solo potencia. Lleva `+` y `GND` en las posiciones
+  del orden `+ GND D GND +`, pero **la posición D va ciega** (sin
+  contacto, o contacto aislado sin conectar a nada): el clip no debe
+  tocar la línea de datos, ni cargarla, ni cortocircuitarla. Así no
+  interviene en el protocolo ni en el phantom power.
+- **Orientación macho/hembra**: con la convención norte/oeste macho
+  y este/sur hembra, un clip no vale para los cuatro lados. Hacen
+  falta **dos variantes**: clip hembra (ranura + pads + aceros) para
+  enganchar a bordes norte/oeste de la malla, y clip macho (nervio +
+  pogo + imanes) para bordes este/sur. Se distinguen por forma y
+  color; la variante macho lleva los pogo vivos al aire cuando está
+  desacoplada, así que su salida debe estar deshabilitada sin acople
+  o protegida contra cortos (abajo).
+- **Diodo ideal / OR-ing por clip**: varios alimentadores en paralelo
+  sobre el mismo raíl se pelean si difieren en tensión (ΔV de 50–
+  200 mV sobre lazos de decenas de mΩ son amperios de corriente de
+  pelea, ver `sim/potencia.py`). Cada clip lleva un diodo ideal
+  (MOSFET con controlador, caída de mV; un Schottky perdería
+  0,3–0,4 V, demasiado sobre 5 V) para que solo inyecte y nunca
+  reciba corriente de la malla ni de otro alimentador. Lo mismo
+  protege si se mezcla clip con batería o con el USB del maestro.
+- **Limitador/fusible por clip**: el techo práctico del clip es su
+  único borde de acople: 2 contactos `+` y 2 GND a 0,5 A de diseño
+  por contacto = **1 A por clip**. Fusible rearmable o eFuse fijado
+  a ~1 A protege contactos, cable y alimentador ante corto al
+  acoplar torcido, y de paso hace que un alimentador débil no sea
+  arrastrado por los demás. Un alimentador de 2–3 A por clip no
+  aporta nada por encima de ese amperio: mejor varios clips de 1 A
+  repartidos que uno gordo en una esquina.
+- **USB-C**: solo alimentación 5 V; resistencias de configuración CC
+  (5,1 kΩ) para pedir 5 V a cualquier fuente USB-C, sin negociar
+  tensiones mayores. Nada de datos por el clip: instalar aplicaciones
+  sigue siendo cosa del USB del maestro.
+
+**Cuántos y dónde** (modelo `sim/potencia.py`, tabla «Clip USB de
+borde», Rc = 100 mΩ, píxel típico 15,6 mA / blanco 38 mA con LED V6
+y MCU dormido; Vmin de diseño ≥ 4,2 V):
+
+| Escenario | Típico: Vmin / A por clip | Blanco: Vmin / A por clip |
+|---|---:|---:|
+| 10×10, 1 clip esquina | 4,53 V / 1,56 A ✗ | 3,86 V / 3,80 A ✗ |
+| 10×10, 2 clips centros lados opuestos | 4,84 V / 0,78 A ✓ | 4,61 V / 1,90 A ✗ |
+| 10×10, 4 clips centros de lado | 4,92 V / 0,39 A ✓ | 4,81 V / 0,95 A ✓ |
+| 10×10, 6 clips perímetro | 4,94 V / 0,29 A ✓ | 4,85 V / 0,71 A ✓ |
+| 1×100, 1 clip extremo | colapso ✗ | colapso ✗ |
+| 1×100, 2 clips (px 26 y 76) | 4,30 V / 0,79 A ✓ | 3,29 V / 1,92 A ✗ |
+| 1×100, 4 clips cada ~25 px | 4,80 V / 0,40 A ✓ | 4,50 V / 0,97 A ✓ |
+| 1×100, 5 clips cada 20 px | 4,86 V / 0,32 A ✓ | 4,66 V / 0,78 A ✓ |
+
+Lecturas:
+
+- **10×10**: a brillo típico bastan **2 clips** en centros de lados
+  opuestos; para blanco pleno, **4 clips** (centros de lado mejor
+  que esquinas: Vmin 4,81 frente a 4,76 V). Con 1 clip la tensión
+  casi aguanta a típico, pero ese borde llevaría 1,56 A: manda el
+  contacto, no la caída.
+- **1×100**: desde un extremo colapsa incluso a típico (la caída en
+  cadena crece con el cuadrado de la longitud). **2 clips** a un
+  cuarto y tres cuartos dan típico; **4 clips cada ~25 píxeles**
+  dan blanco pleno, y 5 cada 20 van sobrados. Regla: un clip cada
+  20–25 píxeles de tira para blanco, cada ~50 para típico.
+- El USB del maestro cuenta como un punto de inyección más (con su
+  propio límite de borde), así que en la práctica los clips son los
+  puntos extra que faltan, no necesariamente todos.
+- Como el clip no se anuncia, el **límite global de brillo** del
+  maestro no puede contar clips: debe estimar la energía disponible
+  por la tensión del raíl que miden los píxeles (o asumir el peor
+  caso). Añadir clips sube el raíl y el maestro puede relajar el
+  recorte; quitarlos lo baja y recorta. Es un lazo de control nuevo
+  a diseñar, o alternativamente un clip «listo» con micro que sí se
+  anuncie — pero eso ya no es la piecita mínima.
 
 ### Módulo batería (no-pantalla)
 
