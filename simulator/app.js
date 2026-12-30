@@ -108,23 +108,12 @@ for (let y = 0; y < ROWS; y += 1) {
   }
 }
 
-let touchedId = null; // píxel con el dedo puesto (herramienta tocar)
-function releaseTouched() {
-  if (coordinator && touchedId !== null) coordinator.release(touchedId);
-  touchedId = null;
-}
-
 function applyTool(x, y) {
   selected = { x, y };
   if (tool === 'tocar') {
     const node = mesh.nodeAt(x, y);
-    if (coordinator && node && node.powered) {
-      if (touchedId !== node.id) {
-        releaseTouched();
-        coordinator.touch(node.id);
-        touchedId = node.id;
-      }
-    } else mesh.touchAt(x, y);
+    if (coordinator && node && node.powered) coordinator.touch(node.id);
+    else mesh.touchAt(x, y);
   } else if (tool === 'retirar') {
     mesh.removePixel(x, y);
   } else if (!mesh.nodeAt(x, y)) {
@@ -150,11 +139,11 @@ gridEl.addEventListener('pointerdown', (event) => {
   applyTool(Number(cell.dataset.x), Number(cell.dataset.y));
 });
 gridEl.addEventListener('pointerover', (event) => {
-  if (!painting) return;
+  if (!painting || tool === 'tocar') return;
   const cell = event.target.closest('.celda');
   if (cell) applyTool(Number(cell.dataset.x), Number(cell.dataset.y));
 });
-window.addEventListener('pointerup', () => { painting = false; releaseTouched(); });
+window.addEventListener('pointerup', () => { painting = false; });
 
 const HELP = {
   tocar: 'Pulsa un píxel para tocarlo. En el intermitente lo enciende o apaga; en la onda el toque se propaga; en tres en raya coloca X u O por turnos; en un píxel, cada toque cambia de modo.',
