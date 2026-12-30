@@ -296,10 +296,21 @@ int main(void)
     grid(&host, 2, 2, 0, 0);
     CHECK(tacmag_lua_host_load_file(&host, "../../simulator/lua/simon.lua"));
     tacmag_lua_host_step(&host, 300);
+    {
+        /* Modo atracción: sin tocar, un cuadrante luce y va rotando. */
+        int attract_first = simon_flash(&host);
+        CHECK(attract_first >= 1 && attract_first <= 4);
+        tacmag_lua_host_step(&host, 500);
+        CHECK(simon_flash(&host) != 0);
+        CHECK(simon_flash(&host) != attract_first);
+    }
     touch_at(&host, 0, 0, 0, 0); /* empieza */
+    tacmag_lua_host_release(&host, MASTER);
     {
         static const int cells[4][2] = {{0,0},{1,0},{0,1},{1,1}};
-        int first = simon_wait_flash(&host);
+        int first;
+        simon_wait_dim(&host); /* se apaga la atracción al empezar */
+        first = simon_wait_flash(&host);
         CHECK(first >= 1 && first <= 4);
         simon_wait_dim(&host);
         tacmag_lua_host_step(&host, 500); /* fin de playback -> input */

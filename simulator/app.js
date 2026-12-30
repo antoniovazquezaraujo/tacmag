@@ -180,7 +180,31 @@ document.querySelectorAll('.tool-btn').forEach((button) => {
   });
 });
 
+function sceneSimon() {
+  clearMesh();
+  for (let y = 3; y < 7; y += 1) {
+    for (let x = 8; x < 12; x += 1) {
+      mesh.addPixel(x, y, x === 8 && y === 3 ? 'maestro' : 'esclavo');
+    }
+  }
+  selected = { x: 8, y: 3 };
+}
+
+function simonMeshIsSuitable() {
+  const pixels = mesh.screenPixels();
+  if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
+  if (pixels.length < 4) return false;
+  const xs = pixels.map((p) => p.x);
+  const ys = pixels.map((p) => p.y);
+  return Math.max(...xs) - Math.min(...xs) >= 1 &&
+    Math.max(...ys) - Math.min(...ys) >= 1;
+}
+
 function setApp(appId) {
+  // Simon necesita cuatro cuadrantes y un maestro. Si la escena actual
+  // no sirve (p. ej. los tres píxeles iniciales en fila), preparar una
+  // 4x4 en vez de abrir una app que parece muerta.
+  if (appId === 'simon' && !simonMeshIsSuitable()) sceneSimon();
   currentApp = appId;
   document.querySelectorAll('.app-btn').forEach((b) =>
     b.classList.toggle('activa', b.dataset.app === appId));
@@ -193,6 +217,9 @@ function setApp(appId) {
       : `Aplicación «${appId}» entregada a ${entryPoints} píxel(es) maestro/USB; se propaga por vecinos.`)
     : `Aplicación «${appId}» no entregada: no hay ningún maestro/USB que alimente la malla.`;
   logEl.appendChild(li);
+  if (appId === 'simon') {
+    helpEl.textContent = 'Simon: los cuadrantes se encienden por turnos. Toca cualquier píxel para empezar, mira la secuencia y repítela tocando los cuadrantes.';
+  }
   render();
 }
 
@@ -280,6 +307,19 @@ document.getElementById('velocidad').addEventListener('change', (event) => {
   speed = Number(event.target.value);
 });
 
+function dimColor(hex, brightness) {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!match) return hex;
+  const value = parseInt(match[1], 16);
+  // Suelo del 8 % para que un píxel tenue siga distinguiéndose del
+  // apagado; el destello a brillo 1 se ve a plena intensidad. Sin
+  // esto, Simon parecía no hacer nada: tenue y destello se pintaban
+  // exactamente igual.
+  const scale = 0.08 + 0.92 * Math.max(0, Math.min(1, brightness == null ? 1 : brightness));
+  const channel = (shift) => Math.round(((value >> shift) & 255) * scale);
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
+}
+
 function render() {
   const byPosition = new Map();
   for (const node of mesh.snapshot()) {
@@ -304,7 +344,9 @@ function render() {
     if (!node.powered) cell.classList.add('sin-energia');
     if (node.light.on) cell.classList.add('encendido');
     if (selected && selected.x === x && selected.y === y) cell.classList.add('seleccionada');
-    cell.style.background = node.light.on ? node.light.color : (node.powered ? '#111827' : '#030712');
+    cell.style.background = node.light.on
+      ? dimColor(node.light.color, node.light.brightness)
+      : (node.powered ? '#111827' : '#030712');
     cell.style.color = node.light.color;
     coordEl.textContent = !node.isModule && node.coord ? `${node.coord.x},${node.coord.y}` : '';
     typeEl.textContent = { maestro: 'M', usb: '⏚', bateria: '🔋', sonido: '🔊', radio: '📶' }[node.type] || '';

@@ -1,4 +1,5 @@
 -- Simon (panel 2x2 o mayor, cuatro cuadrantes de color).
+-- Al abrirlo, los cuadrantes se encienden por turnos (modo atracción).
 -- Toque para empezar: la secuencia se reproduce y hay que repetirla
 -- tocando los cuadrantes; cada ronda añade un paso. Fallo: todo rojo
 -- y toque para reintentar. Pitido por cuadrante si hay módulo sonido.
@@ -13,6 +14,7 @@ local play_index = 1
 local showing = false
 local input_index = 1
 local seeded = false
+local attract = 1
 
 local function quadrant(pixel)
   local shape = tacmag.shape()
@@ -47,6 +49,11 @@ local function new_game()
 end
 
 tacmag.every(400, function()
+  if phase == "idle" then
+    attract = attract % 4 + 1
+    render(attract)
+    return
+  end
   if phase ~= "playback" then return end
   if showing then
     showing = false
@@ -94,5 +101,5 @@ tacmag.on_touch(function(pixel)
   end
 end)
 
-tacmag.on_shape(function() render(nil) end)
-render(nil)
+tacmag.on_shape(function() render(phase == "idle" and attract or nil) end)
+render(attract)

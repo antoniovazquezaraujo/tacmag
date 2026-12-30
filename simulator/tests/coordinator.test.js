@@ -282,6 +282,38 @@ test('apps de ejemplo: reloj, temporizador, dado, semáforo, dibujo, Simon, metr
   assert.equal(r.app.state().bpm, 65);
 });
 
+test('Simon: modo atracción visible al abrir y toque para empezar', () => {
+  const apps = require('../coordinated-apps.js');
+  const orders = new Map();
+  const runtime = createCoordinator({
+    pixels: grid(2, 2),
+    sendLight: (id, order) => orders.set(id, order)
+  });
+  const app = apps.simon(runtime.tacmag);
+  const bright = () => [...orders.entries()]
+    .filter(([, order]) => order.brightness === 1).map(([id]) => id);
+  const dim = () => [...orders.values()]
+    .filter((order) => order.brightness === 0.12).length;
+
+  // Al abrir ya hay un cuadrante a plena luz y los demás tenues:
+  // no espera en silencio a que el usuario adivine que hay que tocar.
+  assert.equal(app.state().phase, 'idle');
+  assert.deepEqual(bright(), ['p-0-0']);
+  assert.equal(dim(), 3);
+
+  runtime.tick(400);
+  assert.deepEqual(bright(), ['p-1-0'], 'la atracción avanza sola');
+  runtime.tick(800);
+  assert.deepEqual(bright(), ['p-0-1']);
+
+  runtime.touch('p-0-0');
+  assert.equal(app.state().phase, 'playback');
+  assert.equal(app.state().length, 1);
+  runtime.tick(1200); // primer destello de la secuencia
+  assert.equal(bright().length, 1);
+  assert.equal(dim(), 3);
+});
+
 test('runtime coordinado: soltar con duración y toque largo', () => {
   const runtime = createCoordinator({ pixels: grid(3, 3) });
   const events = [];
