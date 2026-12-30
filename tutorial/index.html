@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TacMag — Tutorial visual: aprende a programarlo tocando</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#16213a; --ink:#e2e8f0;
+    --muted:#94a3b8; --accent:#22d3ee; --accent2:#f472b6; --ok:#4ade80;
+    --warn:#f59e0b; --line:#334155; --code:#0b1220;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
+  header{padding:28px 20px 8px;max-width:1180px;margin:auto}
+  header h1{margin:0 0 6px;font-size:clamp(26px,4vw,40px)}
+  header h1 .mag{color:var(--accent)}
+  header p{color:var(--muted);max-width:760px;margin:0}
+  code{background:var(--code);padding:1px 6px;border-radius:6px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;color:#bae6fd}
+  .wrap{max-width:1180px;margin:auto;padding:16px 20px 48px}
+  nav.lessons{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  nav.lessons button{background:var(--panel);color:var(--ink);border:1px solid var(--line);
+    border-radius:999px;padding:8px 14px;cursor:pointer;font-size:14px}
+  nav.lessons button:hover{border-color:var(--accent)}
+  nav.lessons button.active{background:var(--accent);color:#082f3a;border-color:var(--accent);font-weight:700}
+  nav.lessons button .done{color:var(--ok);font-weight:700}
+  nav.lessons button.active .done{color:#14532d}
+  .progress{height:10px;background:var(--panel);border-radius:999px;overflow:hidden;margin:4px 0 18px}
+  .progress>div{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));
+    transition:width .4s}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .card h2{margin:0 0 8px;font-size:22px}
+  .card h3{margin:16px 0 6px;font-size:15px;color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+  .card p{margin:8px 0}
+  .idea{background:rgba(34,211,238,.08);border-left:4px solid var(--accent);
+    padding:10px 14px;border-radius:0 10px 10px 0;margin:12px 0}
+  .reto{background:rgba(245,158,11,.10);border-left:4px solid var(--warn);
+    padding:10px 14px;border-radius:0 10px 10px 0;margin:12px 0}
+  textarea{width:100%;min-height:230px;background:var(--code);color:#dbeafe;border:1px solid var(--line);
+    border-radius:12px;padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:13.5px;line-height:1.5;resize:vertical;tab-size:2}
+  textarea.lua{border-color:#155e75}
+  .tabs{display:flex;gap:8px;margin:10px 0 8px}
+  .tabs button{background:transparent;color:var(--muted);border:1px solid var(--line);
+    border-radius:8px 8px 0 0;padding:6px 12px;cursor:pointer}
+  .tabs button.active{color:var(--ink);background:var(--code);border-bottom-color:var(--code);font-weight:700}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+  button.act{background:var(--accent);color:#082f3a;border:0;border-radius:10px;
+    padding:10px 18px;font-weight:700;cursor:pointer;font-size:15px}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);
+    border-radius:10px;padding:10px 16px;cursor:pointer;font-size:15px}
+  button.ghost:hover{border-color:var(--accent)}
+  button.done-btn[aria-pressed="true"]{background:var(--ok);color:#052e16;border-color:var(--ok);font-weight:700}
+  .mesh{display:grid;gap:8px;justify-content:center;margin:14px auto;padding:16px;
+    background:radial-gradient(ellipse at center,#1c2b47 0%,#101a2e 75%);border-radius:16px;
+    border:1px solid var(--line);width:fit-content;max-width:100%}
+  .cell{width:52px;height:52px;border-radius:12px;background:#26334d;border:1px solid #3b4c6e;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;
+    transition:transform .08s;user-select:none;-webkit-tap-highlight-color:transparent}
+  .cell:hover{transform:scale(1.05)}
+  .cell:active{transform:scale(.96)}
+  .cell .led{width:34px;height:34px;border-radius:50%;background:#334155;
+    transition:background .12s,box-shadow .12s,opacity .12s}
+  .cell .tag{position:absolute;top:2px;left:5px;font-size:9px;color:var(--muted)}
+  .cell.empty{background:transparent;border:1px dashed #3b4c6e;cursor:pointer}
+  .cell.empty .led{display:none}
+  .cell.empty::after{content:"+";color:#475569;font-size:20px}
+  .mesh.small .cell{width:38px;height:38px;border-radius:9px}
+  .mesh.small .cell .led{width:25px;height:25px}
+  .hint{color:var(--muted);font-size:14px;text-align:center}
+  #log{background:var(--code);border:1px solid var(--line);border-radius:12px;
+    padding:10px 14px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;
+    min-height:44px;max-height:130px;overflow:auto;white-space:pre-wrap;color:#a5f3fc}
+  #log .err{color:#fca5a5}
+  .navrow{display:flex;justify-content:space-between;margin-top:18px;gap:10px}
+  footer{max-width:1180px;margin:auto;padding:0 20px 36px;color:var(--muted);font-size:14px}
+  .kbd{border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:0 6px;background:var(--panel)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Tac<span class="mag">Mag</span>: aprende a programarlo tocando</h1>
+  <p>Seis lecciones cortas. En cada una lees la idea, miras el código <strong>Lua</strong>
+  (el que correrá en el maestro real), lo ejecutas sobre una malla de píxeles tocable
+  y resuelves un reto. Sin instalar nada: esta página es todo el laboratorio.</p>
+  <p style="margin-top:10px">La idea en un minuto: el <strong>maestro</strong> ejecuta tu programa Lua y
+  guarda el estado; los <strong>esclavos</strong> solo avisan de los toques y obedecen órdenes de luz.
+  Tú registras <em>qué hacer cuando pase algo</em>; no hay bucle principal que escribir.</p>
+</header>
+
+<div class="wrap">
+  <nav class="lessons" id="lesson-nav" aria-label="Lecciones"></nav>
+  <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+
+  <div class="grid">
+    <section class="card" aria-live="polite">
+      <h2 id="lesson-title"></h2>
+      <div id="lesson-body"></div>
+      <div class="reto"><strong>🎯 Reto:</strong> <span id="lesson-challenge"></span></div>
+      <div class="row">
+        <button class="ghost done-btn" id="btn-done" aria-pressed="false">Reto conseguido ✓</button>
+      </div>
+      <h3>Código</h3>
+      <div class="tabs" role="tablist">
+        <button id="tab-lua" class="active" role="tab">Lua (maestro real)</button>
+        <button id="tab-js" role="tab">JS equivalente (se ejecuta aquí)</button>
+      </div>
+      <textarea id="code-lua" class="lua" spellcheck="false"
+        aria-label="Código Lua de la lección, editable"></textarea>
+      <textarea id="code-js" spellcheck="false" hidden
+        aria-label="Código JavaScript equivalente, editable y ejecutable"></textarea>
+      <p class="hint" style="text-align:left">El Lua es el programa de verdad; como el navegador
+      no habla Lua, la malla ejecuta su gemelo en JS contra la misma API <code>tacmag</code>.
+      Edita el JS y pulsa Ejecutar para ver el efecto al instante; luego lleva el cambio al Lua.</p>
+      <div class="row">
+        <button class="act" id="btn-run">▶ Ejecutar</button>
+        <button class="ghost" id="btn-reset">↺ Reiniciar lección</button>
+        <button class="ghost" id="btn-edit" hidden>🧩 Añadir / quitar piezas</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Tu malla</h2>
+      <p class="hint" id="mesh-hint">Toca los píxeles con el ratón o el dedo.</p>
+      <div class="mesh" id="mesh"></div>
+      <h3>Registro del maestro</h3>
+      <div id="log"></div>
+      <p class="hint" style="text-align:left">Aquí aparece lo que tu programa escribe con
+      <code>tacmag.log(...)</code> y los errores si el código editado se rompe.</p>
+    </section>
+  </div>
+
+  <div class="navrow">
+    <button class="ghost" id="btn-prev">← Lección anterior</button>
+    <button class="act" id="btn-next">Siguiente lección →</button>
+  </div>
+</div>
+
+<footer>
+  <p>Esto es el aperitivo: la guía escrita completa está en
+  <code>docs/tutorial-api.md</code>, los ejemplos Lua reales en <code>simulator/lua/</code>
+  y el simulador grande (añadir módulos, escenas, estadísticas) en <code>simulator/index.html</code>.
+  Sin energía no hay magia: un fragmento sin USB ni batería permanece apagado.</p>
+</footer>
+
+<script>
+'use strict';
+/* ============================================================
+   Runtime coordinado TacMag (adaptado de simulator/coordinator.js):
+   imita la API que en el maestro real ve Lua como `tacmag`.
+   ============================================================ */
+const FONT_3X5 = {
+  A:['010','101','111','101','101'], B:['110','101','110','101','110'],
+  C:['011','100','100','100','011'], D:['110','101','101','101','110'],
+  E:['111','100','110','100','111'], F:['111','100','110','100','100'],
+  G:['011','100','101','101','011'], H:['101','101','111','101','101'],
+  I:['111','010','010','010','111'], J:['001','001','001','101','010'],
+  K:['101','110','100','110','101'], L:['100','100','100','100','111'],
+  M:['101','111','111','101','101'], N:['101','111','111','111','101'],
+  O:['010','101','101','101','010'], P:['110','101','110','100','100'],
+  Q:['010','101','101','110','011'], R:['110','101','110','101','101'],
+  S:['011','100','010','001','110'], T:['111','010','010','010','010'],
+  U:['101','101','101','101','111'], V:['101','101','101','101','010'],
+  W:['101','101','111','111','101'], X:['101','101','010','101','101'],
+  Y:['101','101','010','010','010'], Z:['111','001','010','100','111'],
+  '0':['111','101','101','101','111'], '1':['010','110','010','010','111'],
+  '2':['110','001','010','100','111'], '3':['110','001','010','001','110'],
+  '4':['101','101','111','001','001'], '5':['111','100','110','001','110'],
+  '6':['011','100','110','101','010'], '7':['111','001','010','010','010'],
+  '8':['010','101','010','101','010'], '9':['010','101','011','001','110'],
+  ' ':['000','000','000','000','000'], '!':['010','010','010','000','010'],
+  '?':['110','001','010','000','010']
+};
+
+function createCoordinator(options) {
+  const opts = options || {};
+  let pixels = (opts.pixels || []).map((p) => ({ ...p }));
+  let nowMs = opts.nowMs || 0;
+  const sendLight = opts.sendLight || (() => {});
+  const log = opts.log || (() => {});
+  const handlers = { touch: [], shape: [] };
+  const timers = [];
+  let timerSeq = 0;
+
+  function shape() {
+    if (!pixels.length) return { width: 0, height: 0, count: 0, is_rectangle: false };
+    const xs = pixels.map((p) => p.x), ys = pixels.map((p) => p.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    const width = maxX - minX + 1, height = maxY - minY + 1;
+    return { width, height, count: pixels.length, min_x: minX, min_y: minY,
+             is_rectangle: pixels.length === width * height };
+  }
+  function regionIndex(pixel, x, y, width, height) {
+    const s = shape();
+    if (!pixel || s.width < width || s.height < height) return null;
+    const lx = pixel.x - s.min_x - x, ly = pixel.y - s.min_y - y;
+    if (lx < 0 || lx >= width || ly < 0 || ly >= height) return null;
+    return ly * width + lx;
+  }
+  function command(pixel, order) {
+    if (!pixel) return;
+    sendLight(pixel.id, { pixel: { ...pixel }, ...order, at_ms: nowMs });
+  }
+
+  const tacmag = {
+    on_touch(fn) { handlers.touch.push(fn); },
+    on_shape(fn) { handlers.shape.push(fn); },
+    every(ms, fn) { timers.push({ id: ++timerSeq, every: ms, next: nowMs + ms, fn }); },
+    after(ms, fn) { timers.push({ id: ++timerSeq, every: 0, next: nowMs + ms, fn }); },
+    shape,
+    pixels() { return pixels.map((p) => ({ ...p })); },
+    pixel_at(x, y) {
+      const s = shape();
+      const found = pixels.find((p) => p.x - s.min_x === x && p.y - s.min_y === y);
+      return found ? { ...found } : null;
+    },
+    region_index: regionIndex,
+    light(pixel, color, brightness) {
+      command(pixel, { type: 'light', color, brightness: brightness == null ? 1 : brightness });
+    },
+    blink(pixel, color, periodMs, phaseMs) {
+      command(pixel, { type: 'blink', color, period_ms: periodMs, phase_ms: phaseMs || 0 });
+    },
+    breathe(pixel, color, periodMs) {
+      command(pixel, { type: 'breathe', color, period_ms: periodMs });
+    },
+    pattern(pixel, name) { command(pixel, { type: 'pattern', name }); },
+    off(pixel) { command(pixel, { type: 'off' }); },
+    all(color, brightness) { for (const p of pixels) tacmag.light(p, color, brightness); },
+    clear() { for (const p of pixels) tacmag.off(p); },
+    // Misma regla que el binding Lua: fuente 3x5, centrado vertical
+    // siempre y horizontal si el texto cabe; si no, scroll en ciclo.
+    text(value, offset, color) {
+      const s = shape();
+      const raw = String(value || 'HOLA').toUpperCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '') || 'HOLA';
+      const textWidth = raw.length * 4 - 1;
+      const fits = textWidth <= s.width;
+      const originX = fits ? Math.floor((s.width - textWidth) / 2) : 0;
+      const originY = Math.floor((s.height - 5) / 2);
+      const cycle = (raw.length + 3) * 4;
+      const scroll = Math.trunc(offset || 0);
+      for (const pixel of pixels) {
+        const localX = pixel.x - s.min_x, localY = pixel.y - s.min_y;
+        const row = localY - originY;
+        let on = false;
+        if (row >= 0 && row <= 4) {
+          let column;
+          if (fits) {
+            column = localX - originX;
+            if (column < 0 || column >= textWidth) column = -1;
+          } else {
+            column = (((localX + scroll) % cycle) + cycle) % cycle;
+          }
+          if (column >= 0) {
+            const charIndex = Math.floor(column / 4), glyphColumn = column % 4;
+            const glyph = charIndex < raw.length
+              ? (FONT_3X5[raw[charIndex]] || FONT_3X5['?']) : FONT_3X5[' '];
+            on = glyphColumn !== 3 && glyph && glyph[row][glyphColumn] === '1';
+          }
+        }
+        if (on) tacmag.light(pixel, color || '#4ade80'); else tacmag.off(pixel);
+      }
+    },
+    now_ms() { return nowMs; },
+    random(min, max) { return min + Math.floor(Math.random() * (max - min + 1)); },
+    log(message) { log(String(message)); }
+  };
+
+  return {
+    tacmag,
+    setPixels(next) {
+      pixels = (next || []).map((p) => ({ ...p }));
+      const s = shape();
+      for (const fn of handlers.shape) fn(s);
+    },
+    touch(pixelId) {
+      const pixel = pixels.find((p) => p.id === pixelId);
+      if (!pixel) return false;
+      for (const fn of handlers.touch) fn({ ...pixel });
+      return true;
+    },
+    tick(nextNowMs) {
+      nowMs = nextNowMs;
+      for (const timer of timers.filter((t) => t.next <= nowMs)) {
+        if (timer.every > 0) timer.next = nowMs + timer.every;
+        else timers.splice(timers.indexOf(timer), 1);
+        timer.fn();
+      }
+    }
+  };
+}
+
+/* ============================================================
+   Las seis lecciones. `lua` es el programa real; `js` es su
+   gemelo ejecutable aquí contra la misma API `tacmag`.
+   ============================================================ */
+const LESSONS = [
+{
+  id: 'tocar', title: '1 · Tocar y encender', cols: 3, rows: 3,
+  body: `<p>Tu primera aplicación completa: un interruptor. Registras una función con
+    <code>tacmag.on_touch(...)</code> y el maestro la llama cada vez que alguien pulsa un píxel.
+    El estado (<code>encendido</code>) vive en tu programa, en el maestro: los esclavos no saben
+    nada de interruptores, solo obedecen <code>light</code> y <code>off</code>.</p>
+    <div class="idea">💡 <code>pixel</code> trae <code>{id, x, y}</code>: el <code>id</code> es de la pieza
+    física (si la mueves, sigue siendo ella); <code>x,y</code> es su celda actual.</div>
+    <p>Pulsa <strong>▶ Ejecutar</strong> y toca los píxeles de la malla.</p>`,
+  challenge: 'Cambia el color ámbar "#ffb347" por tu color favorito en el JS, ejecuta y comprueba que enciende de ese color. Luego haz el mismo cambio en el Lua.',
+  lua:
+`-- Interruptor: tocar un píxel lo enciende o lo apaga.
+local encendido = {}   -- estado por id de píxel
+
+tacmag.on_touch(function(pixel)
+  if encendido[pixel.id] then
+    encendido[pixel.id] = false
+    tacmag.off(pixel)
+  else
+    encendido[pixel.id] = true
+    tacmag.light(pixel, "#ffb347")   -- ámbar cálido
+  end
+end)`,
+  js:
+`// Interruptor: tocar un píxel lo enciende o lo apaga.
+const encendido = {};   // estado por id de píxel
+
+tacmag.on_touch(function (pixel) {
+  if (encendido[pixel.id]) {
+    encendido[pixel.id] = false;
+    tacmag.off(pixel);
+  } else {
+    encendido[pixel.id] = true;
+    tacmag.light(pixel, "#ffb347");   // ámbar cálido
+  }
+});`
+},
+{
+  id: 'colores', title: '2 · Colores, parpadeo y respiración', cols: 5, rows: 3,
+  body: `<p>El repertorio de luz: <code>light</code> (color fijo, brillo 0..1),
+    <code>blink</code> (parpadeo), <code>breathe</code> (respiración) y <code>pattern</code>
+    (animaciones hechas: <code>warm</code>, <code>breathe</code>, <code>sos</code>, <code>traffic</code>).
+    En esta lección cada toque recorre una paleta, y la fila de abajo anima sola.</p>
+    <div class="idea">💡 <strong>Ordena cambios, no fotogramas.</strong> Para parpadear usa
+    <code>blink</code>, no un temporizador encendiendo y apagando: la orden viaja una vez
+    y cada píxel anima localmente, ahorrando enlace y batería.</div>`,
+  challenge: 'Haz que la paleta tenga solo dos colores que alternen, y que el píxel que respira lo haga el doble de rápido (periodo 1200).',
+  lua:
+`-- Cada toque recorre una paleta; abajo, animaciones locales.
+local paleta = {"#ef4444", "#f59e0b", "#22c55e", "#06b6d4", "#a78bfa"}
+local paso = {}
+
+tacmag.on_touch(function(pixel)
+  paso[pixel.id] = ((paso[pixel.id] or 0) % #paleta) + 1
+  tacmag.light(pixel, paleta[paso[pixel.id]], 0.8)
+end)
+
+local forma = tacmag.shape()
+local izq = tacmag.pixel_at(0, forma.height - 1)
+local centro = tacmag.pixel_at(2, forma.height - 1)
+local der = tacmag.pixel_at(forma.width - 1, forma.height - 1)
+if izq then tacmag.blink(izq, "#ef4444", 900) end
+if centro then tacmag.breathe(centro, "#06b6d4", 2400) end
+if der then tacmag.pattern(der, "sos") end`,
+  js:
+`// Cada toque recorre una paleta; abajo, animaciones locales.
+const paleta = ["#ef4444", "#f59e0b", "#22c55e", "#06b6d4", "#a78bfa"];
+const paso = {};
+
+tacmag.on_touch(function (pixel) {
+  paso[pixel.id] = ((paso[pixel.id] || 0) % paleta.length) + 1;
+  tacmag.light(pixel, paleta[paso[pixel.id] - 1], 0.8);
+});
+
+const forma = tacmag.shape();
+const izq = tacmag.pixel_at(0, forma.height - 1);
+const centro = tacmag.pixel_at(2, forma.height - 1);
+const der = tacmag.pixel_at(forma.width - 1, forma.height - 1);
+if (izq) tacmag.blink(izq, "#ef4444", 900);
+if (centro) tacmag.breathe(centro, "#06b6d4", 2400);
+if (der) tacmag.pattern(der, "sos");`
+},
+{
+  id: 'forma', title: '3 · La forma de la malla', cols: 5, rows: 5, editable: true,
+  body: `<p>La gracia de TacMag: la forma cambia con la app en marcha. Tu programa pregunta
+    <code>tacmag.shape()</code> y <code>tacmag.pixels()</code>, y reacciona con
+    <code>tacmag.on_shape(...)</code> cuando alguien añade o quita una pieza.
+    Aquí pintamos un tablero de ajedrez que se repinta solo.</p>
+    <div class="idea">💡 El patrón que usarás siempre: <strong>estado en variables +
+    función <code>render()</code> que pinta desde el estado + <code>on_shape(render)</code></strong>.
+    Quitar una pieza deja un hueco; volver a ponerla repinta sola.</div>
+    <p>Usa el botón <strong>🧩 Añadir / quitar piezas</strong> y haz formas raras: una ele,
+    una cruz, una letra. Mira el registro: la forma se anuncia en cada cambio.</p>`,
+  challenge: 'Construye una forma con hueco (una rosquilla) y comprueba que el ajedrez sigue bien. Después cambia el render para pintar solo el borde de la forma.',
+  lua:
+`-- Tablero de ajedrez que sigue a la forma de la malla.
+local function render()
+  for _, pixel in ipairs(tacmag.pixels()) do
+    if (pixel.x + pixel.y) % 2 == 0 then
+      tacmag.light(pixel, "#e2e8f0", 0.5)
+    else
+      tacmag.light(pixel, "#1e293b", 0.5)
+    end
+  end
+end
+
+tacmag.on_shape(function(shape)
+  tacmag.log("forma: " .. shape.width .. "x" .. shape.height ..
+             " (" .. shape.count .. " píxeles)")
+  render()
+end)
+
+render()`,
+  js:
+`// Tablero de ajedrez que sigue a la forma de la malla.
+function render() {
+  for (const pixel of tacmag.pixels()) {
+    if ((pixel.x + pixel.y) % 2 === 0) {
+      tacmag.light(pixel, "#e2e8f0", 0.5);
+    } else {
+      tacmag.light(pixel, "#1e293b", 0.5);
+    }
+  }
+}
+
+tacmag.on_shape(function (shape) {
+  tacmag.log("forma: " + shape.width + "x" + shape.height +
+             " (" + shape.count + " píxeles)");
+  render();
+});
+
+render();`
+},
+{
+  id: 'temporizadores', title: '4 · Temporizadores', cols: 5, rows: 5,
+  body: `<p>No hay <code>sleep</code>: bloquear el programa bloquearía la app. En su lugar
+    programas llamadas futuras: <code>tacmag.every(ms, fn)</code> repite y
+    <code>tacmag.after(ms, fn)</code> dispara una sola vez. Aquí, tocar cualquier píxel
+    arranca una cuenta atrás de 10 segundos que se ve como una barra que se vacía.</p>
+    <div class="idea">💡 Máximo 16 temporizadores vivos y periodo mínimo de 10 ms.
+    Si un tick se atrasa, dispara una vez, sin ráfaga de recuperación.</div>`,
+  challenge: 'Convierte la cuenta atrás en un semáforo: verde 4 s, ámbar 1 s, rojo 4 s, en ciclo, usando un solo every.',
+  lua:
+`-- Cuenta atrás de 10 s al tocar cualquier píxel.
+local restante = 0
+local TOTAL = 10
+
+local function render()
+  local pixeles = tacmag.pixels()
+  local encendidos = math.floor(#pixeles * restante / TOTAL)
+  for i, pixel in ipairs(pixeles) do
+    if restante == 0 then
+      tacmag.light(pixel, "#334155", 0.3)
+    elseif i <= encendidos then
+      tacmag.light(pixel, "#22c55e")
+    else
+      tacmag.off(pixel)
+    end
+  end
+end
+
+tacmag.on_touch(function()
+  restante = TOTAL
+  tacmag.log("cuenta atrás: " .. restante .. " s")
+  render()
+end)
+
+tacmag.every(1000, function()
+  if restante > 0 then
+    restante = restante - 1
+    if restante == 0 then
+      tacmag.all("#ef4444")                 -- ¡tiempo!
+      tacmag.after(800, function() render() end)
+    end
+    render()
+  end
+end)
+
+render()`,
+  js:
+`// Cuenta atrás de 10 s al tocar cualquier píxel.
+let restante = 0;
+const TOTAL = 10;
+
+function render() {
+  const pixeles = tacmag.pixels();
+  const encendidos = Math.floor(pixeles.length * restante / TOTAL);
+  pixeles.forEach(function (pixel, i) {
+    if (restante === 0) tacmag.light(pixel, "#334155", 0.3);
+    else if (i < encendidos) tacmag.light(pixel, "#22c55e");
+    else tacmag.off(pixel);
+  });
+}
+
+tacmag.on_touch(function () {
+  restante = TOTAL;
+  tacmag.log("cuenta atrás: " + restante + " s");
+  render();
+});
+
+tacmag.every(1000, function () {
+  if (restante > 0) {
+    restante -= 1;
+    if (restante === 0) {
+      tacmag.all("#ef4444");                 // ¡tiempo!
+      tacmag.after(800, function () { render(); });
+    }
+    render();
+  }
+});
+
+render();`
+},
+{
+  id: 'texto', title: '5 · Texto que se desplaza', cols: 15, rows: 7, small: true,
+  body: `<p><code>tacmag.text(texto, offset, color)</code> dibuja con una fuente 3×5:
+    cada letra ocupa 4 columnas y 5 filas. El maestro centra el texto sobre la forma:
+    vertical siempre, y horizontal si cabe (entonces no se mueve). Si no cabe,
+    <code>offset</code> lo desplaza en ciclo, como aquí.</p>
+    <div class="idea">💡 Tocar la malla cambia el mensaje. En formas irregulares las celdas
+    que faltan simplemente no se encienden: la letra tendrá un hueco donde falte la pieza.</div>`,
+  challenge: 'Escribe tu nombre en el mensaje, haz el desplazamiento más lento (every 400) y prueba un texto corto que quepa y se quede centrado.',
+  lua:
+`-- Letras desplazándose; tocar cambia el mensaje.
+local mensajes = {"HOLA TACMAG", "TOCA Y JUEGA", "HECHO EN CASA"}
+local cual = 1
+local offset = 0
+
+local function render()
+  tacmag.text(mensajes[cual], offset, "#4ade80")
+end
+
+tacmag.every(220, function()
+  offset = offset + 1
+  render()
+end)
+
+tacmag.on_touch(function()
+  cual = (cual % #mensajes) + 1
+  offset = 0
+  tacmag.log("mensaje: " .. mensajes[cual])
+  render()
+end)
+
+tacmag.on_shape(render)
+render()`,
+  js:
+`// Letras desplazándose; tocar cambia el mensaje.
+const mensajes = ["HOLA TACMAG", "TOCA Y JUEGA", "HECHO EN CASA"];
+let cual = 0;
+let offset = 0;
+
+function render() {
+  tacmag.text(mensajes[cual], offset, "#4ade80");
+}
+
+tacmag.every(220, function () {
+  offset += 1;
+  render();
+});
+
+tacmag.on_touch(function () {
+  cual = (cual + 1) % mensajes.length;
+  offset = 0;
+  tacmag.log("mensaje: " + mensajes[cual]);
+  render();
+});
+
+tacmag.on_shape(render);
+render();`
+},
+{
+  id: 'juego', title: '6 · Mini-juego: tres en raya', cols: 3, rows: 3,
+  body: `<p>Todo junto: estado global en el maestro (tablero, turno, ganador),
+    <code>render()</code> que pinta desde el estado y toques que solo mutan el estado
+    y repintan. <code>tacmag.region_index(pixel, 0, 0, 3, 3)</code> convierte el píxel
+    tocado en casilla del 3×3.</p>
+    <div class="idea">💡 <strong>La casilla no es la pieza:</strong> el estado se guarda por
+    posición, no por <code>id</code>. Si cambias dos píxeles de sitio, la partida sigue
+    donde estaba. Tocar una casilla ocupada no consume turno; al terminar, tocar reinicia.</div>
+    <p>Juega una partida completa contra ti mismo: X cian, O rosa.</p>`,
+  challenge: 'Haz que la línea ganadora parpadee con blink en vez de quedarse fija. Pista: guarda qué línea ganó y úsala en render().',
+  lua:
+`-- Tres en raya: el maestro mantiene el estado global.
+local board = {0,0,0, 0,0,0, 0,0,0}   -- 0 vacío, "X" u "O"
+local turn = "X"
+local winner = nil
+
+local lines = {
+  {1,2,3}, {4,5,6}, {7,8,9},
+  {1,4,7}, {2,5,8}, {3,6,9},
+  {1,5,9}, {3,5,7}
+}
+
+local function check_winner()
+  for _, line in ipairs(lines) do
+    local a = board[line[1]]
+    if a ~= 0 and a == board[line[2]] and a == board[line[3]] then
+      return a
+    end
+  end
+  for i = 1, 9 do
+    if board[i] == 0 then return nil end
+  end
+  return "draw"
+end
+
+local function render()
+  for _, pixel in ipairs(tacmag.pixels()) do
+    local cell = tacmag.region_index(pixel, 0, 0, 3, 3)
+    if cell == nil then
+      tacmag.off(pixel)
+    elseif board[cell + 1] == "X" then
+      tacmag.light(pixel, "#22d3ee")          -- X cian
+    elseif board[cell + 1] == "O" then
+      tacmag.light(pixel, "#f472b6")          -- O rosa
+    else
+      tacmag.light(pixel, "#334155", 0.25)    -- vacía, tenue
+    end
+  end
+end
+
+tacmag.on_touch(function(pixel)
+  if winner ~= nil then
+    board = {0,0,0, 0,0,0, 0,0,0}
+    turn = "X"
+    winner = nil
+    render()
+    return
+  end
+  local cell = tacmag.region_index(pixel, 0, 0, 3, 3)
+  if cell == nil or board[cell + 1] ~= 0 then return end
+  board[cell + 1] = turn
+  winner = check_winner()
+  if winner == nil then
+    turn = (turn == "X") and "O" or "X"
+  else
+    tacmag.log("fin de la partida: " .. winner)
+  end
+  render()
+end)
+
+tacmag.on_shape(render)
+render()`,
+  js:
+`// Tres en raya: el maestro mantiene el estado global.
+let board = [0,0,0, 0,0,0, 0,0,0];   // 0 vacío, "X" u "O"
+let turn = "X";
+let winner = null;
+
+const lines = [
+  [0,1,2], [3,4,5], [6,7,8],
+  [0,3,6], [1,4,7], [2,5,8],
+  [0,4,8], [2,4,6]
+];
+
+function checkWinner() {
+  for (const line of lines) {
+    const a = board[line[0]];
+    if (a !== 0 && a === board[line[1]] && a === board[line[2]]) return a;
+  }
+  return board.every(function (c) { return c !== 0; }) ? "draw" : null;
+}
+
+function render() {
+  for (const pixel of tacmag.pixels()) {
+    const cell = tacmag.region_index(pixel, 0, 0, 3, 3);
+    if (cell == null) tacmag.off(pixel);
+    else if (board[cell] === "X") tacmag.light(pixel, "#22d3ee");
+    else if (board[cell] === "O") tacmag.light(pixel, "#f472b6");
+    else tacmag.light(pixel, "#334155", 0.25);
+  }
+}
+
+tacmag.on_touch(function (pixel) {
+  if (winner != null) {
+    board = [0,0,0, 0,0,0, 0,0,0];
+    turn = "X";
+    winner = null;
+    render();
+    return;
+  }
+  const cell = tacmag.region_index(pixel, 0, 0, 3, 3);
+  if (cell == null || board[cell] !== 0) return;
+  board[cell] = turn;
+  winner = checkWinner();
+  if (winner == null) turn = turn === "X" ? "O" : "X";
+  else tacmag.log("fin de la partida: " + winner);
+  render();
+});
+
+tacmag.on_shape(render);
+render();`
+}
+];
+
+/* ============================================================
+   Motor de la página: malla tocable + ejecución del JS gemelo.
+   ============================================================ */
+function orderVisual(order, now) {
+  // Devuelve {color, level 0..1} para pintar un LED según su orden.
+  if (!order) return { color: '#334155', level: 0.12 };
+  switch (order.type) {
+    case 'light':
+      return { color: order.color, level: Math.max(0.08, order.brightness == null ? 1 : order.brightness) };
+    case 'off':
+      return { color: '#334155', level: 0.12 };
+    case 'blink': {
+      const period = Math.max(60, order.period_ms || 900);
+      const phase = ((now + (order.phase_ms || 0)) % period) / period;
+      return { color: order.color, level: phase < 0.5 ? 1 : 0.08 };
+    }
+    case 'breathe': {
+      const period = Math.max(200, order.period_ms || 2400);
+      const level = 0.15 + 0.85 * (0.5 - 0.5 * Math.cos(2 * Math.PI * now / period));
+      return { color: order.color, level };
+    }
+    case 'pattern':
+      switch (order.name) {
+        case 'warm': return { color: '#ffb347', level: 1 };
+        case 'breathe': return orderVisual({ type: 'breathe', color: '#06b6d4', period_ms: 2400 }, now);
+        case 'traffic': {
+          const cycle = [['#ef4444', 3000], ['#f59e0b', 800], ['#22c55e', 3000], ['#f59e0b', 800]];
+          let t = now % 7600;
+          for (const [color, ms] of cycle) { if (t < ms) return { color, level: 1 }; t -= ms; }
+          return { color: '#22c55e', level: 1 };
+        }
+        case 'sos': {
+          // ··· −−− ··· en unidades de 200 ms
+          const units = [1,0,1,0,1,0,0, 3,0,3,0,3,0,0, 1,0,1,0,1,0,0,0,0,0];
+          const t = Math.floor(now / 200) % units.length;
+          return { color: '#f8fafc', level: units[t] ? 1 : 0.08 };
+        }
+        default: return { color: '#334155', level: 0.12 };
+      }
+    default:
+      return { color: '#334155', level: 0.12 };
+  }
+}
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const navEl = $('lesson-nav'), meshEl = $('mesh'), logEl = $('log');
+  let current = 0;
+  let coordinator = null;
+  let pixels = [];            // piezas presentes {id,x,y,type}
+  let orders = new Map();     // id -> última orden de luz
+  let editMode = false;
+  let now = 0;
+  const done = new Set();
+  const edited = {};          // id lección -> {lua, js} editados por el alumno
+
+  function logLine(text, isError) {
+    const div = document.createElement('div');
+    if (isError) div.className = 'err';
+    div.textContent = (isError ? '⚠ ' : '› ') + text;
+    logEl.appendChild(div);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function fullPixels(lesson) {
+    const list = [];
+    let id = 1;
+    for (let y = 0; y < lesson.rows; y++)
+      for (let x = 0; x < lesson.cols; x++)
+        list.push({ id: id++, x, y, type: (x === 0 && y === 0) ? 'maestro' : 'esclavo' });
+    return list;
+  }
+
+  function buildMesh(lesson) {
+    meshEl.innerHTML = '';
+    meshEl.className = 'mesh' + (lesson.small ? ' small' : '');
+    meshEl.style.gridTemplateColumns = 'repeat(' + lesson.cols + ', auto)';
+    const byCell = new Map(pixels.map((p) => [p.x + ',' + p.y, p]));
+    for (let y = 0; y < lesson.rows; y++) {
+      for (let x = 0; x < lesson.cols; x++) {
+        const cell = document.createElement('div');
+        const pixel = byCell.get(x + ',' + y);
+        cell.className = 'cell' + (pixel ? '' : ' empty');
+        cell.dataset.x = x; cell.dataset.y = y;
+        if (pixel) {
+          cell.dataset.id = pixel.id;
+          cell.title = 'Píxel ' + pixel.id + ' (' + x + ',' + y + ')' +
+            (pixel.type === 'maestro' ? ' — maestro' : '');
+          const tag = document.createElement('span');
+          tag.className = 'tag';
+          tag.textContent = pixel.type === 'maestro' ? 'M' : '';
+          const led = document.createElement('div');
+          led.className = 'led';
+          cell.append(tag, led);
+        } else {
+          cell.title = 'Hueco: pulsa en modo añadir/quitar para poner una pieza';
+        }
+        cell.addEventListener('click', () => onCellClick(x, y));
+        meshEl.appendChild(cell);
+      }
+    }
+    paint();
+  }
+
+  function paint() {
+    for (const cell of meshEl.children) {
+      if (!cell.dataset.id) continue;
+      const led = cell.querySelector('.led');
+      const visual = orderVisual(orders.get(Number(cell.dataset.id)), now);
+      led.style.background = visual.color;
+      led.style.opacity = String(0.25 + 0.75 * visual.level);
+      led.style.boxShadow = visual.level > 0.35
+        ? '0 0 ' + Math.round(22 * visual.level) + 'px ' + visual.color : 'none';
+    }
+  }
+
+  function onCellClick(x, y) {
+    const lesson = LESSONS[current];
+    if (editMode && lesson.editable) {
+      const idx = pixels.findIndex((p) => p.x === x && p.y === y);
+      if (idx >= 0) {
+        orders.delete(pixels[idx].id);
+        pixels.splice(idx, 1);
+      } else {
+        const id = pixels.reduce((m, p) => Math.max(m, p.id), 0) + 1;
+        pixels.push({ id, x, y, type: 'esclavo' });
+      }
+      buildMesh(lesson);
+      if (coordinator) coordinator.setPixels(pixels);
+      return;
+    }
+    const pixel = pixels.find((p) => p.x === x && p.y === y);
+    if (pixel && coordinator) coordinator.touch(pixel.id);
+  }
+
+  function runLesson() {
+    const lesson = LESSONS[current];
+    orders = new Map();
+    coordinator = createCoordinator({
+      pixels,
+      font: FONT_3X5,
+      nowMs: now,
+      sendLight: (id, order) => { orders.set(id, order); },
+      log: (message) => logLine(message)
+    });
+    try {
+      // El JS gemelo, tal como lo haya editado el alumno.
+      new Function('tacmag', $('code-js').value)(coordinator.tacmag);
+      logLine('Programa en marcha: toca la malla.');
+    } catch (err) {
+      logLine('Error en el código JS: ' + err.message, true);
+    }
+    paint();
+  }
+
+  function saveEdits() {
+    const lesson = LESSONS[current];
+    edited[lesson.id] = { lua: $('code-lua').value, js: $('code-js').value };
+  }
+
+  function showLesson(index, keepEdits) {
+    if (keepEdits) saveEdits();
+    current = Math.max(0, Math.min(LESSONS.length - 1, index));
+    const lesson = LESSONS[current];
+    $('lesson-title').textContent = lesson.title;
+    $('lesson-body').innerHTML = lesson.body;
+    $('lesson-challenge').textContent = lesson.challenge;
+    const saved = edited[lesson.id];
+    $('code-lua').value = saved ? saved.lua : lesson.lua;
+    $('code-js').value = saved ? saved.js : lesson.js;
+    $('btn-edit').hidden = !lesson.editable;
+    editMode = false;
+    $('btn-edit').textContent = '🧩 Añadir / quitar piezas';
+    $('mesh-hint').textContent = lesson.editable
+      ? 'Toca los píxeles; con el botón 🧩 puedes añadir y quitar piezas.'
+      : 'Toca los píxeles con el ratón o el dedo.';
+    pixels = fullPixels(lesson);
+    logEl.innerHTML = '';
+    buildMesh(lesson);
+    runLesson();
+    updateChrome();
+  }
+
+  function updateChrome() {
+    navEl.innerHTML = '';
+    LESSONS.forEach((lesson, i) => {
+      const btn = document.createElement('button');
+      btn.className = i === current ? 'active' : '';
+      btn.innerHTML = lesson.title + (done.has(lesson.id) ? ' <span class="done">✓</span>' : '');
+      btn.addEventListener('click', () => showLesson(i, true));
+      navEl.appendChild(btn);
+    });
+    $('progress-bar').style.width = (100 * done.size / LESSONS.length) + '%';
+    const isDone = done.has(LESSONS[current].id);
+    $('btn-done').setAttribute('aria-pressed', String(isDone));
+    $('btn-done').textContent = isDone ? 'Reto conseguido ✓ (pulsa para desmarcar)' : 'Reto conseguido ✓';
+    $('btn-prev').disabled = current === 0;
+    $('btn-next').disabled = current === LESSONS.length - 1;
+    $('btn-next').textContent = current === LESSONS.length - 1
+      ? '🎉 Fin del tutorial' : 'Siguiente lección →';
+  }
+
+  $('tab-lua').addEventListener('click', () => {
+    $('tab-lua').classList.add('active'); $('tab-js').classList.remove('active');
+    $('code-lua').hidden = false; $('code-js').hidden = true;
+  });
+  $('tab-js').addEventListener('click', () => {
+    $('tab-js').classList.add('active'); $('tab-lua').classList.remove('active');
+    $('code-js').hidden = false; $('code-lua').hidden = true;
+  });
+  $('btn-run').addEventListener('click', runLesson);
+  $('btn-reset').addEventListener('click', () => {
+    delete edited[LESSONS[current].id];
+    showLesson(current, false);
+  });
+  $('btn-edit').addEventListener('click', () => {
+    editMode = !editMode;
+    $('btn-edit').textContent = editMode
+      ? '👆 Volver a tocar píxeles' : '🧩 Añadir / quitar piezas';
+    $('mesh-hint').textContent = editMode
+      ? 'Modo piezas: pulsa un hueco para añadir, un píxel para quitarlo.'
+      : 'Toca los píxeles; con el botón 🧩 puedes añadir y quitar piezas.';
+  });
+  $('btn-done').addEventListener('click', () => {
+    const id = LESSONS[current].id;
+    if (done.has(id)) done.delete(id); else done.add(id);
+    updateChrome();
+  });
+  $('btn-prev').addEventListener('click', () => showLesson(current - 1, true));
+  $('btn-next').addEventListener('click', () => showLesson(current + 1, true));
+  document.addEventListener('keydown', (event) => {
+    if (event.target.tagName === 'TEXTAREA') return;
+    if (event.key === 'ArrowRight') showLesson(current + 1, true);
+    if (event.key === 'ArrowLeft') showLesson(current - 1, true);
+  });
+
+  // Reloj del tutorial: temporizadores del coordinador + animaciones.
+  setInterval(() => {
+    now += 50;
+    if (coordinator) coordinator.tick(now);
+    paint();
+  }, 50);
+
+  showLesson(0, false);
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { createCoordinator, orderVisual, LESSONS, FONT_3X5 };
+}
+</script>
+</body>
+</html>
