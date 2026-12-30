@@ -12,7 +12,7 @@
  * sentidos):
  *  - Cada nodo tiene una cola TX por lado (como el anillo del HAL).
  *    Si la cola está llena, la trama entera se descarta y se cuenta.
- *  - Con CSMA activado (defecto, como manda docs/protocolo-v0.md):
+ *  - Con CSMA activado (defecto, como manda docs/actual/protocolo-v0.md):
  *    antes de transmitir se escucha el medio; si está ocupado se
  *    espera a que quede libre y se añade un backoff aleatorio
  *    0-1,5 ms. Dos nodos cuyo backoff expira en el mismo tick pueden

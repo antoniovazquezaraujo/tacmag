@@ -35,7 +35,7 @@
  * entre eventos (tacmag_idle.h): reloj eco 16 MHz + WFI
  * eco/tickless si no hay RX/TX/ACK/animación pendiente, muestreo
  * táctil/raíl adaptativo; nunca STOP (pararía USART y se
- * perderían bytes). Ver docs/validacion-esclavo.md.
+ * perderían bytes). Ver docs/historia/validacion-esclavo.md.
  */
 #include "hal_ch32v203.h"
 #include "board_config.h"

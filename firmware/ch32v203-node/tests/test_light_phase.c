@@ -5,7 +5,7 @@
  * el error relativo de reloj (ppm). Aquí se mide esa deriva, el
  * efecto de la latencia por salto al propagarse la orden y qué
  * periodo de resincronización (reemitir la orden) mantiene el error
- * bajo una tolerancia dada. Ver docs/validacion-esclavo.md. */
+ * bajo una tolerancia dada. Ver docs/historia/validacion-esclavo.md. */
 #include <stdio.h>
 #include <stdlib.h>
 

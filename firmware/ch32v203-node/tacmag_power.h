@@ -4,7 +4,7 @@
  * NO es una medida ni un dato de datasheet: cada constante es un
  * supuesto de orden de magnitud, marcado como tal, para dimensionar
  * fuente/contactos y decidir dónde merece la pena medir en placa
- * (ver docs/validacion-esclavo.md). Sustituir por medidas reales en
+ * (ver docs/historia/validacion-esclavo.md). Sustituir por medidas reales en
  * cuanto haya WeAct + multímetro/fuente de laboratorio.
  *
  * Borde + GND D GND + (un D por lado, pull-up 10 kohm en el lado
@@ -32,14 +32,14 @@ extern "C" {
  * tabla 4-7-1 Sleep con todos los periféricos (HSE): 16 MHz
  * 1,64 mA, 24 MHz 1,93, 48 MHz 2,9, 144 MHz 7,37. Activo eco
  * estimado ~3 mA (ráfagas cortas entre WFI). LED: WS2812B-V6
- * 12 mA/canal, reposo <1 µA (docs/leds.md; margen 10 µA). */
+ * 12 mA/canal, reposo <1 µA (docs/actual/leds.md; margen 10 µA). */
 #define TACMAG_POWER_MCU_ACTIVE_UA 3000u  /* ráfaga a 16 MHz eco */
 #define TACMAG_POWER_MCU_SLEEP_UA 1640u   /* WFI a 16 MHz, datasheet */
 #define TACMAG_POWER_LED_QUIESCENT_UA 10u /* WS2812B-V6 apagado */
 #define TACMAG_POWER_LED_CHANNEL_UA 12000u /* por canal a valor 255 */
 #define TACMAG_POWER_PULLUP_LOW_UA 330u    /* 3,3 V / 10 kΩ, línea en bajo */
 #define TACMAG_POWER_REGULATOR_UA 50u      /* reposo del LDO de 3,3 V */
-/* Defensa anti-phantom (docs/comunicacion-electrica.md): bleed de
+/* Defensa anti-phantom (docs/historia/comunicacion-electrica.md): bleed de
  * 22 kΩ en el raíl 3,3 V (150 µA) + divisor ADC 47k/47k del bus
  * (53 µA) + supervisor/aislamiento (~7 µA supuestos). Es el precio
  * en reposo de garantizar «sin energía = apagado»: ~0,21 mA. */

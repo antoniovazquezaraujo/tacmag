@@ -26,7 +26,7 @@
  * MCU del aislamiento (si el pull-up quedara lado contacto,
  * inyectaría phantom saltándose el aislamiento). Supervisor de
  * 2,93 V sobre el raíl 3,3 V: NRST + OE. Ver
- * docs/comunicacion-electrica.md (phantom power).
+ * docs/historia/comunicacion-electrica.md (phantom power).
  * Si el USART no soporta single-wire/open-drain en ese pin, unir TX+RX
  * con resistencia y gestionar eco por software. A VALIDAR. */
 #define TACMAG_PIN_NEIGHBOR_NORTH "USART1 TX/RX PA9/PA10 (alt PB6/PB7)"

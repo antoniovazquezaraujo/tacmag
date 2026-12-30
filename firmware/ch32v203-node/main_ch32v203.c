@@ -3,7 +3,7 @@
  *
  * Sin energía el chip ni arranca (aislamiento power-off en los D +
  * supervisor de 2,93 V mantienen el apagado en acople parcial,
- * ver docs/comunicacion-electrica.md). set_power(true) pide el
+ * ver docs/historia/comunicacion-electrica.md). set_power(true) pide el
  * boot, pero la guarda de raíl solo lo ejecuta con bus de 5 V
  * válido (>= 4,00 V estable 20 ms) y apaga de forma segura si el
  * bus cae bajo 3,70 V. El bucle drena el HAL (RX/TX/TouchKey/

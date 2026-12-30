@@ -1,9 +1,9 @@
 # Firmware esclavo CH32V203C8T6
 
 Esqueleto del firmware fijo del píxel esclavo para el **CH32V203C8T6**
-(TouchKey integrado, 4 USART, sin radio; ver `docs/microcontroladores.md`).
+(TouchKey integrado, 4 USART, sin radio; ver `docs/actual/microcontroladores.md`).
 Reutiliza el codec portable de `firmware/common/tacmag_protocol` y sigue
-`docs/protocolo-v0.md`.
+`docs/actual/protocolo-v0.md`.
 
 **Estado:** la lógica portable está testeada en escritorio y el
 firmware **compila para el chip real** (2026-12-30, SDK oficial de
@@ -12,7 +12,7 @@ WCH + xPack riscv gcc; ver `ch32/README.md`): `.bin` de 10.720 B de
 HAL es real (4 USART half-duplex, TouchKey, WS2812B, SysTick, UID,
 watchdog IWDG ~2 s, reloj eco 16 MHz y sueño WFI eco/tickless entre eventos, tacmag_idle.h) pero **nada está probado
 en hardware todavía**: falta placa (WeAct CH32V203C8T6 + WCH-LinkE)
-y osciloscopio. Validación software: `docs/validacion-esclavo.md`.
+y osciloscopio. Validación software: `docs/historia/validacion-esclavo.md`.
 
 ## Estructura
 
@@ -39,7 +39,7 @@ firmware/ch32v203-node/
   D/GND sin `+`): aislamiento power-off en cada D + supervisor de
   2,93 V en hardware y guarda de raíl en firmware (arranque solo
   con bus ≥ 4,00 V estable 20 ms, apagado seguro bajo 3,70 V;
-  `tacmag_node_set_rail_mv`). Ver `docs/comunicacion-electrica.md`.
+  `tacmag_node_set_rail_mv`). Ver `docs/historia/comunicacion-electrica.md`.
 - `HELLO` cada 5 s y `HEARTBEAT` cada 1 s (TTL 1); vecinos por lado con
   timeout de 3,5 s y aviso `NEIGHBOR` al coordinador.
 - Aprende el coordinador del `HELLO` de maestro/USB vecino; si no lo
@@ -106,6 +106,6 @@ ACK/reintentos, brillo, patrones, reenvío/dedup/TTL, vecinos,
 latido, ciclo de energía), simulación TouchKey (ruido, deriva,
 humedad, falsos toques, atascado), patrones/fase LED (deriva ppm,
 latencia por salto, resync) y modelo de consumo. Detalle y números
-en `docs/validacion-esclavo.md`.
+en `docs/historia/validacion-esclavo.md`.
 
 Para emular la malla completa en PC ver `firmware/host-sim/`.

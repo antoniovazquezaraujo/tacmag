@@ -36,7 +36,7 @@
 extern "C" {
 #endif
 
-/* Límites por defecto. Justificación (docs/validacion-maestro.md):
+/* Límites por defecto. Justificación (docs/historia/validacion-maestro.md):
  * el RP2350 tiene 520 KB de SRAM y el firmware estático ronda
  * 25 KB; 192 KB para Lua deja más de la mitad libre para pila,
  * USB y buffers sin estrangular apps razonables (los ejemplos

@@ -1,7 +1,7 @@
 ; TacMag maestro RP2354/Pico 2 — programas PIO.
 ;
 ; Enlaces a vecinos: un hilo por lado, semiduplex open-drain,
-; reposo en alto con pull-up, 8N1 (docs/protocolo-v0.md).
+; reposo en alto con pull-up, 8N1 (docs/actual/protocolo-v0.md).
 ;  - RX: 4 state machines en PIO0 (una por lado).
 ;  - TX: 4 state machines en PIO1 (una por lado). El pin lleva la
 ;    funcion PIO1 (es quien lo puede tirar a masa); la entrada del

@@ -2,7 +2,7 @@
 
 Esqueleto del maestro/coordinador tras la elección de chips del
 2026-12-29: esclavo CH32V203C8T6, maestro RP2354A (prototipo con
-Pico 2). Ver `docs/microcontroladores.md`.
+Pico 2). Ver `docs/actual/microcontroladores.md`.
 
 ## Qué hay
 
@@ -23,7 +23,7 @@ Pico 2). Ver `docs/microcontroladores.md`.
   tope de memoria vía allocator, presupuesto de instrucciones
   por evento, límites de temporizadores/órdenes/log y permisos
   por manifiesto. Solo compila con `-DTACMAG_WITH_LUA` y headers
-  de Lua; sin eso queda vacío. Ver `docs/validacion-maestro.md`.
+  de Lua; sin eso queda vacío. Ver `docs/historia/validacion-maestro.md`.
 - `tacmag_app_package.h/.c` — paquete de app instalable por USB
   (manifiesto + SHA-256, formato v1), portable y sin Lua.
 - `board_config.h` — pines propuestos, **sin verificar**.
@@ -36,7 +36,7 @@ Pico 2). Ver `docs/microcontroladores.md`.
 
 Los roles de módulo (batería=3, sonido=4, radio=5) y el `HELLO`
 extendido con capacidades/nivel no están aún en
-`docs/protocolo-v0.md` ni en el firmware esclavo: el maestro ya los
+`docs/actual/protocolo-v0.md` ni en el firmware esclavo: el maestro ya los
 entiende, pero hay que fijarlos en la especificación y en el
 firmware de cada módulo. Igual con los mensajes para ordenar
 sonido/radio: la API devuelve `false` hasta que existan.

@@ -1,7 +1,7 @@
 # Robustez de protocolo/malla TacMag
 
 Validación software del protocolo v0 y de la malla antes de comprar
-hardware. Resultados y límites en `docs/validacion-protocolo.md`.
+hardware. Resultados y límites en `docs/historia/validacion-protocolo.md`.
 
 ```sh
 cd firmware/robustez

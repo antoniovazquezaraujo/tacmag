@@ -66,7 +66,7 @@ python3 -m http.server 8000
 
 La API JavaScript actual de `Mesh` y `PixelNode`, junto con el estado de la
 API pública de aplicaciones todavía pendiente, está documentada en
-[docs/api.md](../docs/api.md).
+[docs/historia/api.md](../docs/historia/api.md).
 
 ## Pruebas
 

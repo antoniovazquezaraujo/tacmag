@@ -3,7 +3,7 @@
  *
  * Sin dependencias de plataforma: el mismo código sirve en el firmware
  * ESP32-C3, en tests de escritorio y (si hiciera falta) en otro MCU.
- * Ver docs/protocolo-v0.md para la especificación completa.
+ * Ver docs/actual/protocolo-v0.md para la especificación completa.
  *
  * Formato en el cable (antes de COBS):
  *   [0]      versión(4 bits altos) | flags(4 bits bajos)

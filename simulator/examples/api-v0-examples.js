@@ -1,4 +1,4 @@
-// Ejemplos de la API pública propuesta en docs/api-v0.md.
+// Ejemplos de la API pública propuesta en docs/historia/api-v0.md.
 // Todavía no los ejecuta el simulador: sirven como contrato de diseño.
 
 export const intelliLamp = defineApp({

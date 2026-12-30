@@ -1,0 +1,28 @@
+# Historia
+
+> **HISTÓRICO — no normativo.** Propuestas superadas, exploraciones e informes de validación fechados. Se conserva todo para saber cómo se llegó aquí; puede contener cifras y diseños ya corregidos. Lo vigente: [../actual/especificacion.md](../actual/especificacion.md).
+
+- [antecedente-boxes.md](antecedente-boxes.md)
+- [api-v0.md](api-v0.md)
+- [api.md](api.md)
+- [aplicaciones.md](aplicaciones.md)
+- [arquitectura.md](arquitectura.md)
+- [bytecode.md](bytecode.md)
+- [comunicacion-electrica.md](comunicacion-electrica.md)
+- [concepto.md](concepto.md)
+- [estado-2026-12-30.md](estado-2026-12-30.md)
+- [framework.md](framework.md)
+- [hardware.md](hardware.md)
+- [modelo-ejecucion.md](modelo-ejecucion.md)
+- [programacion.md](programacion.md)
+- [simulador.md](simulador.md)
+- [software-pixeles.md](software-pixeles.md)
+- [tacmag-v0.md](tacmag-v0.md)
+- [validacion-electrica.md](validacion-electrica.md)
+- [validacion-esclavo.md](validacion-esclavo.md)
+- [validacion-maestro.md](validacion-maestro.md)
+- [validacion-mecanica.md](validacion-mecanica.md)
+- [validacion-pinmux.md](validacion-pinmux.md)
+- [validacion-protocolo.md](validacion-protocolo.md)
+- [validacion-software.md](validacion-software.md)
+- [validacion-texto.md](validacion-texto.md)

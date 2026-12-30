@@ -6,7 +6,7 @@
  * base, la sigue con deriva lenta, aplica umbral con histéresis y
  * debounce, y emite eventos pulsado/soltado. La misma lógica corre
  * en el CH32V203 y en la simulación de escritorio
- * (tests/test_touch_sim.c, ver docs/validacion-esclavo.md).
+ * (tests/test_touch_sim.c, ver docs/historia/validacion-esclavo.md).
  *
  * Parámetros (a reajustar con el electrodo real tras el difusor):
  *  - Umbral de pulsación: base/8 + 8 cuentas (~12,5 % de la base).

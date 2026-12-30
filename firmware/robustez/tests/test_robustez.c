@@ -5,7 +5,7 @@
  * pérdidas/corrupción/duplicados, microcortes, hot-plug, fragmento sin
  * energía, maestro que desaparece, dos maestros y escalado.
  * Imprime líneas MEDIDA con los números que recoge
- * docs/validacion-protocolo.md.
+ * docs/historia/validacion-protocolo.md.
  */
 #include <stdio.h>
 #include <string.h>

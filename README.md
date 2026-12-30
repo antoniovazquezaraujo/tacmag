@@ -26,7 +26,7 @@ validated, hardware not built yet.*
 - Validación por software extensa: protocolo y malla con inyección de fallos
   y fuzzing, sandbox Lua con límites, modelo eléctrico y CAD renderizado y
   comprobado en OpenSCAD. Informe en
-  [docs/validacion-software.md](docs/validacion-software.md).
+  [docs/historia/validacion-software.md](docs/historia/validacion-software.md).
 - **Pendiente de hardware:** no se ha comprado ni montado nada todavía. El
   tacto tras el difusor, los contactos magnéticos, el consumo real y la
   fuerza de los imanes solo se podrán confirmar con placas reales.
@@ -62,9 +62,11 @@ estimaciones de modelo, no mediciones.
   bisagra que gira 90° vendrá después. Contactos por borde:
   `+ GND D GND +`.
 
-Detalle en [docs/arquitectura-v1.md](docs/arquitectura-v1.md),
-[docs/modulos.md](docs/modulos.md) y
-[docs/microcontroladores.md](docs/microcontroladores.md).
+Detalle en la [especificación actual](docs/actual/especificacion.md),
+[docs/actual/modulos.md](docs/actual/modulos.md) y
+[docs/actual/microcontroladores.md](docs/actual/microcontroladores.md).
+Lo superado está archivado en [docs/historia/](docs/historia/) y las
+decisiones fechadas en [docs/decisiones.md](docs/decisiones.md).
 
 ## Probar el simulador
 
@@ -77,7 +79,7 @@ de letras, tres en raya 3×3, un solo píxel) y ver qué sabe cada píxel. Una
 componente sin energía permanece apagada, como en el diseño real.
 
 También hay una vista 3D interactiva en `3d/index.html` y el CAD paramétrico
-en `cad/tacmag.scad` (OpenSCAD).
+en `cad/actual/tacmag.scad` (OpenSCAD; historia en `cad/historia/`).
 
 Para aprender a programarlo, abre el
 [tutorial visual](tutorial/index.html): seis lecciones tocables y un modo
@@ -97,9 +99,11 @@ simulator/   Simulador web, runtime coordinado y ejemplos Lua
 tutorial/    Tutorial visual interactivo con Lua real y modo libre
 firmware/    Maestro RP2354, esclavo CH32V203, protocolo común,
              emulador de malla en PC, arnés Lua en host y robustez
-docs/        Concepto, arquitectura, módulos, protocolo, validación,
-             presupuesto y estado del proyecto
-cad/         Modelo OpenSCAD de las carcasas (rígida, bisagra, módulos)
+docs/actual/ Especificación vigente y detalle actual
+docs/decisiones.md  Registro fechado de decisiones
+docs/historia/      Propuestas superadas e informes fechados
+cad/actual/  Modelo OpenSCAD vigente y sondas
+cad/historia/       Monolito CAD archivado
 3d/          Vista 3D web interactiva
 sim/         Modelo eléctrico/de potencia ejecutable
 scripts/     Verificadores (p. ej. pinmux)
@@ -108,17 +112,18 @@ scripts/     Verificadores (p. ej. pinmux)
 Documentos para empezar:
 
 - [Tutorial visual interactivo](tutorial/index.html) (Lua real, modo libre)
-- [Tutorial: programar TacMag en Lua](docs/tutorial-api.md)
-- [Aplicaciones de ejemplo](docs/aplicaciones-ejemplo.md)
-- [Concepto](docs/concepto.md)
-- [Arquitectura v1: maestro Lua y esclavos fijos](docs/arquitectura-v1.md)
-- [Módulos: batería, sonido y radio](docs/modulos.md)
-- [Protocolo binario v0 entre píxeles](docs/protocolo-v0.md)
-- [Validación por software](docs/validacion-software.md)
-- [LEDs y consumo](docs/leds.md)
-- [Peso y mecánica](docs/peso-y-mecanica.md)
-- [Presupuesto del prototipo físico](docs/presupuesto-prototipo.md)
-- [Antecedente: Boxes (2014)](docs/antecedente-boxes.md)
+- [Tutorial: programar TacMag en Lua](docs/actual/tutorial-api.md)
+- [Aplicaciones de ejemplo](docs/actual/aplicaciones-ejemplo.md)
+- [Especificación actual](docs/actual/especificacion.md)
+- [Decisiones](docs/decisiones.md)
+- [Arquitectura v1: maestro Lua y esclavos fijos](docs/actual/arquitectura-v1.md)
+- [Módulos: batería, sonido y radio](docs/actual/modulos.md)
+- [Protocolo binario v0 entre píxeles](docs/actual/protocolo-v0.md)
+- [Validación por software](docs/historia/validacion-software.md)
+- [LEDs y consumo](docs/actual/leds.md)
+- [Peso y mecánica](docs/actual/peso-y-mecanica.md)
+- [Presupuesto del prototipo físico](docs/actual/presupuesto-prototipo.md)
+- [Historia (incl. antecedente Boxes 2014)](docs/historia/)
 
 ## Desarrollo
 

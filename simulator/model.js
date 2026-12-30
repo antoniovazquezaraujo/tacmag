@@ -13,7 +13,7 @@
  * toques y no envían mensajes. Batería/sonido/radio son módulos de
  * capacidad: ocupan sitio físico y relevan mensajes, pero no son
  * celdas de pantalla ni entran en la forma que ve la aplicación
- * (docs/modulos.md).
+ * (docs/actual/modulos.md).
  */
 (function (global) {
   'use strict';

@@ -23,7 +23,7 @@ typedef struct {
     void *ctx;
     /* Transmitir bytes ya codificados (COBS+0x00) por un lado físico.
      * En el chip: USART half-duplex open-drain de ese lado, 19200 8N1,
-     * escuchar antes de transmitir y backoff (docs/protocolo-v0.md). */
+     * escuchar antes de transmitir y backoff (docs/actual/protocolo-v0.md). */
     void (*tx)(void *ctx, tacmag_side_t side, const uint8_t *bytes, size_t len);
     /* Fijar el LED RGB ya con brillo aplicado (0-255 por canal).
      * En el chip: WS2812B por timer/DMA o RGB por PWM, a decidir. */

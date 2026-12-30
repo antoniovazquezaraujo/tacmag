@@ -16,7 +16,7 @@
     const log = opts.log || (() => {});
     const font = opts.font || {};
     // Módulos de capacidad (batería/sonido/radio): no ocupan celda
-    // de pantalla; se anuncian aparte (docs/modulos.md).
+    // de pantalla; se anuncian aparte (docs/actual/modulos.md).
     let modules = (opts.modules || []).map((mod) => ({ ...mod }));
     let power = { level: null, charging: true, ...(opts.power || {}) };
     const handlers = { touch: [], release: [], longTouch: [], shape: [], neighbor: [], capability: [] };
@@ -129,7 +129,7 @@
         for (const pixel of pixels) tacmag.off(pixel);
       },
       // Misma regla que el binding Lua (firmware/rp2354-master/
-      // tacmag_lua.c, docs/validacion-texto.md): el texto mide
+      // tacmag_lua.c, docs/historia/validacion-texto.md): el texto mide
       // len*4-1 columnas x 5 filas y se centra sobre la caja
       // envolvente de la forma. Vertical siempre:
       // origenY = floor((alto-5)/2). Horizontal si cabe

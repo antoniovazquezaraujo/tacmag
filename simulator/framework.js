@@ -1,7 +1,7 @@
 /*
  * TacMag framework v0 (simulador)
  *
- * Primera implementación de la API pública propuesta en docs/api-v0.md.
+ * Primera implementación de la API pública propuesta en docs/historia/api-v0.md.
  * Las aplicaciones se definen con defineApp y reciben un ctx por píxel.
  */
 (function (global) {

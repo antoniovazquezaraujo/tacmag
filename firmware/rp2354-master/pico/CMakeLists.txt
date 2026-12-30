@@ -67,7 +67,7 @@ target_include_directories(tacmag_master PRIVATE
 )
 
 target_compile_definitions(tacmag_master PRIVATE TACMAG_WITH_LUA)
-# Velocidad de enlace: 19200 por defecto (docs/protocolo-v0.md).
+# Velocidad de enlace: 19200 por defecto (docs/actual/protocolo-v0.md).
 # Probar 115200: ./build.sh -DTACMAG_LINK_BAUD=115200
 if(TACMAG_LINK_BAUD)
     target_compile_definitions(tacmag_master PRIVATE

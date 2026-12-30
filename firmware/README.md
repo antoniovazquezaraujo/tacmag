@@ -14,13 +14,13 @@ firmware/
   tests/
     test_protocol.c     tests del codec para escritorio
     Makefile
-  esp32c3-node/
+  historia/esp32c3-node/  (plan superado)
     tacmag_node.ino     sketch Arduino del nodo (maestro o esclavo)
     tacmag_config.h     rol, pines y parámetros del enlace
 ```
 
-Especificación del protocolo: `docs/protocolo-v0.md`.
-Cableado y plan de pruebas: `docs/prototipo-fisico.md`.
+Especificación del protocolo: `docs/actual/protocolo-v0.md`.
+Cableado y plan de pruebas: `docs/actual/prototipo-fisico.md`.
 
 ## Por qué C99 para el codec y Arduino para el nodo
 
@@ -50,14 +50,14 @@ resincronización, deduplicación y constructores de payload.
 
 1. Instalar Arduino IDE o `arduino-cli` con el core **Arduino-ESP32 3.x**.
 2. Copiar `common/tacmag_protocol.h` y `common/tacmag_protocol.c` junto a
-   `esp32c3-node/tacmag_node.ino` (el sketch los incluye como archivos
+   `historia/esp32c3-node/  (plan superado)tacmag_node.ino` (el sketch los incluye como archivos
    locales). Alternativa: añadir `firmware/common` a la ruta de includes
    si se usa PlatformIO.
 3. En `tacmag_config.h`, poner `TACMAG_IS_MASTER 1` para la placa maestro
    y `0` para los esclavos. Grabar cada placa por separado, sin unirlas.
 4. Placa: "ESP32C3 Dev Module" (o la que corresponda al clon), con
    **USB CDC On Boot: Enabled** para ver la consola por el USB-C nativo.
-5. Cablear según `docs/prototipo-fisico.md` y seguir su plan de pruebas.
+5. Cablear según `docs/actual/prototipo-fisico.md` y seguir su plan de pruebas.
 
 ## Qué está verificado y qué no
 
@@ -76,7 +76,7 @@ No verificado (requiere placas o toolchain ESP32):
 - Tiempos reales del bit-banging a 19200 baudios, recepción en ISR por
   cuatro lados y convivencia con el LED WS2812B.
 - Tacto con TTP223 a través de difusor, alimentación entre piezas,
-  realimentación por datos y demás riesgos de `docs/prototipo-fisico.md`.
+  realimentación por datos y demás riesgos de `docs/actual/prototipo-fisico.md`.
 
 ## Qué hace esta primera versión
 

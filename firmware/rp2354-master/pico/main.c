@@ -46,8 +46,8 @@
 
 #include "tacmag.pio.h"
 
-/* Velocidad de enlace: docs/protocolo-v0.md fija 19200 baudios
- * (docs/comunicacion-electrica.md menciona 115200 como margen;
+/* Velocidad de enlace: docs/actual/protocolo-v0.md fija 19200 baudios
+ * (docs/historia/comunicacion-electrica.md menciona 115200 como margen;
  * manda el protocolo). Recompilar con -DTACMAG_LINK_BAUD=115200
  * para probar la otra, en ambos extremos a la vez. */
 #ifndef TACMAG_LINK_BAUD
