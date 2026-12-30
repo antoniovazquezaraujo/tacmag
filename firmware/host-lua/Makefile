@@ -33,11 +33,17 @@ test_lua_sandbox: tests/test_lua_sandbox.c $(COMMON_SRC) $(HEADERS) \
 	$(CC) $(CFLAGS) -DTACMAG_WITH_LUA $(INC) tests/test_lua_sandbox.c \
 	    $(COMMON_SRC) $(LUA_DIR)/src/liblua.a -lm -o $@
 
-test: test_lua_host test_lua_sandbox
+test_lua_apps: tests/test_lua_apps.c $(COMMON_SRC) $(HEADERS) \
+               $(LUA_DIR)/src/liblua.a
+	$(CC) $(CFLAGS) -DTACMAG_WITH_LUA $(INC) tests/test_lua_apps.c \
+	    $(COMMON_SRC) $(LUA_DIR)/src/liblua.a -lm -o $@
+
+test: test_lua_host test_lua_sandbox test_lua_apps
 	./test_lua_host
 	./test_lua_sandbox
+	./test_lua_apps
 
 clean:
-	rm -f test_lua_host test_lua_sandbox
+	rm -f test_lua_host test_lua_sandbox test_lua_apps
 
 .PHONY: test clean

@@ -1,0 +1,289 @@
+/*
+ * Tests de las aplicaciones de ejemplo nuevas de simulator/lua:
+ * reloj, temporizador, dado, semáforo, dibujo, Simon y metrónomo,
+ * ejecutadas contra esclavos virtuales por el protocolo real.
+ * Ejecutar desde firmware/host-lua (make test).
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "tacmag_lua_host.h"
+
+static int checks, failures;
+#define CHECK(cond) do { checks++; if (!(cond)) { \
+    printf("FALLO %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    failures++; } } while (0)
+
+#define MASTER 100u
+static uint32_t id_at(int x, int y) { return 1000u + (uint32_t)(y * 32 + x); }
+
+static void grid(tacmag_lua_host_t *host, int w, int h, int mx, int my)
+{
+    int x, y;
+    tacmag_lua_host_init(host);
+    CHECK(tacmag_lua_host_add_master(host, mx, my, MASTER));
+    for (y = 0; y < h; y++)
+        for (x = 0; x < w; x++)
+            if (!(x == mx && y == my))
+                CHECK(tacmag_lua_host_add_slave(host, x, y, id_at(x, y)));
+    tacmag_lua_host_step(host, 1600); /* descubrimiento */
+}
+
+static void led_at(tacmag_lua_host_t *host, int x, int y, int mx, int my,
+                   uint8_t *r, uint8_t *g, uint8_t *b)
+{
+    tacmag_lua_host_led(host, (x == mx && y == my) ? MASTER : id_at(x, y),
+                        r, g, b);
+}
+
+/* Foto de encendidos (canal máximo > 40) en un rectángulo. */
+static void snapshot(tacmag_lua_host_t *host, int w, int h,
+                     int mx, int my, bool *snap)
+{
+    int x, y;
+    for (y = 0; y < h; y++)
+        for (x = 0; x < w; x++) {
+            uint8_t r, g, b, m;
+            led_at(host, x, y, mx, my, &r, &g, &b);
+            m = r > g ? r : g;
+            if (b > m) m = b;
+            snap[y * w + x] = m > 40;
+        }
+}
+
+static int lit_count(const bool *snap, int n)
+{
+    int i, c = 0;
+    for (i = 0; i < n; i++) c += snap[i] ? 1 : 0;
+    return c;
+}
+
+static int snap_diff(const bool *a, const bool *b, int n)
+{
+    int i, c = 0;
+    for (i = 0; i < n; i++) c += a[i] != b[i] ? 1 : 0;
+    return c;
+}
+
+static void touch_at(tacmag_lua_host_t *host, int x, int y, int mx, int my)
+{
+    tacmag_lua_host_touch(host, (x == mx && y == my) ? MASTER : id_at(x, y));
+}
+
+/* Intensidad de una celda 2x2 de Simon: en el maestro el RGB local
+ * no lleva el brillo aplicado, así que se usa local_brightness. */
+static int simon_intensity(tacmag_lua_host_t *host, int x, int y)
+{
+    uint8_t r, g, b, m;
+    if (x == 0 && y == 0)
+        return host->local_brightness;
+    led_at(host, x, y, 0, 0, &r, &g, &b);
+    m = r > g ? r : g;
+    if (b > m) m = b;
+    return m;
+}
+
+/* Cuadrante encendido a plena luz (1..4) o 0 si ninguno. */
+static int simon_flash(tacmag_lua_host_t *host)
+{
+    static const int cells[4][2] = {{0,0},{1,0},{0,1},{1,1}};
+    int q;
+    for (q = 0; q < 4; q++)
+        if (simon_intensity(host, cells[q][0], cells[q][1]) > 50)
+            return q + 1;
+    return 0;
+}
+
+static int simon_wait_flash(tacmag_lua_host_t *host)
+{
+    int i, q;
+    for (i = 0; i < 30; i++) {
+        q = simon_flash(host);
+        if (q) return q;
+        tacmag_lua_host_step(host, 100);
+    }
+    return 0;
+}
+
+static void simon_wait_dim(tacmag_lua_host_t *host)
+{
+    int i;
+    for (i = 0; i < 30 && simon_flash(host); i++)
+        tacmag_lua_host_step(host, 100);
+}
+
+int main(void)
+{
+    tacmag_lua_host_t host;
+    uint8_t r, g, b;
+    bool a[7 * 6], c[7 * 6];
+
+    /* --- Reloj 7x5: HH, toque derecha suma minuto y enseña MM --- */
+    grid(&host, 7, 5, 0, 2);
+    CHECK(tacmag_lua_host_load_file(&host, "../../simulator/lua/reloj.lua"));
+    tacmag_lua_host_step(&host, 600);
+    snapshot(&host, 7, 5, 0, 2, a);
+    CHECK(lit_count(a, 35) >= 6); /* "12" visible */
+    touch_at(&host, 6, 2, 0, 2);  /* +1 minuto -> enseña "01" */
+    tacmag_lua_host_step(&host, 600);
+    snapshot(&host, 7, 5, 0, 2, c);
+    CHECK(snap_diff(a, c, 35) >= 4);
+    tacmag_lua_host_step(&host, 2200); /* alterna de vuelta a HH */
+    snapshot(&host, 7, 5, 0, 2, c);
+    CHECK(snap_diff(a, c, 35) == 0);
+    tacmag_lua_host_destroy(&host);
+
+    /* --- Temporizador 7x6: +30 s, arranca, cuenta, pausa --- */
+    grid(&host, 7, 6, 0, 0);
+    CHECK(tacmag_lua_host_load_file(&host,
+                                    "../../simulator/lua/temporizador.lua"));
+    tacmag_lua_host_step(&host, 400);
+    touch_at(&host, 0, 5, 0, 0);  /* izquierda: +30 s */
+    tacmag_lua_host_step(&host, 600);
+    snapshot(&host, 7, 6, 0, 0, a);
+    CHECK(lit_count(a, 42) >= 8); /* "30" y barra llena */
+    touch_at(&host, 6, 0, 0, 0);  /* derecha: arranca */
+    tacmag_lua_host_step(&host, 1600);
+    snapshot(&host, 7, 6, 0, 0, c);
+    CHECK(snap_diff(a, c, 42) >= 2); /* ya va por 29/28 */
+    touch_at(&host, 6, 0, 0, 0);  /* pausa */
+    tacmag_lua_host_step(&host, 1200); /* que lleguen todas las órdenes */
+    snapshot(&host, 7, 6, 0, 0, a);
+    tacmag_lua_host_step(&host, 1600);
+    snapshot(&host, 7, 6, 0, 0, c);
+    CHECK(snap_diff(a, c, 42) == 0); /* en pausa no cuenta */
+    touch_at(&host, 6, 0, 0, 0);  /* reanuda hasta la alarma */
+    tacmag_lua_host_step(&host, 32000);
+    {
+        int i, red = 0;
+        for (i = 0; i < 10 && !red; i++) {
+            led_at(&host, 3, 3, 0, 0, &r, &g, &b);
+            red = r > 40 && r > g * 2;
+            tacmag_lua_host_step(&host, 200);
+        }
+        CHECK(red); /* alarma: parpadeo rojo */
+    }
+    touch_at(&host, 3, 3, 0, 0);  /* toque apaga la alarma */
+    tacmag_lua_host_step(&host, 800);
+    led_at(&host, 3, 3, 0, 0, &r, &g, &b);
+    CHECK(!(r > 40 && r > g * 2));
+    tacmag_lua_host_destroy(&host);
+
+    /* --- Dado 3x3: tirar deja una cara válida de 1 a 6 --- */
+    grid(&host, 3, 3, 1, 1);
+    CHECK(tacmag_lua_host_load_file(&host, "../../simulator/lua/dado.lua"));
+    tacmag_lua_host_step(&host, 300);
+    snapshot(&host, 3, 3, 1, 1, a);
+    CHECK(lit_count(a, 9) == 1); /* cara inicial */
+    touch_at(&host, 1, 1, 1, 1);
+    tacmag_lua_host_step(&host, 1400); /* animación de 8 caras x 90 ms */
+    snapshot(&host, 3, 3, 1, 1, a);
+    CHECK(lit_count(a, 9) >= 1 && lit_count(a, 9) <= 6);
+    CHECK(a[4] == (lit_count(a, 9) % 2 == 1)); /* centro en caras impares */
+    touch_at(&host, 0, 0, 1, 1);
+    tacmag_lua_host_step(&host, 1400);
+    snapshot(&host, 3, 3, 1, 1, a);
+    CHECK(lit_count(a, 9) >= 1 && lit_count(a, 9) <= 6);
+    tacmag_lua_host_destroy(&host);
+
+    /* --- Semáforo 3x3: verde -> ámbar -> rojo; peatón acorta --- */
+    grid(&host, 3, 3, 1, 1);
+    CHECK(tacmag_lua_host_load_file(&host,
+                                    "../../simulator/lua/semaforo.lua"));
+    tacmag_lua_host_step(&host, 300);
+    led_at(&host, 0, 2, 1, 1, &r, &g, &b);
+    CHECK(g > r && g > 40); /* verde abajo */
+    tacmag_lua_host_step(&host, 4300);
+    led_at(&host, 0, 1, 1, 1, &r, &g, &b);
+    CHECK(r > g && g > b && r > 40); /* ámbar en medio */
+    tacmag_lua_host_step(&host, 1400);
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(r > g && r > 40); /* rojo arriba */
+    tacmag_lua_host_destroy(&host);
+
+    grid(&host, 3, 3, 1, 1);
+    CHECK(tacmag_lua_host_load_file(&host,
+                                    "../../simulator/lua/semaforo.lua"));
+    tacmag_lua_host_step(&host, 300);
+    touch_at(&host, 2, 2, 1, 1); /* peatón: ámbar en 0,5 s, no en 4 s */
+    tacmag_lua_host_step(&host, 1100);
+    led_at(&host, 0, 1, 1, 1, &r, &g, &b);
+    CHECK(r > g && r > 40);
+    tacmag_lua_host_destroy(&host);
+
+    /* --- Dibujo 3x3: toque cicla color y vuelve a apagado --- */
+    grid(&host, 3, 3, 1, 1);
+    CHECK(tacmag_lua_host_load_file(&host, "../../simulator/lua/dibujo.lua"));
+    tacmag_lua_host_step(&host, 300);
+    touch_at(&host, 0, 0, 1, 1);
+    tacmag_lua_host_step(&host, 300);
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(g > r); /* cian */
+    touch_at(&host, 0, 0, 1, 1);
+    tacmag_lua_host_step(&host, 300);
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(r > g); /* rosa */
+    touch_at(&host, 2, 2, 1, 1);
+    tacmag_lua_host_step(&host, 300);
+    led_at(&host, 2, 2, 1, 1, &r, &g, &b);
+    CHECK(g > r); /* otra celda, independiente */
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(r > g); /* la primera conserva su color */
+    tacmag_lua_host_destroy(&host);
+
+    /* --- Simon 2x2: repetir bien crece; fallar pone todo rojo --- */
+    grid(&host, 2, 2, 0, 0);
+    CHECK(tacmag_lua_host_load_file(&host, "../../simulator/lua/simon.lua"));
+    tacmag_lua_host_step(&host, 300);
+    touch_at(&host, 0, 0, 0, 0); /* empieza */
+    {
+        static const int cells[4][2] = {{0,0},{1,0},{0,1},{1,1}};
+        int first = simon_wait_flash(&host);
+        CHECK(first >= 1 && first <= 4);
+        simon_wait_dim(&host);
+        tacmag_lua_host_step(&host, 500); /* fin de playback -> input */
+        touch_at(&host, cells[first - 1][0], cells[first - 1][1], 0, 0);
+        tacmag_lua_host_step(&host, 300);
+        /* Ronda 2: el primer destello repite el de la ronda 1. */
+        CHECK(simon_wait_flash(&host) == first);
+    }
+    tacmag_lua_host_destroy(&host);
+
+    grid(&host, 2, 2, 0, 0);
+    CHECK(tacmag_lua_host_load_file(&host, "../../simulator/lua/simon.lua"));
+    tacmag_lua_host_step(&host, 300);
+    touch_at(&host, 0, 0, 0, 0);
+    {
+        static const int cells[4][2] = {{0,0},{1,0},{0,1},{1,1}};
+        int first = simon_wait_flash(&host);
+        int wrong = first % 4 + 1;
+        CHECK(first >= 1 && first <= 4);
+        simon_wait_dim(&host);
+        tacmag_lua_host_step(&host, 500);
+        touch_at(&host, cells[wrong - 1][0], cells[wrong - 1][1], 0, 0);
+        tacmag_lua_host_step(&host, 400);
+        led_at(&host, 1, 1, 0, 0, &r, &g, &b);
+        CHECK(r > g && r > 40); /* fallo: todo rojo */
+    }
+    tacmag_lua_host_destroy(&host);
+
+    /* --- Metrónomo 7x5: late cada segundo y el toque sube BPM --- */
+    grid(&host, 7, 5, 0, 2);
+    CHECK(tacmag_lua_host_load_file(&host,
+                                    "../../simulator/lua/metronomo.lua"));
+    tacmag_lua_host_step(&host, 600);
+    snapshot(&host, 7, 5, 0, 2, a);
+    CHECK(lit_count(a, 35) >= 6); /* "60" visible */
+    tacmag_lua_host_step(&host, 1200); /* al menos un tiempo */
+    snapshot(&host, 7, 5, 0, 2, c);
+    CHECK(snap_diff(a, c, 35) >= 1); /* el péndulo se movió */
+    memcpy(a, c, sizeof(a));
+    touch_at(&host, 6, 2, 0, 2); /* +5 BPM -> "65" */
+    tacmag_lua_host_step(&host, 600);
+    snapshot(&host, 7, 5, 0, 2, c);
+    CHECK(snap_diff(a, c, 35) >= 2);
+    tacmag_lua_host_destroy(&host);
+
+    printf("test_lua_apps: %d checks, %d fallos\n", checks, failures);
+    return failures ? 1 : 0;
+}
