@@ -281,11 +281,16 @@
   }
 
   function simon(tacmag) {
+    // Como el juguete real: en reposo todo negro; cada cuadrante se
+    // enciende al pulsarlo y se apaga al soltarlo.
     const colors = ['#ef4444', '#22c55e', '#3b82f6', '#f59e0b'];
     const notes = [330, 392, 494, 587];
     let sequence = []; let phase = 'idle';
     let playIndex = 0; let showing = false; let inputIndex = 0;
-    let attract = 1;
+    let attract = 1; let attractOn = true;
+    const held = new Map(); // pixel.id -> cuadrante pulsado
+    let pending = null; // 'next' | 'over', se aplica al soltar
+    let failFlash = false;
     function quadrant(pixel) {
       const s = tacmag.shape();
       const { x, y } = localXY(tacmag, pixel);
@@ -294,8 +299,10 @@
     function render(flash) {
       for (const pixel of tacmag.pixels()) {
         const q = quadrant(pixel);
-        if (phase === 'over') tacmag.light(pixel, '#ef4444');
-        else tacmag.light(pixel, colors[q - 1], q === flash ? 1 : 0.12);
+        if (failFlash) tacmag.light(pixel, '#ef4444');
+        else if (q === flash || [...held.values()].includes(q)) {
+          tacmag.light(pixel, colors[q - 1]);
+        } else tacmag.off(pixel);
       }
     }
     function startPlayback() {
@@ -303,8 +310,8 @@
     }
     tacmag.every(400, () => {
       if (phase === 'idle') {
-        attract = attract % 4 + 1;
-        render(attract);
+        if (attractOn) { attractOn = false; render(null); }
+        else { attract = attract % 4 + 1; attractOn = true; render(attract); }
         return;
       }
       if (phase !== 'playback') return;
@@ -324,20 +331,32 @@
         startPlayback();
         return;
       }
-      if (phase !== 'input') return;
+      if (phase !== 'input' || pending) return;
       const q = quadrant(pixel);
-      render(q);
+      held.set(pixel.id, q);
+      render(null); // encendido mientras se mantiene pulsado
       tacmag.sound.note(notes[q - 1], 200, 1);
-      if (q !== sequence[inputIndex]) { phase = 'over'; render(null); return; }
+      if (q !== sequence[inputIndex]) { pending = 'over'; return; }
       inputIndex += 1;
-      if (inputIndex >= sequence.length) {
+      if (inputIndex >= sequence.length) pending = 'next';
+    });
+    tacmag.on_release((pixel) => {
+      if (!held.has(pixel.id)) return;
+      held.delete(pixel.id);
+      if (held.size > 0) { render(null); return; }
+      if (pending === 'over') {
+        pending = null; phase = 'over'; failFlash = true; render(null);
+        tacmag.after(600, () => { failFlash = false; render(null); });
+      } else if (pending === 'next') {
+        pending = null;
         sequence.push(tacmag.random(1, 4));
         phase = 'playback'; playIndex = -1; showing = true; render(null);
-      }
+      } else render(null);
     });
-    tacmag.on_shape(() => render(phase === 'idle' ? attract : null));
+    tacmag.on_shape(() => render(phase === 'idle' && attractOn ? attract : null));
     render(attract);
-    return { state: () => ({ phase, length: sequence.length, sequence: [...sequence], attract }) };
+    return { state: () => ({ phase, length: sequence.length,
+      sequence: [...sequence], attract, held: held.size }) };
   }
 
   function metronomo(tacmag) {

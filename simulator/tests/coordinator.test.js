@@ -272,6 +272,7 @@ test('apps de ejemplo: reloj, temporizador, dado, semáforo, dibujo, Simon, metr
   assert.equal(r.app.state().phase, 'input');
   const cells = ['p-0-0', 'p-1-0', 'p-0-1', 'p-1-1'];
   r.runtime.touch(cells[r.app.state().sequence[0] - 1]);
+  r.runtime.release(cells[r.app.state().sequence[0] - 1]);
   assert.equal(r.app.state().length, 2);
   assert.equal(r.app.state().phase, 'playback');
 
@@ -282,7 +283,7 @@ test('apps de ejemplo: reloj, temporizador, dado, semáforo, dibujo, Simon, metr
   assert.equal(r.app.state().bpm, 65);
 });
 
-test('Simon: modo atracción visible al abrir y toque para empezar', () => {
+test('Simon: como el juguete, reposo en negro y luz solo al pulsar', () => {
   const apps = require('../coordinated-apps.js');
   const orders = new Map();
   const runtime = createCoordinator({
@@ -290,28 +291,48 @@ test('Simon: modo atracción visible al abrir y toque para empezar', () => {
     sendLight: (id, order) => orders.set(id, order)
   });
   const app = apps.simon(runtime.tacmag);
-  const bright = () => [...orders.entries()]
-    .filter(([, order]) => order.brightness === 1).map(([id]) => id);
-  const dim = () => [...orders.values()]
-    .filter((order) => order.brightness === 0.12).length;
+  const lit = () => [...orders.entries()]
+    .filter(([, order]) => order.type === 'light').map(([id]) => id);
+  const off = () => [...orders.values()]
+    .filter((order) => order.type === 'off').length;
 
-  // Al abrir ya hay un cuadrante a plena luz y los demás tenues:
-  // no espera en silencio a que el usuario adivine que hay que tocar.
+  // Atracción: un cuadrante destella y los demás están apagados,
+  // sin tenues; entre destello y destello, todo el panel en negro.
   assert.equal(app.state().phase, 'idle');
-  assert.deepEqual(bright(), ['p-0-0']);
-  assert.equal(dim(), 3);
-
+  assert.deepEqual(lit(), ['p-0-0']);
+  assert.equal(off(), 3);
   runtime.tick(400);
-  assert.deepEqual(bright(), ['p-1-0'], 'la atracción avanza sola');
+  assert.deepEqual(lit(), [], 'negro entre destellos');
+  assert.equal(off(), 4);
   runtime.tick(800);
-  assert.deepEqual(bright(), ['p-0-1']);
+  assert.deepEqual(lit(), ['p-1-0'], 'la atracción avanza sola');
 
-  runtime.touch('p-0-0');
+  runtime.touch('p-0-0'); // empieza
+  runtime.release('p-0-0');
   assert.equal(app.state().phase, 'playback');
   assert.equal(app.state().length, 1);
   runtime.tick(1200); // primer destello de la secuencia
-  assert.equal(bright().length, 1);
-  assert.equal(dim(), 3);
+  assert.equal(lit().length, 1);
+  assert.equal(off(), 3);
+  runtime.tick(1600); // se apaga: negro
+  assert.deepEqual(lit(), []);
+  runtime.tick(2000); // fin de playback -> input, sigue negro
+  assert.equal(app.state().phase, 'input');
+  assert.deepEqual(lit(), []);
+
+  // Respuesta: encendido mientras se pulsa, apagado al soltar, y
+  // la ronda siguiente no arranca hasta soltar.
+  const cells = ['p-0-0', 'p-1-0', 'p-0-1', 'p-1-1'];
+  const cell = cells[app.state().sequence[0] - 1];
+  runtime.touch(cell);
+  assert.deepEqual(lit(), [cell], 'pulsar enciende el cuadrante');
+  runtime.tick(2600);
+  assert.deepEqual(lit(), [cell], 'sigue encendido mientras se mantiene');
+  assert.equal(app.state().phase, 'input');
+  runtime.release(cell);
+  assert.deepEqual(lit(), [], 'soltar apaga: todo negro');
+  assert.equal(app.state().phase, 'playback');
+  assert.equal(app.state().length, 2);
 });
 
 test('runtime coordinado: soltar con duración y toque largo', () => {

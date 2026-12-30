@@ -1,8 +1,12 @@
--- Simon (panel 2x2 o mayor, cuatro cuadrantes de color).
--- Al abrirlo, los cuadrantes se encienden por turnos (modo atracción).
--- Toque para empezar: la secuencia se reproduce y hay que repetirla
--- tocando los cuadrantes; cada ronda añade un paso. Fallo: todo rojo
--- y toque para reintentar. Pitido por cuadrante si hay módulo sonido.
+-- Simon (panel 2x2 o mayor, cuatro cuadrantes de color), como el
+-- juguete real: en reposo todo el panel está en negro, apagado.
+-- Al abrirlo, los cuadrantes destellan por turnos con apagado entre
+-- destello y destello (modo atracción). Toque para empezar: la
+-- secuencia destella (encendido/apagado) y hay que repetirla; cada
+-- cuadrante se enciende al pulsarlo y se apaga al soltarlo, y la
+-- ronda siguiente no empieza hasta soltar. Fallo: al soltar, todo
+-- rojo un instante y vuelta a negro; toque para reintentar. Pitido
+-- por cuadrante si hay módulo sonido.
 --
 -- Hueco de API: como en dado.lua, la entropía sale de sembrar
 -- math.random con now_ms() del toque que empieza la partida.
@@ -15,6 +19,10 @@ local showing = false
 local input_index = 1
 local seeded = false
 local attract = 1
+local attract_on = true
+local held = {} -- pixel.id -> cuadrante pulsado ahora mismo
+local pending = nil -- "next" | "over": se aplica al soltar el dedo
+local fail_flash = false
 
 local function quadrant(pixel)
   local shape = tacmag.shape()
@@ -23,15 +31,23 @@ local function quadrant(pixel)
   return right + bottom + 1
 end
 
+local function held_quadrant(q)
+  for _, hq in pairs(held) do
+    if hq == q then return true end
+  end
+  return false
+end
+
+-- Solo luce lo que está destellando o pulsado; el resto, apagado.
 local function render(flash)
   for _, pixel in ipairs(tacmag.pixels()) do
     local q = quadrant(pixel)
-    if phase == "over" then
+    if fail_flash then
       tacmag.light(pixel, "#ef4444")
-    elseif q == flash then
+    elseif q == flash or held_quadrant(q) then
       tacmag.light(pixel, colors[q])
     else
-      tacmag.light(pixel, colors[q], 0.12)
+      tacmag.off(pixel)
     end
   end
 end
@@ -50,8 +66,14 @@ end
 
 tacmag.every(400, function()
   if phase == "idle" then
-    attract = attract % 4 + 1
-    render(attract)
+    if attract_on then
+      attract_on = false
+      render(nil) -- negro entre destello y destello
+    else
+      attract = attract % 4 + 1
+      attract_on = true
+      render(attract)
+    end
     return
   end
   if phase ~= "playback" then return end
@@ -80,17 +102,40 @@ tacmag.on_touch(function(pixel)
     new_game()
     return
   end
-  if phase ~= "input" then return end
+  if phase ~= "input" or pending then return end
   local q = quadrant(pixel)
-  render(q)
+  held[pixel.id] = q
+  render(nil) -- enciende el cuadrante mientras se mantiene pulsado
   tacmag.sound.note(notes[q], 200, 1)
   if q ~= sequence[input_index] then
-    phase = "over"
-    render(nil)
+    pending = "over" -- el fallo se anuncia al soltar
     return
   end
   input_index = input_index + 1
   if input_index > #sequence then
+    pending = "next" -- la ronda siguiente espera a soltar
+  end
+end)
+
+tacmag.on_release(function(pixel)
+  if not held[pixel.id] then return end
+  held[pixel.id] = nil
+  if next(held) ~= nil then
+    render(nil)
+    return
+  end
+  -- Último dedo levantado: todo a negro y se aplica lo pendiente.
+  if pending == "over" then
+    pending = nil
+    phase = "over"
+    fail_flash = true
+    render(nil)
+    tacmag.after(600, function()
+      fail_flash = false
+      render(nil)
+    end)
+  elseif pending == "next" then
+    pending = nil
     sequence[#sequence + 1] = math.random(1, 4)
     -- Pausa breve antes de reproducir la ronda siguiente: el
     -- temporizador de playback arranca en el siguiente tick.
@@ -98,8 +143,12 @@ tacmag.on_touch(function(pixel)
     play_index = 0
     showing = true -- el primer tick apaga, sube a 1 y empieza de verdad
     render(nil)
+  else
+    render(nil)
   end
 end)
 
-tacmag.on_shape(function() render(phase == "idle" and attract or nil) end)
+tacmag.on_shape(function()
+  render(phase == "idle" and attract_on and attract or nil)
+end)
 render(attract)
