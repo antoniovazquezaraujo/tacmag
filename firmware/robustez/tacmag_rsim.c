@@ -420,13 +420,17 @@ static void master_tx(void *ctx, tacmag_side_t side,
 static void master_local_light(void *ctx, uint8_t type,
                                const uint8_t *payload, uint8_t len)
 {
-    (void)ctx; (void)type; (void)payload; (void)len;
+    rsim_node_t *n = ctx;
+    n->light_type = type;
+    n->light_len = len;
+    if (len && len <= sizeof(n->light_payload))
+        memcpy(n->light_payload, payload, len);
 }
 static void master_on_touch(void *ctx, const tacmag_master_node_t *pixel,
                             bool pressed, uint16_t held_ms)
 {
     rsim_node_t *n = ctx;
-    (void)held_ms;
+    n->last_touch_held_ms = held_ms;
     n->touches++;
     n->last_touch_src = pixel->id;
     n->last_touch_pressed = pressed;

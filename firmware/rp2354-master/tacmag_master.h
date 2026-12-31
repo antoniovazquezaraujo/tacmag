@@ -15,9 +15,9 @@
  *    todos los lados si aún no hay ruta conocida);
  *  - límite global de brillo según fuentes de energía conocidas.
  *
- * Limitaciones v0 heredadas del protocolo: HELLO/HEARTBEAT tienen
- * TTL 1, así que un nodo lejano solo entra en el grafo cuando algún
- * NEIGHBOR/TOUCH/POWER suyo llega reenviado. Ver README.md.
+ * El maestro secundario conserva el catálogo, recibe luz y reenvía
+ * tráfico como un píxel. Solo el ganador ejecuta la aplicación.
+ * Los HELLO de maestro y pasarela se propagan con TTL 128.
  */
 #ifndef TACMAG_MASTER_H
 #define TACMAG_MASTER_H
@@ -87,6 +87,7 @@ typedef struct {
     uint16_t rail_mv;
     uint16_t usb_budget_ma;
     uint32_t last_announcement_ms;
+    tacmag_side_t announcement_side;
     uint32_t neighbor_id[TACMAG_MASTER_SIDE_COUNT]; /* 0 = ninguno */
     uint32_t last_seen_ms;
     /* Dedo puesto y última señal de vida: el esclavo repite el
@@ -165,6 +166,13 @@ struct tacmag_master {
     tacmag_dedup_t dedup;
     tacmag_master_node_t nodes[TACMAG_MASTER_MAX_NODES];
     uint32_t last_hello_ms;
+    /* Los maestros secundarios conservan el catálogo y relevan al ganador. */
+    uint32_t coordinator_id;
+    uint8_t uplink_mask;
+    uint8_t report_mask;
+    uint32_t last_report_ms, last_refresh_ms;
+    uint8_t touch_boot_epoch;
+    uint32_t touch_since_ms, last_touch_repeat_ms;
     uint32_t direct_id[TACMAG_MASTER_SIDE_COUNT];
     uint32_t direct_last_seen_ms[TACMAG_MASTER_SIDE_COUNT];
     /* Una orden pendiente de ACK de enlace, con reintentos como el

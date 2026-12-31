@@ -101,6 +101,27 @@ origen, no el vecino físico por el que llega). `0x08` reservado.
    desconexión borran sus aristas. Las aristas directas caducan a los
    3,5 s sin `HELLO`/`HEARTBEAT` del vecino físico.
 
+### Maestro secundario
+
+Un maestro que pierde la elección conserva su id y sigue anunciando su
+rol para poder recuperar la coordinación. Mientras tanto se comporta como
+píxel y relevo. Solo acepta órdenes de luz del ganador. Si son para él,
+entrega al LED el payload sin la ruta. Si son para otro píxel, consume un
+salto de la ruta y reenvía la trama. El límite de brillo difundido por el
+ganador se aplica también al LED local.
+
+Los toques locales y los de otros píxeles suben por el lado desde el que
+llegó el anuncio del ganador. Una pulsación local usa los mismos refrescos
+de duración que en el esclavo. Solo el coordinador notifica a Lua. El
+secundario anuncia sus vecinos al cambiar de coordinador, al detectar
+cambios físicos y cada 5 s. Así el ganador puede descubrir un esclavo
+situado detrás del secundario aunque el esclavo solo tenga vecino al oeste.
+
+Al cambiar el ganador se descartan las órdenes pendientes de la elección
+anterior y se apaga la escena local antes de aceptar la primera orden nueva.
+Cuando el secundario recupera la coordinación vuelve a usar su propio
+catálogo y presupuesto de brillo.
+
 ## Reenvío, deduplicación y TTL
 
 - Un nodo procesa una trama si va dirigida a él o es broadcast.

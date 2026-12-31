@@ -266,6 +266,49 @@ int main(void)
     tacmag_master_local_touch(&master, true, 0);
     CHECK(fake.touches == 2 && fake.last_touch_id == 100);
 
+    /* Secundario entre el ganador al oeste y otro píxel al este.
+     * El siguiente salto tras el este es sur. Verificar los bytes, pues
+     * una inundación accidental también podría alcanzar el destino. */
+    make_master(&master, &fake);
+    inject_hello(&master, TACMAG_SIDE_WEST, 10, TACMAG_ROLE_MASTER);
+    inject_hello(&master, TACMAG_SIDE_EAST, 120, TACMAG_ROLE_SLAVE);
+    CHECK(!tacmag_master_is_coordinator(&master));
+    clear_tx(&fake);
+    {
+        const uint8_t routed[] = {1, 2, 3, 80, 2,
+                                  TACMAG_SIDE_EAST | (TACMAG_SIDE_SOUTH << 2)};
+        tacmag_frame_t out;
+        uint16_t seq = seq_counter;
+        inject(&master, TACMAG_SIDE_WEST, TACMAG_MSG_LIGHT, 10, 130,
+               routed, sizeof(routed));
+        CHECK(fake.tx_len[TACMAG_SIDE_WEST] == 0 &&
+              fake.tx_len[TACMAG_SIDE_NORTH] == 0 &&
+              fake.tx_len[TACMAG_SIDE_SOUTH] == 0);
+        CHECK(tacmag_decode(fake.tx[TACMAG_SIDE_EAST],
+                            fake.tx_len[TACMAG_SIDE_EAST], &out) == TACMAG_OK &&
+              out.type == TACMAG_MSG_LIGHT && out.src == 10 && out.dst == 130 &&
+              out.seq == seq && out.ttl == TACMAG_TTL_DEFAULT - 1 &&
+              (out.flags & TACMAG_FLAG_FORWARDED) && out.payload_len == 6 &&
+              !memcmp(out.payload, routed, 4) && out.payload[4] == 1 &&
+              out.payload[5] == TACMAG_SIDE_SOUTH);
+
+        /* Una orden ajena ni se aplica ni se propaga. */
+        int before = fake.local_orders;
+        clear_tx(&fake);
+        inject(&master, TACMAG_SIDE_NORTH, TACMAG_MSG_LIGHT, 50, 100,
+               routed, 4);
+        inject(&master, TACMAG_SIDE_NORTH, TACMAG_MSG_LIGHT, 50, 130,
+               routed, sizeof(routed));
+        CHECK(fake.local_orders == before && !tx_has(&fake, TACMAG_SIDE_EAST,
+                                                     TACMAG_MSG_LIGHT, 130));
+        inject(&master, TACMAG_SIDE_WEST, TACMAG_MSG_BRIGHTNESS_LIMIT, 10, 0,
+               (uint8_t[]){37}, 1);
+        fake.now += TACMAG_MASTER_HELLO_PERIOD_MS;
+        tacmag_master_tick(&master);
+        CHECK(master.brightness_limit == 37);
+        CHECK(tx_has(&fake, TACMAG_SIDE_EAST, TACMAG_MSG_BRIGHTNESS_LIMIT, 0));
+    }
+
     printf("test_master: %d checks, %d fallos\n", checks, failures);
     return failures ? 1 : 0;
 }

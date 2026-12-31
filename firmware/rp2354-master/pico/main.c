@@ -583,7 +583,6 @@ static void poll_app(uint32_t now)
     bool elected = tacmag_master_is_coordinator(&master);
     tm_files_poll(&files,now,elected);
     if (!elected) {
-        if (app) hal_local_light(NULL, TACMAG_MSG_OFF, NULL, 0);
         tacmag_lua_app_destroy(app);
         app = NULL;
         running = false;

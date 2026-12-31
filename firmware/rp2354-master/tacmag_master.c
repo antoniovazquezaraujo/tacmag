@@ -243,15 +243,42 @@ bool tacmag_master_has_capability(const tacmag_master_t *master,
 
 bool tacmag_master_is_coordinator(const tacmag_master_t *master)
 {
+    return master->coordinator_id == master->id;
+}
+
+/* Cada nuevo HELLO puede cambiar el camino de subida aunque gane el
+ * mismo maestro. Al expirar el ganador se elige entre los aún vivos. */
+static void elect(tacmag_master_t *master, uint32_t now)
+{
+    uint32_t winner = master->id;
+    uint8_t uplink = 0;
     unsigned i;
-    uint32_t now = master->hal.now_ms(master->hal.ctx);
     for (i = 0; i < TACMAG_MASTER_MAX_NODES; i++) {
         const tacmag_master_node_t *n = &master->nodes[i];
-        if (n->used && n->role == TACMAG_NODE_ROLE_MASTER && n->id < master->id &&
-            now - n->last_announcement_ms < 4500u)
-            return false;
+        if (n->used && n->role == TACMAG_NODE_ROLE_MASTER && n->id < winner &&
+            now - n->last_announcement_ms < 4500u) {
+            winner = n->id;
+            uplink = (uint8_t)(1u << n->announcement_side);
+        }
     }
-    return true;
+    master->uplink_mask = uplink;
+    if (winner == master->coordinator_id)
+        return;
+
+    master->coordinator_id = winner;
+    master->ack_pending = false;
+    master->order_count = master->order_head = master->order_tail = 0;
+    master->report_mask = TACMAG_MASTER_ALL_SIDES_MASK;
+    master->last_refresh_ms = now;
+    master->shape_dirty = true;
+    for (i = 0; i < TACMAG_MASTER_MAX_NODES; i++) {
+        master->nodes[i].last_order_valid = false;
+        master->nodes[i].touch_pressed = false;
+    }
+    /* Apagar la escena anterior aquí, antes de la primera orden del
+     * ganador. Destruir Lua al final del ciclo no debe borrar esa orden. */
+    if (master->hal.local_light)
+        master->hal.local_light(master->hal.ctx, TACMAG_MSG_OFF, NULL, 0);
 }
 
 /* Presupuesto neto garantizado por una sola fuente, tras limitar por ruta.
@@ -300,11 +327,11 @@ static uint8_t compute_brightness_limit(tacmag_master_t *master)
 static void refresh_brightness(tacmag_master_t *master, bool broadcast)
 {
     uint8_t limit = compute_brightness_limit(master);
-    if (limit != master->brightness_limit) {
+    if (tacmag_master_is_coordinator(master) && limit != master->brightness_limit) {
         master->brightness_limit = limit;
         if (master->hal.on_power)
             master->hal.on_power(master->hal.ctx, limit);
-        if (broadcast && tacmag_master_is_coordinator(master))
+        if (broadcast)
             tacmag_master_broadcast_brightness_limit(master);
     }
 }
@@ -321,7 +348,10 @@ static void transmit(tacmag_master_t *master, const tacmag_frame_t *frame,
         if (side_mask & (uint8_t)(1u << side))
             master->hal.tx(master->hal.ctx, (tacmag_side_t)side, wire, len);
     }
-    if (frame->flags & TACMAG_FLAG_ACK_REQUESTED) {
+    /* Igual que en el esclavo, el tráfico de paso no sustituye un
+     * reintento pendiente, en particular el de un toque propio. */
+    if ((frame->flags & TACMAG_FLAG_ACK_REQUESTED) &&
+        (!master->ack_pending || frame->src == master->id)) {
         memcpy(master->ack_wire, wire, len);
         master->ack_wire_len = len;
         master->ack_seq = frame->seq;
@@ -649,6 +679,7 @@ void tacmag_master_all_off(tacmag_master_t *master)
 
 void tacmag_master_broadcast_brightness_limit(tacmag_master_t *master)
 {
+    if (!tacmag_master_is_coordinator(master)) return;
     send_frame(master, TACMAG_MSG_BRIGHTNESS_LIMIT, TACMAG_ID_BROADCAST,
                TACMAG_TTL_DEFAULT, 0, &master->brightness_limit, 1u,
                TACMAG_MASTER_ALL_SIDES_MASK);
@@ -672,7 +703,7 @@ static void notify_capability(tacmag_master_t *master,
                               const tacmag_master_node_t *node, bool present)
 {
     const char *name = NULL;
-    if (!master->hal.on_capability)
+    if (!master->hal.on_capability || !tacmag_master_is_coordinator(master))
         return;
     if (node->capabilities & TACMAG_CAP_SOUND)
         name = "sound";
@@ -688,6 +719,115 @@ static uint32_t payload_u32(const uint8_t *p)
 {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static void report_edge(tacmag_master_t *m, tacmag_side_t side,
+                        uint32_t neighbor, bool connected)
+{
+    uint8_t payload[6];
+    size_t len;
+    if (tacmag_master_is_coordinator(m) || !neighbor ||
+        neighbor == m->coordinator_id)
+        return;
+    len = tacmag_payload_neighbor(payload, (uint8_t)side, connected, neighbor);
+    send_frame(m, TACMAG_MSG_NEIGHBOR, m->coordinator_id, TACMAG_TTL_DEFAULT,
+               TACMAG_FLAG_ACK_REQUESTED, payload, (uint8_t)len, m->uplink_mask);
+}
+
+static void direct_neighbor(tacmag_master_t *m, tacmag_side_t side, uint32_t id)
+{
+    uint32_t old = m->direct_id[side];
+    if (old && old != id) {
+        set_edge(m, m->id, side, old, false);
+        report_edge(m, side, old, false);
+    }
+    if (id) {
+        set_edge(m, m->id, side, id, true);
+        m->direct_last_seen_ms[side] = now_of(m);
+        if (old != id)
+            m->report_mask |= (uint8_t)(1u << side);
+    }
+    m->direct_id[side] = id;
+}
+
+static void send_local_touch(tacmag_master_t *m, bool pressed, uint16_t held,
+                             bool repeat)
+{
+    uint8_t payload[3];
+    size_t len = tacmag_payload_touch(payload, pressed, held, m->touch_boot_epoch);
+    send_frame(m, TACMAG_MSG_TOUCH, m->coordinator_id, TACMAG_TTL_DEFAULT,
+               repeat ? 0 : TACMAG_FLAG_ACK_REQUESTED, payload, (uint8_t)len,
+               m->uplink_mask);
+}
+
+static void secondary_tick(tacmag_master_t *m, uint32_t now)
+{
+    const tacmag_master_node_t *self = tacmag_master_find(m, m->id);
+    unsigned side;
+    if (self && self->touch_pressed &&
+        now - m->touch_since_ms <= TACMAG_TOUCH_REPEAT_WINDOW_MS &&
+        now - m->last_touch_repeat_ms >= TACMAG_TOUCH_REPEAT_MS) {
+        m->last_touch_repeat_ms = now;
+        send_local_touch(m, true, (uint16_t)(now - m->touch_since_ms), true);
+    }
+    /* Una arista al este/sur puede depender exclusivamente de este
+     * extremo. Anunciar también las demás permite reconstruir la forma
+     * al cambiar el ganador. Dosificar para no pisar el ACK de un toque. */
+    if (now - m->last_refresh_ms >= 5000u) {
+        m->last_refresh_ms = now;
+        m->report_mask = TACMAG_MASTER_ALL_SIDES_MASK;
+    }
+    if (!m->report_mask || m->ack_pending || now - m->last_report_ms < 100u)
+        return;
+    for (side = 0; side < TACMAG_MASTER_SIDE_COUNT; side++) {
+        if (!(m->report_mask & (1u << side)))
+            continue;
+        m->report_mask &= (uint8_t)~(1u << side);
+        if (m->direct_id[side] && m->direct_id[side] != m->coordinator_id) {
+            report_edge(m, (tacmag_side_t)side, m->direct_id[side], true);
+            m->last_report_ms = now;
+            break;
+        }
+    }
+}
+
+/* Solo órdenes del ganador. La ruta empaquetada no forma parte del
+ * payload del LED. Al reenviar hay que consumir exactamente un salto. */
+static void relay_frame(tacmag_master_t *m, tacmag_side_t in, tacmag_frame_t *f)
+{
+    bool secondary = !tacmag_master_is_coordinator(m);
+    bool broadcast = f->dst == TACMAG_ID_BROADCAST;
+    uint8_t mask = (uint8_t)(TACMAG_MASTER_ALL_SIDES_MASK & ~(1u << in));
+    int base = tacmag_light_payload_base(f->type);
+    if (base >= 0) {
+        int next;
+        if (!secondary || f->src != m->coordinator_id || f->payload_len < base)
+            return;
+        if (broadcast || f->dst == m->id) {
+            if (f->type == TACMAG_MSG_BRIGHTNESS_LIMIT) {
+                m->brightness_limit = f->payload[0];
+            } else if (m->hal.local_light) {
+                m->hal.local_light(m->hal.ctx, f->type, f->payload, (uint8_t)base);
+            }
+        }
+        next = tacmag_consume_source_route(f);
+        if (next >= 0 && next != (int)in && m->direct_id[next])
+            mask = (uint8_t)(1u << next);
+    } else if (f->type == TACMAG_MSG_TOUCH || f->type == TACMAG_MSG_NEIGHBOR ||
+               f->type == TACMAG_MSG_POWER) {
+        if (!secondary || (!broadcast && f->dst != m->coordinator_id))
+            return;
+        if (mask & m->uplink_mask)
+            mask = m->uplink_mask;
+    } else if (f->type != TACMAG_MSG_HELLO &&
+               !(f->type >= TACMAG_MSG_FILE_BEGIN && f->type <= TACMAG_MSG_FILE_RESULT)) {
+        return;
+    }
+    if (f->dst == m->id || f->ttl <= 1)
+        return;
+    f->ttl--;
+    f->flags |= TACMAG_FLAG_FORWARDED;
+    transmit(m, f, mask);
 }
 
 static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
@@ -749,6 +889,9 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
             bool role_changed = src->role != role;
             src->role = role;
             src->last_announcement_ms = now_of(master);
+            src->announcement_side = side;
+            if (role == TACMAG_NODE_ROLE_MASTER || frame->src == master->coordinator_id)
+                elect(master, src->last_announcement_ms);
             src->usb_budget_ma = role == TACMAG_NODE_ROLE_USB && frame->payload_len >= 9
                 ? (uint16_t)(frame->payload[7] | (frame->payload[8] << 8)) : 0;
             src->fw_major = frame->payload[1];
@@ -765,17 +908,10 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
                 refresh_brightness(master, created);
             }
         }
-        if (!(frame->flags & TACMAG_FLAG_FORWARDED)) {
-            set_edge(master, master->id, side, frame->src, true);
-            master->direct_id[side] = frame->src;
-            master->direct_last_seen_ms[side] = now_of(master);
-        }
-        break;
+        /* fall through */
     case TACMAG_MSG_HEARTBEAT:
         if (!(frame->flags & TACMAG_FLAG_FORWARDED)) {
-            set_edge(master, master->id, side, frame->src, true);
-            master->direct_id[side] = frame->src;
-            master->direct_last_seen_ms[side] = now_of(master);
+            direct_neighbor(master, side, frame->src);
         }
         break;
     case TACMAG_MSG_NEIGHBOR:
@@ -793,6 +929,9 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
         }
         break;
     case TACMAG_MSG_TOUCH:
+        if (!tacmag_master_is_coordinator(master) ||
+            (frame->dst && frame->dst != master->id))
+            break;
         if (frame->payload_len >= 3) {
             bool pressed = frame->payload[0] != 0;
             uint16_t held_raw = (uint16_t)(frame->payload[1] |
@@ -871,6 +1010,7 @@ void tacmag_master_init(tacmag_master_t *master,
     memset(master, 0, sizeof(*master));
     master->hal = *hal;
     master->id = id;
+    master->coordinator_id = id;
     {
         /* Semilla de secuencia: un maestro reiniciado no debe
          * reutilizar (src,seq) que los esclavos aun deduplican. */
@@ -879,6 +1019,7 @@ void tacmag_master_init(tacmag_master_t *master,
                      (++boot_counter) * 0x9E3779B9u;
         master->next_seq = (uint16_t)(h ^ (h >> 16));
     }
+    master->touch_boot_epoch = (uint8_t)((master->next_seq >> 8) & 15u);
     /* La alimentación de laboratorio se habilita explícitamente en el arnés. */
     master->local_supply = master->usb_powered = hal->bench_power;
     master->brightness_limit = hal->bench_power ? 255u : 0;
@@ -908,14 +1049,10 @@ void tacmag_master_rx_byte(tacmag_master_t *master, tacmag_side_t side,
     if ((unsigned)side >= TACMAG_MASTER_SIDE_COUNT)
         return;
     if (tacmag_parser_feed(&master->parsers[side], byte, &frame)) {
-        /* Un maestro intermedio debe dejar pasar anuncios y tráfico de
-         * aplicaciones, incluso cuando conserva su propio catálogo. */
         bool announce = frame.type == TACMAG_MSG_HELLO && frame.ttl > 1;
-        bool file = frame.type >= TACMAG_MSG_FILE_BEGIN && frame.type <= TACMAG_MSG_FILE_RESULT;
         if (!frame.src || frame.src == master->id || !frame.ttl) return;
-        /* Deduplicación de reenvíos: el mismo TOUCH puede llegar
-         * por dos caminos de la malla. HELLO/HEARTBEAT son de
-         * enlace local y se procesan siempre. Un duplicado se
+        /* Deduplicar también los HELLO de alcance global. Los latidos
+         * y HELLO de enlace se procesan siempre. Un duplicado se
          * re-ACKa (el ACK anterior pudo perderse) pero no se
          * reprocesa: el toque no cuenta dos veces. */
         if ((announce || frame.type != TACMAG_MSG_HELLO) &&
@@ -929,11 +1066,7 @@ void tacmag_master_rx_byte(tacmag_master_t *master, tacmag_side_t side,
             return;
         }
         handle_frame(master, side, &frame);
-        if ((announce || file) && frame.dst != master->id && frame.ttl > 1) {
-            frame.ttl--;
-            frame.flags |= TACMAG_FLAG_FORWARDED;
-            transmit(master, &frame, (uint8_t)(TACMAG_MASTER_ALL_SIDES_MASK & ~(1u << side)));
-        }
+        relay_frame(master, side, &frame);
     }
 }
 
@@ -949,6 +1082,11 @@ void tacmag_master_local_touch(tacmag_master_t *master, bool pressed,
             self->last_touch_held_ms = held_ms;
         }
     }
+    if (!tacmag_master_is_coordinator(master)) {
+        master->touch_since_ms = master->last_touch_repeat_ms = now_of(master);
+        send_local_touch(master, pressed, held_ms, false);
+        return;
+    }
     master->stat_touches++;
     if (self && master->hal.on_touch)
         master->hal.on_touch(master->hal.ctx, self, pressed, held_ms);
@@ -958,6 +1096,11 @@ void tacmag_master_tick(tacmag_master_t *master)
 {
     uint32_t now = now_of(master);
     unsigned i, side;
+    if (!tacmag_master_is_coordinator(master)) {
+        elect(master, now);
+        if (tacmag_master_is_coordinator(master))
+            refresh_brightness(master, true);
+    }
     if (now - master->last_hello_ms >= TACMAG_MASTER_HELLO_PERIOD_MS) {
         refresh_brightness(master, false);
         send_hello(master);
@@ -967,7 +1110,7 @@ void tacmag_master_tick(tacmag_master_t *master)
     if (tacmag_master_is_coordinator(master))
         pump_order_queue(master);
     else
-        master->order_count = master->order_head = master->order_tail = 0;
+        secondary_tick(master, now);
 
     if (master->ack_pending &&
         (int32_t)(now - master->ack_deadline_ms) >= 0) {
@@ -992,10 +1135,7 @@ void tacmag_master_tick(tacmag_master_t *master)
         if (master->direct_id[side] &&
             now - master->direct_last_seen_ms[side] >
                 TACMAG_MASTER_DIRECT_TIMEOUT_MS) {
-            set_edge(master, master->id, (tacmag_side_t)side,
-                     master->direct_id[side], false);
-            master->direct_id[side] = 0;
-            master->shape_dirty = true;
+            direct_neighbor(master, (tacmag_side_t)side, 0);
         }
     }
 
@@ -1026,7 +1166,7 @@ void tacmag_master_tick(tacmag_master_t *master)
         tacmag_shape_t shape;
         master->shape_dirty = false;
         tacmag_master_shape(master, &shape);
-        if (master->hal.on_shape)
+        if (master->hal.on_shape && tacmag_master_is_coordinator(master))
             master->hal.on_shape(master->hal.ctx, &shape);
     }
 }

@@ -321,6 +321,46 @@ size_t tacmag_payload_ack(uint8_t *out, uint16_t acked_seq, uint32_t acked_src)
     return 6;
 }
 
+/* Longitud base del payload de una orden de luz; tras ella puede ir
+ * la ruta por origen [saltos][lados a 2 bits] que adjunta el maestro. */
+int tacmag_light_payload_base(uint8_t type)
+{
+    switch (type) {
+    case TACMAG_MSG_LIGHT: return 4;
+    case TACMAG_MSG_BLINK:
+    case TACMAG_MSG_BREATHE: return 8;
+    case TACMAG_MSG_PATTERN: return 2;
+    case TACMAG_MSG_OFF: return 0;
+    case TACMAG_MSG_BRIGHTNESS_LIMIT: return 1;
+    default: return -1;
+    }
+}
+
+/* Si la trama lleva ruta por origen válida, devuelve el siguiente
+ * lado y consume el salto en la copia a reenviar; si no, -1. */
+int tacmag_consume_source_route(tacmag_frame_t *fwd)
+{
+    int base = tacmag_light_payload_base(fwd->type);
+    int hops, packed, i, side;
+    if (base < 0 || fwd->payload_len <= base)
+        return -1;
+    hops = fwd->payload[base];
+    packed = (hops + 3) / 4;
+    if (hops <= 0 || hops > (int)TACMAG_TTL_DEFAULT ||
+        fwd->payload_len < base + 1 + packed)
+        return -1;
+    side = fwd->payload[base + 1] & 0x03u;
+    /* Desplazar los lados restantes 2 bits y decrementar saltos. */
+    for (i = 0; i < packed; i++) {
+        uint8_t next = i + 1 < packed ? fwd->payload[base + 2 + i] : 0;
+        fwd->payload[base + 1 + i] =
+            (uint8_t)((fwd->payload[base + 1 + i] >> 2) |
+                      ((next & 0x03u) << 6));
+    }
+    fwd->payload[base] = (uint8_t)(hops - 1);
+    return side;
+}
+
 size_t tacmag_payload_neighbor(uint8_t *out, uint8_t side, bool connected,
                                uint32_t neighbor_id)
 {

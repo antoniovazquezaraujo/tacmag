@@ -65,6 +65,8 @@ typedef struct {
     rsim_t *sim;
     int index;
     /* Registro de toques vistos por este maestro. */
+    uint8_t light_type, light_len, light_payload[8];
+    uint16_t last_touch_held_ms;
     int touches;
     uint32_t last_touch_src;
     bool last_touch_pressed;

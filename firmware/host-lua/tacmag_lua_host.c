@@ -74,7 +74,7 @@ static void ext_tick(void *ctx)
 {
     tacmag_lua_host_t *host = (tacmag_lua_host_t *)ctx;
     tacmag_master_tick(&host->master);
-    if (host->app)
+    if (host->app && tacmag_master_is_coordinator(&host->master))
         tacmag_lua_app_tick(host->app, host->sim.now_ms);
 }
 

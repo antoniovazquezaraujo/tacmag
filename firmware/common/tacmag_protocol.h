@@ -124,6 +124,22 @@ typedef struct {
     uint8_t payload[TACMAG_MAX_PAYLOAD];
 } tacmag_frame_t;
 
+/* Longitud sin ruta, o -1 si no es una orden de luz. */
+int tacmag_light_payload_base(uint8_t type);
+/* Consume un salto de la ruta empaquetada. Sin ruta válida devuelve -1. */
+int tacmag_consume_source_route(tacmag_frame_t *frame);
+
+/* Señal de vida del dedo: el esclavo repite el TOUCH pulsado
+ * cada 200 ms sin ACK durante el primer segundo. El maestro
+ * exige refresco fresco (<350 ms) para derivar el toque largo
+ * de 600 ms: retirar el píxel pulsado lo deja sin energía, corta
+ * la repetición y no hay toque largo fantasma (p. ej. borrado
+ * accidental), aunque tarde segundos en notar la desaparición
+ * por timeout de vecino. Pasado ese segundo el toque largo ya
+ * disparó o no va a disparar, y repetir solo congestionaría. */
+#define TACMAG_TOUCH_REPEAT_MS 200u
+#define TACMAG_TOUCH_REPEAT_WINDOW_MS 1000u
+
 typedef enum {
     TACMAG_OK = 0,
     TACMAG_ERR_NULL,

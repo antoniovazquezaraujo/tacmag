@@ -40,9 +40,9 @@ es cuadrada, de unos 2×2 cm; cambia el grosor según lo que lleven dentro
   módulo radio opcional. Así el maestro puede ser solo cerebro.
 - Para uso portátil, al quitar el USB debe haber **una o varias
   baterías en el circuito**; si no, el conjunto se apaga.
-- En estructuras grandes puede haber varios maestros repartidos; uno
-  coordina y los demás actúan como esclavos o relevos, según se decida
-  en el protocolo.
+- Entre varios maestros coordina el de menor id vigente. Los demás
+  actúan como [píxeles y relevos](protocolo-v0.md#maestro-secundario)
+  y conservan sus aplicaciones para cuando vuelvan a coordinar.
 
 ### Pasarela USB-C reversible
 

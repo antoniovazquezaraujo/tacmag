@@ -111,7 +111,7 @@ a cero. La consola USB de la Pico 2 se usa para depuración.
 280 KiB de flash.** Está desactivada de inicio. Verificar la capacidad de
 la placa y que la región esté libre antes de usarla. El enlazador comprueba
 que la imagen termina antes de esa región. En Pico 2 con SDK 2.2.0 y GCC
-Arm 14.2 el binario de prueba con catálogo ocupa 240 560 bytes. Hay que
+Arm 14.2 el binario de prueba con catálogo ocupa 243 696 bytes. Hay que
 ajustar la definición de placa y confirmar el tamaño para el RP2354A final.
 
 El cliente usa Python 3 y pyserial. El nombre del fichero Lua determina
