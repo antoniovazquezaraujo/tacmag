@@ -8,80 +8,130 @@ habrá que pesar piezas y medir imanes/contactos de verdad.
 
 ## Modelo vigente
 
-Los tres modelos de [CAD](../../cad/README.md) comparten un cuerpo de
-**20 × 20 × 8 mm**. Las medidas se toman desde el suelo. La lengüeta y los
-pines sobresalen del cuerpo. El [plano acotado](../../3d/mecanismo.pdf)
-muestra las dos uniones y el corte norte en la página 2.
+Cada celda ocupa **25 × 25 × 10 mm**, con paso de 25 mm entre centros.
+El [CAD](../../cad/README.md) toma la base como Z = 0. La lengüeta y las
+puntas sobresalen del cuerpo. El [plano](../../3d/mecanismo.pdf) muestra
+ambos alzados y el corte óptico. Una malla de 3 × 3 ocupa 75 × 75 mm
+más los salientes libres. Las uniones antiguas de 20 mm son incompatibles.
 
-## Detalle completo maestro/esclavo y grosor común (2026-12-31)
+Solo el maestro lleva la [«L»](../../3d/orientacion.jpg) en el marco noroeste.
+Cada brazo mide 2,2 mm entre centros. El surco de 0,50 mm de ancho y
+0,15 de profundidad deja 1,20 mm sobre el bolsillo norte.
 
-El maestro y el esclavo tienen el mismo grosor para que la malla
-apoye plana. Las vistas de detalle y despiece de `cad/actual/`
-muestran los componentes a tamaño de encapsulado
-(carcasa hueca, difusor, electrodo, LED WS2812B-V6 5050, PCB de
-1,6 mm recortada, MCU, regulador SOT-223, pasivos 1206/0805,
-eFuse/protección, imanes de bloque escalonados, acero, pogo,
-placa de huecos y 3 tornillos M1,6 avellanados desde abajo).
+### Distribución interior
 
-En el maestro, una [«L» grabada en el marco](../../3d/orientacion.jpg)
-identifica la esquina noroeste, donde se unen los dos bordes macho. Los
-esclavos conservan el marco liso.
-Cada brazo mide 2,2 mm entre centros. El surco tiene 0,50 mm de ancho
-en la superficie y 0,15 mm de profundidad. Quedan 0,45 mm nominales
-de material sobre el alojamiento del imán norte. Hay que comprobar
-la legibilidad y la resistencia del grabado en el prototipo.
-
-### Qué lleva de más el maestro
-
-En planta, casi nada: RP2354A QFN-60 de 7×7 mm frente a CH32V203
-LQFP-48 de cuerpo 7×7 mm. El maestro reserva espacio para el TTP223
-y el cristal. El [módulo USB-C](usb.md) alberga el receptáculo de
-8,94 × 7,40 × 3,26 mm y la protección ESD. Las menciones a USB-C en
-la tabla de alturas se aplican solo a la pasarela.
-
-Hallazgo de layout: un MCU de 7×7 y el LED 5050 central **no
-caben en planta en la misma cara** de la PCB sin solaparse. El MCU
-va en la cara inferior (montaje a doble cara) y la PCB necesita
-recortes en esquinas y muescas para imanes, yugos y barriles pogo.
-
-### Stackup vertical común: 8,0 mm para todos
-
-| z (mm) | Capa |
+| Z desde la base (mm) | Elemento y reserva |
 |---|---|
-| 0,00–0,80 | Suelo de carcasa (tornillos avellanados a ras) |
-| 0,80–2,50 | MCU cara inferior (CH32 cuerpo 1,4; RP2354A 0,9) + mitad baja del USB-C |
-| 2,50–4,10 | PCB 1,6 mm recortada |
-| 4,10–5,70 | Cara superior: LED 5050 (1,6) y regulador mandan; USB-C llega a 5,73 |
-| 5,70–6,85 | Cámara de mezcla de luz |
-| 6,85–7,00 | Electrodo capacitivo bajo el difusor |
-| 7,00–8,00 | Difusor 1,0 mm, cara a ras del marco |
+| 0–0,80 | Suelo y tres avellanados M1,6. Pared lateral nominal de 1 mm. |
+| 0,80–2,50 | Bajo la placa. El CH32 de 7 × 7 × 1,4 deja 0,30 mm al suelo y el RP2354A de 7 × 7 × 0,9 deja 0,80 mm. |
+| 2,50–4,10 | PCB de 18,4 × 18,4 × 1,6. El borde queda a 0,30 mm del imán y a 1 mm del extremo interior del barril. Solo la pasarela lleva vaciado sur para el USB-C. |
+| 4,10–5,70 | LED central de 5 × 5 × 1,6 y regulador al este. El maestro lleva TTP223 y cristal al norte. |
+| 5,70–8,85 | Cámara de mezcla de 3,15 mm hasta el plano del electrodo. |
+| 8,85–9,00 | Anillo de 0,15 mm, diámetros exterior e interior de 18 y 16 mm. |
+| 9,00–10,00 | Difusor opal plano de 20 × 20 × 1, radio 2. Cuatro apoyos de 0,70 mm de solape y juego perimetral de 0,20 mm por lado. |
 
-Imanes/acero escalonados recentrados (bajos z=2,25, altos
-z=5,75), contactos a z=4,00. El mínimo teórico con todo apretado
-ronda 7,4 mm; **8,0 mm** deja tolerancias y mezcla de luz. Frente
-a la maqueta anterior: esclavo 7 → 8 mm, maestro 10 → 8 mm, y la
-plancha apoya plana por las dos caras.
+Los dos píxeles llevan el MCU centrado debajo del LED. En la
+[pasarela](usb.md), el MCU está desplazado para liberar el conector
+de 8,94 × 7,40 × 3,26 mm entre Z = 2,47 y 5,73. El cable de referencia
+deja 1,10 mm sobre la mesa con la tapa arriba y 2,90 mm al voltear.
 
-### Cuatro bordes en el maestro
+### Interfaz y tolerancias
 
-La hembra sur vuelve a tener ranura, pads y acero. La [pasarela
-reversible](usb.md) lleva la salida del cable al perímetro. Puede
-acoplarse directamente al maestro cuando su borde está libre.
+- Dos imanes de 4 × 3 × 3 por cara macho y dos placas de acero de
+  3,6 × 3,2 × 0,8 por hembra, enfrentados a ±8,90 mm del centro.
+  Oeste y este a Z = 3, norte y sur a Z = 7. Bolsillos con juegos
+  transversales de 0,15 y 0,10 respectivamente. Quedan al menos
+  0,60 mm entre niveles y 0,35 entre bolsillo norte y opal.
+- Guía de 12 mm, saliente de 1,20 y ranura pasante de 12,60 × 1,90.
+  Juego lateral de 0,30 por lado, boca ensanchada 0,40 por lado en
+  los últimos 1,20 de cada extremo. Entre el vaciado del difusor y
+  el fondo de la ranura quedan **0,40 mm**. Revisar esta pared y los
+  apoyos con el proceso de fabricación elegido.
+- Fila `+ GND D GND +` a Z = 5, paso 2,30. Punta Ø0,70 a 1,75 libre.
+  Pad a 1,40. Compresión de 0,35 asentada y 0,45 al salir del hueco,
+  con carrera de 0,70. El hueco de 1,40 deja solo 0,05 por lado al
+  agotar el juego lateral. Medir tolerancias acumuladas y desgaste.
+- El volteo USB transforma Z en 10 − Z. El paso eléctrico, el raíl
+  de 5 V y el protocolo v0 se conservan. Volver a medir resistencia de
+  pista, caída por salto y calentamiento con el trazado definitivo.
 
-### Verificación con OpenSCAD
+### Cámara óptica
 
-Los imanes norte llegan a 7,25 mm y el difusor empieza a 7,00 mm.
-Sin rebajes, el volumen común es de 0,386 mm³ entre las dos esquinas
-de cada píxel. Los rebajes de 0,40 mm dejan 0,60 mm de material y
-0,15 mm de holgura nominal. El contacto de los imanes con la raíz de
-la lengüeta se evita con chaflanes de 0,15 × 0,15 mm en planta.
+El objetivo es reducir el punto central y las sombras de las esquinas.
+La luz recorre 3,30 mm hasta la cara interior del opal y unos 14 mm
+en planta hacia la esquina teórica. El LED central puede dejar una
+mancha brillante. El anillo, el regulador y el marco pueden proyectar
+sombras. La imagen del visor es ilustrativa.
 
-Las [sondas de validación](../../cad/README.md#verificación) comprueban
-la óptica contra la mecánica y la electrónica de los dos píxeles.
-Las cajas nominales de componentes quedan separadas. Queda por revisar la PCB real. Faltan
-pruebas físicas de encaje, resistencia y uniformidad de la luz.
+1. Probar opal de 1 mm y paredes blancas difusoras. Medir también sin
+   revestimiento para aislar su efecto.
+2. Comparar con `second_diffuser=true` en OpenSCAD o **Interior → Segunda
+   capa experimental** en el visor. La lámina de 18 × 18 × 0,30 ocupa
+   Z = 7,35–7,65. Quedan 1,65 hasta el LED y 1,20 hasta el anillo.
+   Evaluar pérdida de brillo, fijación, tolerancias y sensibilidad táctil.
+3. Si persiste el punto central, probar una guía con entrada central,
+   reflector y extracción de luz creciente hacia el borde. Requiere
+   diseñar el acoplador y medir la distribución. Una placa transparente
+   lisa por sí sola no garantiza el reparto.
 
----
+La ventana cubre aproximadamente el **64 %** de la cara antes de redondear
+las esquinas. Para iluminar hasta el borde de los 25 mm habría que ensayar
+una tapa que cubra el marco, manteniendo libres las ranuras y visible la
+marca. Esa variante queda abierta. Como referencia para comparar distancias
+y difusión, ver la [nota de Luminit](https://www.luminitco.com/sites/default/files/AppNote1_Hotspots_6_4_12_lo.pdf).
+
+Medir con exposición y corriente fijas en una retícula de 5 × 5 sobre
+la ventana, incluyendo puntos a 1 mm del borde. Registrar luminancia
+mínima, media y máxima, mínimo/máximo, color y consumo para blanco y
+cada primario. Repetir con píxeles vecinos apagados y encendidos, y
+medir falsos toques. No hay resultados fotométricos todavía.
+
+### Batería local del maestro
+
+**Pendiente de validación.** El maestro actual sigue alimentándose por
+la malla. El único uso propuesto es mantener su propio píxel cuando esté
+físicamente aislado. No se reserva una celda en el CAD ni se modifica el
+circuito, el firmware o el presupuesto de corriente de la malla.
+
+Hay 1,70 mm brutos bajo la PCB, solo 0,80 bajo el MCU y una franja
+lateral de 5,70 mm entre el cuerpo del MCU y el borde de la placa,
+interrumpida por tornillos. Como contraste, la recargable ML-621 de
+[Panasonic, pág. 73](https://eu.industrial.panasonic.com/sites/default/pidseu/files/downloads/files/panasonic_lithium-handbook-2020_interactive.pdf#page=73)
+mide Ø6,8 × 2,1 mm. Excede la altura libre en 0,40 mm incluso antes de
+terminales y aislamiento. Es una referencia dimensional, no una selección
+para alimentar el LED. Elevar la placa 0,40 mm reduciría la cámara a
+2,75 mm y aún faltaría margen. Estudiar otra celda y una PCB con vaciado
+específico solo tras medir consumo y picos del maestro.
+
+Una futura rama local necesitaría protección, carga controlada y bloqueo
+de corriente inversa hacia los contactos de 5 V y VBUS. Las cuatro D deben
+quedar aisladas también con vecinos apagados (ver [protección de E/S de
+TI](https://www.ti.com/document-viewer/lit/html/SSZT245)). La ausencia de
+tráfico o tensión no distingue un maestro suelto de una malla apagada.
+Hace falta detección física de acople y desconexión por defecto ante duda,
+independiente de Lua. Ensayar un vecino sin energía en cada borde,
+contactos parciales y transiciones de alimentación. Comprobar fugas en
+cada vía, temperatura, carga, autonomía y apagado por descarga antes
+de aceptar la opción. No anunciar la celda como fuente de la red.
+
+### Alcance de las verificaciones
+
+En el formato de 25 mm pasaron las 36 sondas de OpenSCAD. Las tres
+placas dieron cero solapes entre envolventes. Los cuatro acoples USB,
+el módulo doble y las posiciones del centro dieron 0 mm³ de intersección.
+Los dos controles detectaron 0,999175 mm³ al bajar el difusor y
+0,014262 mm³ al subir sin retraer la punta. Para reproducir las medidas
+ejecutar `python3 cad/actual/analisis_mecanica.py --strict`.
+
+OpenSCAD comprueba las cajas nominales, los cuatro lados USB, la
+retirada del cable, un módulo 2×1 con seis vecinos y la extracción de
+un maestro entre cuatro vecinos a 0, 0,50, 5 y 10,10 mm. Son posiciones
+discretas con retracción impuesta. Los controles positivos fuerzan
+choques al bajar la tapa y al omitir la retracción. Falta medir rozamiento,
+fuerza magnética, agarre, masa y retención de imanes y tapa. Revisar
+patillas, pistas, soldaduras, anclajes de PCB, protección eléctrica y
+cables reales. El ajuste de la envolvente externa no valida una batería
+2×1 ni la electrónica de los demás accesorios.
 
 ## Historial de prototipos y estimaciones
 

@@ -118,7 +118,7 @@ Se puede avanzar sin cerrar el chip exacto si se fijan requisitos mínimos:
   al móvil/otro sistema e instalación inalámbrica.
 - Módulo batería: celda, protección, carga USB-C, indicador y botón
   táctil de pulsación larga; varias en paralelo sin pelearse.
-- Ambos deben caber en una pieza inicial de aproximadamente 2×2 cm junto a
+- Ambos deben caber en una pieza inicial de aproximadamente 25 × 25 mm junto a
   LED, electrodo, imanes y contactos.
 
 La elección concreta se hará comparando coste, tamaño, consumo, facilidad de

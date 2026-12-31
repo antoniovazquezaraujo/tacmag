@@ -15,17 +15,18 @@ PROBES = Path(__file__).with_name("validacion-mecanica-probes.scad")
 OPENSCAD = shlex.split(os.environ.get("OPENSCAD", "openscad"))
 MODELS = ("esclavo", "maestro", "usb")
 CHECKS = [
+    "inter-modulo-doble", "centro-05", "centro-50", "centro-fuera", "inter-segunda-capa",
     "inter-usb-perimetro", "inter-usb-placa", "inter-usb-clavija", "inter-maestro-centro",
     "usb-norte", "usb-este", "usb-sur", "usb-oeste",
     "inter-detalle-bajos-altos", "inter-detalle-holgura-difusor",
     "inter-huecos-ew", "inter-huecos-ns",
     "inter-huecos-lift05", "inter-huecos-lift25",
-    "inter-huecos-lift05-sin-retraer", "control-sin-rebaje",
+    "inter-huecos-lift05-sin-retraer", "control-difusor-bajo",
 ] + [f"inter-detalle-{pair}-{kind}" for kind in MODELS for pair in (
     "optica-mecanica", "optica-electronica", "electronica-carcasa",
     "mecanica-carcasa", "electronica-mecanica")]
-# Sin retracción o sin los rebajes, la prueba debe detectar un choque.
-CONTROLS = {"inter-huecos-lift05-sin-retraer", "control-sin-rebaje"}
+# Sin retracción o bajando el difusor, la prueba debe detectar un choque.
+CONTROLS = {"inter-huecos-lift05-sin-retraer", "control-difusor-bajo"}
 EPS = 1e-5  # mm³, las caras en contacto pueden generar triángulos coplanares
 
 
@@ -83,8 +84,8 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         dims, = run_probe("cotas", root / "cotas.csg")
-        print("Paso, grosor, alturas baja/central/alta, rebaje, espesor restante y holgura (mm)", dims)
-        if dims != [20, 8, 2.25, 4, 5.75, 0.4, 0.6, 0.15]:
+        print("Paso, grosor, alturas baja/central/alta, ventana, espesor, margen, desplazamiento, cámara, paso de cable, PCB y eje USB (mm)", dims)
+        if dims != [25, 10, 3, 5, 7, 20, 1, 0.35, 8.9, 3.15, 1.1, 18.4, 4.1]:
             raise ValueError("Revisar las cotas del CAD y del visor")
         boards = {}
         for kind in MODELS:

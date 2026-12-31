@@ -2,9 +2,9 @@
 
 # Prototipo físico TacMag: CH32V203 + Pico 2, rígido primero
 
-Actualizado 2026-12-29. Objetivo: validar con placas de desarrollo y
+Actualizado 2026-12-31. Objetivo: validar con placas de desarrollo y
 cables, antes de carcasa e imanes, que las piezas elegidas hacen lo que
-el diseño promete. Prototipo feo y grande; la miniaturización a 2×2 cm
+el diseño promete. Prototipo feo y grande; la miniaturización a 25 × 25 mm
 viene después con PCB a medida.
 
 Decisiones que esto respeta:
@@ -62,24 +62,33 @@ BluePill Plus CH32V203C8T6 y Pico 2). Funciones necesarias:
 | Toque propio | GPIO+ADC por software (electrodo + resistencia ~1 MΩ) o TTP223 | Fiabilidad tras difusor, falsos toques, ruido del LED |
 | LED | WS2812B por PIO | — |
 | Lua | Intérprete + API `tacmag` en sandbox, apps en flash | Tamaño, heap por app, límites de instrucciones |
-| USB | Instalación de apps y consola | Convivencia con alimentación de esclavos |
+| USB de Pico 2 | Programación y consola | Las apps llegan por la [pasarela](usb.md) |
 
 ## Alimentación y protección
 
+El montaje con placas de desarrollo es una prueba de banco. El USB de
+la Pico 2 sirve para programar y depurar. La [pasarela USB-C](usb.md)
+gestiona la entrada de alimentación y la instalación de aplicaciones
+en el formato de 25 mm. No combinar VBUS de las placas con el raíl
+alimentado por la pasarela.
+
 - Raíl común de **5 V** entre piezas (contactos `+` duplicados en el
-  borde `+ D GND D +`) y masa común; cada placa regula sus 3,3 V.
+  borde `+ GND D GND +`) y masa común; cada placa regula sus 3,3 V.
   WS2812B a 5 V; su DIN acepta lógica de 3,3 V en la práctica (la hoja
   pide ~3,5 V: si un LED falla, bajar su alimentación o conversor).
-- Maestro alimentado por USB; esclavos reciben 5 V del maestro por el
+- Solo en banco sin pasarela, el USB alimenta la Pico 2 y los esclavos reciben 5 V por el
   cable de unión. **No conectar el USB de un esclavo a la vez** que
   recibe 5 V del maestro: dos fuentes en paralelo se pelean y pueden
   realimentar el puerto del ordenador. Para grabar un esclavo con
   WCH-LinkE, desconectarlo de la malla o acordar quién alimenta.
 - Protección mínima por esclavo: polyfuse ~500 mA en su entrada de 5 V,
   100 µF + 100 nF cerca del LED, 330 Ω en serie con DIN.
-- Datos de vecino: pull-up 4,7 kΩ a 3,3 V por lado y serie 100–220 Ω
-  entre pin y contacto (limita corriente ante cortos/ESD en contactos
-  expuestos que se tocan con los dedos).
+- En **cada extremo de cada línea `D`**, coloca un pull-up externo de
+  **10 kΩ** a los 3,3 V locales del lado del microcontrolador. Entre ese
+  nodo y el contacto intercala un interruptor bidireccional con aislamiento
+  al apagar y, del lado del contacto, una resistencia de **1 kΩ en serie**.
+  Comprueba que el interruptor especifica la fuga `Ioff` sin alimentación.
+  Véase la [guía del CH32](../../firmware/ch32v203-node/ch32/README.md).
 - **Realimentación por datos**: una pieza sin energía unida a otra
   encendida no debe encenderse «a medias» por los pull-ups/protecciones
   del pin. Es regla de producto: comprobarlo explícitamente.
@@ -93,14 +102,14 @@ Por pieza: placa (Pico 2 o WeAct CH32V203), LED WS2812B, electrodo de
 cobre bajo lámina translúcida, resistencias/condensadores de arriba;
 polyfuse en cada esclavo.
 
-Unión maestro↔esclavo simulando un borde `+ D GND D +` (tres cables
-bastan al principio; el `+` y el `D` duplicados se prueban con
+Unión maestro↔esclavo simulando un borde `+ GND D GND +` (tres cables
+bastan al principio; el `+` y el `GND` duplicados se prueban con
 contactos físicos en la fase 2):
 
 | Maestro | Esclavo | Notas |
 | --- | --- | --- |
 | 5 V (VBUS) | 5 V vía polyfuse | Alimentación del esclavo |
-| Pin vecino vía serie | Pin vecino vía serie | Datos `D`, pull-up 4,7 kΩ a 3,3 V en cada lado |
+| Contacto `D` | Contacto `D` | En ambos extremos, desde el pin hacia el cable, pull-up de 10 kΩ a 3,3 V local → aislamiento al apagar → serie de 1 kΩ → `D` |
 | GND | GND | Masa común imprescindible |
 
 Antes de alimentar: multímetro entre 5 V y GND en cada pieza (sin
@@ -110,9 +119,11 @@ corto), y revisar que ningún electrodo/LED está a 5 V por error.
 
 - `firmware/common/`: codec del protocolo v0 en C99 portable con tests
   (reutilizable en CH32 y RP2350).
-- Nodo esclavo CH32V203: a escribir (TouchKey, 4 USART, LED,
-  reenvío/deduplicación, animaciones primitivas). El sketch ESP32-C3
-  anterior queda como referencia histórica.
+- El [firmware del esclavo CH32V203](../../firmware/ch32v203-node/README.md)
+  implementa el reenvío, la deduplicación y las animaciones. La
+  [adaptación a la placa](../../firmware/ch32v203-node/ch32/README.md)
+  incluye TouchKey, cuatro enlaces serie y el LED. Queda medir en placa
+  la sensibilidad, los tiempos y las colisiones.
 - Maestro RP2350: Pico SDK + Lua sandbox + API `tacmag`; al principio,
   demo mínima (toque en esclavo → cambia su color) y luego las apps
   Lua de ejemplo (tres en raya, IntelliLamp, letras).
@@ -150,15 +161,15 @@ corto), y revisar que ningún electrodo/LED está a 5 V por error.
    macho/hembra coherente, tiempos toque→luz, subir velocidad si sobra
    margen.
 10. **Lua de verdad**: tres en raya y letras corriendo en el maestro
-    sobre la malla cableada; instalar una app por USB; límites del
+    sobre la malla cableada; instalar una app por la pasarela USB-C; límites del
     sandbox (una app que se cuelga no tumba el maestro).
 
 ### Fase 2 — Carcasas rígidas
 
-11. Imprimir 2 carcasas rígidas (`variant = "rigido"` en el CAD),
-    imanes Ø3×2 en el macho, acero en la hembra, pads/pogo de
+11. Imprimir 2 carcasas rígidas de 25 × 25 × 10 mm (sondas `marco` y `marco-maestro` del [CAD](../../cad/README.md), con las lengüetas de la sonda `lengueta`),
+    imanes de 4 × 3 × 3 mm en el macho, acero en la hembra, pads/pogo de
     contacto: fuerza de acople, pelado, presión de contacto, guía del
-    nervio con holgura 0,2 mm, separar a mano sin arrancar difusores.
+    nervio con holgura de 0,30 mm por lado, separar a mano sin arrancar difusores.
 12. Repetir pruebas 5–8 con piezas en carcasa: TouchKey tras el
     difusor real, microcortes al acoplar torcido, cortos entre pads,
     ciclos de acople hasta que un contacto falle.
@@ -186,7 +197,7 @@ corto), y revisar que ningún electrodo/LED está a 5 V por error.
   contactos expuestos tocados con dedos, acople torcido en la rígida.
 - **Corriente por contacto** y caída al crecer la malla; DIN del
   WS2812B justo de nivel con 3,3 V.
-- **Fuerza imán Ø3 contra acero**: puede quedarse corta para presión
+- **Fuerza del bloque de 4 × 3 × 3 mm contra acero**: puede quedarse corta para presión
   de contacto/pelado (objetivos en `peso-y-mecanica.md`); palancas:
   imanes mayores, más cerca de esquinas, láminas elásticas.
 - **Lua en RP2350**: tamaño/heap y sandbox; si aprieta, bytecode
@@ -200,11 +211,13 @@ corto), y revisar que ningún electrodo/LED está a 5 V por error.
 - [ ] 1× WCH-LinkE.
 - [ ] 1–2× Raspberry Pi Pico 2 (sin W: la radio es módulo externo).
 - [ ] Tira/módulo WS2812B 5 V recortable.
-- [ ] Resistencias 330 Ω / 4,7 kΩ / 100–220 Ω / 1 MΩ, condensadores
+- [ ] Resistencias 330 Ω / 10 kΩ / 1 kΩ / 1 MΩ, condensadores
       100 µF y 100 nF, polyfuses ~500 mA.
+- [ ] Un canal de aislamiento bidireccional con `Ioff` especificada por cada
+      extremo de línea `D` utilizado.
 - [ ] Cables Dupont, placa perforada/protoboard, estaño.
 - [ ] Cinta/lámina de cobre + lámina translúcida 1–3 mm.
 - [ ] 2–3× TTP223 de respaldo (solo maestro).
 - [ ] Cargador/fuente 5 V ≥2 A o fuente con límite de corriente.
-- [ ] Fase 2 después: imanes Ø3×2, acero fino, pogo/láminas,
+- [ ] Fase 2 después: imanes de 4 × 3 × 3 mm, acero fino, pogo/láminas,
       material o servicio de impresión de carcasas rígidas.

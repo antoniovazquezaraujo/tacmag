@@ -7,19 +7,24 @@ pegan magnéticamente. Unas piezas son **píxeles de pantalla** (luz + tacto)
 y otras son **módulos de capacidad** que no forman parte de la pantalla:
 aportan energía, sonido, radio u otra función sin ocupar una celda luminosa.
 
-Todas las piezas comparten la misma unión: contactos laterales simétricos
-`+ GND D GND +` (palíndromo: al girar 180°, `+` con `+`, `GND` con
-`GND`, `D` central consigo mismo) y dos imanes por lado, para poder
-acoplarse en cualquier giro de 90° sin pensar en la polaridad. Ver
-`docs/historia/comunicacion-electrica.md`. La forma física inicial de todas
-es cuadrada, de unos 2×2 cm; cambia el grosor según lo que lleven dentro
-(ver `cad/actual/ (esclavo.scad, maestro.scad, extraccion.scad, comun.scad)`).
+El [formato vigente](especificacion.md#mecánica) usa celdas de **25 × 25 × 10 mm**.
+Cada borde compatible lleva una fila simétrica `+ GND D GND +` a 5 mm.
+Norte y oeste son machos con imanes. Este y sur son hembras con acero.
+La pasarela dedica el sur al cable. Los módulos largos repiten el acople cada
+25 mm y solo en el perímetro. La [plantilla](../../cad/actual/modulo.scad)
+representa el volumen exterior, sin validar interiores de batería, radio o sonido.
+
+Las estimaciones antiguas de tamaño, peso y autonomía en este documento
+corresponden a propuestas anteriores. Los formatos 1×1, 2×1 y 1×9 miden
+ahora 25 × 25, 50 × 25 y 25 × 225 mm en planta, con 10 mm de altura.
+El [estudio de batería interna](peso-y-mecanica.md#batería-local-del-maestro)
+queda pendiente y se limita al maestro aislado.
 
 ## Tipos de módulo
 
 ### Píxel esclavo
 
-- Fino (referencia CAD: 7 mm), el más barato y el más numeroso.
+- Cuerpo de 25 × 25 × 10 mm y marco liso.
 - LED RGB tras difusor translúcido y electrodo táctil capacitivo.
 - Firmware fijo común: toque, LED, vecinos, reenvío de mensajes,
   animaciones primitivas. No ejecuta la aplicación ni Lua.
@@ -29,7 +34,7 @@ es cuadrada, de unos 2×2 cm; cambia el grosor según lo que lleven dentro
 
 ### Píxel maestro (coordinador)
 
-- Mismo cuerpo de 20 × 20 × 8 mm que el esclavo.
+- Mismo cuerpo de 25 × 25 × 10 mm que el esclavo, con una «L» en el marco.
 - También es píxel de pantalla: luz y tacto como un esclavo.
 - Ejecuta la aplicación Lua y mantiene el estado global; envía órdenes
   de luz y recibe toques de los esclavos.
@@ -54,8 +59,8 @@ en `sim/potencia.py`. El cálculo vigente se llama `presupuesto_usb_ma`.
 
 ### Módulo batería (no-pantalla)
 
-- Cuadrado como un píxel pero **sin LED de pantalla**; referencia CAD:
-  12 mm de grosor, indicador de carga de 4 puntos.
+- **Sin LED de pantalla**. Envolvente objetivo 2×1 de 50 × 25 × 10 mm.
+  Pendientes el alojamiento de la celda y el indicador de carga.
 - **Externa y solo batería**: celda, protección, carga y contactos de
   alimentación/datos. No lleva radio, sonido ni lógica de aplicación.
 - **USB-C propio para cargarse**, desacoplada o —si el diseño eléctrico
@@ -140,7 +145,7 @@ escuchar siempre sin gastar la batería.
 
 **Composición mínima de cada extremo.** Con las reglas actuales no es
 «un píxel suelto»: cada fragmento necesita **píxel + batería + radio**
-(tres piezas de 2×2 cm, en línea o en L), o píxel maestro + radio
+(tres piezas de 25 × 25 mm, en línea o en L), o píxel maestro + radio
 alimentado por USB si es un extremo fijo de sobremesa. Un esclavo solo
 con batería y radio no tiene quién le ordene la luz ni recoja su toque
 en el modelo actual, así que el caso de uso obliga a decidir el rol
@@ -409,6 +414,9 @@ las letras: cambia la energía o el sonido disponible, no la pantalla.
 
 
 ## Consumo y autonomía (estimación)
+
+> Las dimensiones y capacidades de los cálculos siguientes son históricas.
+> La celda, la protección y la disipación se deben reevaluar en 10 mm.
 
 Cifras habladas el 2026-12-29 y validadas por modelo el 2026-12-30
 (`sim/potencia.py`, ver `docs/historia/validacion-electrica.md`); a confirmar

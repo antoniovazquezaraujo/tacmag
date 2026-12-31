@@ -135,7 +135,7 @@ $ arm-none-eabi-size build/tacmag_master.elf
    conectar/desconectar vecinos en caliente (contactos
    magnéticos: rebotes, microcortes, resincronización COBS).
 7. Pines de `board_config.h` contra el datasheet y la PCB
-   2×2 cm del RP2354A (en la Pico 2 sobran; en la PCB habrá que
+   18,4 × 18,4 mm del RP2354A (en la Pico 2 sobran; en la PCB habrá que
    reasignar y revisar strapping/USB).
 8. Lua: tiempo de handler frente a la RX (la ISR amortigua
    256 B/lado ≈ 130 ms a 19200), memoria del intérprete con apps

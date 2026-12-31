@@ -1,7 +1,7 @@
 # Pasarela USB-C reversible
 
 El maestro conserva las cuatro uniones magnéticas. El cable llega a una
-pieza de **20 × 20 × 8 mm** en el perímetro. Puede alimentar la malla desde
+pieza de **25 × 25 × 10 mm** en el perímetro. Puede alimentar la malla desde
 un cargador y, con un PC, transportar paquetes Lua. La aplicación reside en
 el maestro y continúa si queda alimentación al retirar la pasarela.
 
@@ -28,14 +28,14 @@ la clavija, abrir la pieza y alternar entre el maestro aislado y la malla.
 | Sur | Norte, macho | Arriba | Sur |
 | Oeste | Este, hembra | Arriba | Sur |
 
-Al voltear, las coordenadas pasan de (x, y, z) a (−y, −x, 8−z). El
-acero a 2,25 mm queda a 5,75 mm y se enfrenta al imán norte. La fila
-simétrica `+ GND D GND +` queda a 4 mm en ambos sentidos, con paso de
+Al voltear, las coordenadas pasan de (x, y, z) a (−y, −x, 10−z). El
+acero a 3 mm queda a 7 mm y se enfrenta al imán norte. La fila
+simétrica `+ GND D GND +` queda a 5 mm en ambos sentidos, con paso de
 2,30 mm. La punta libre alcanza 1,75 mm y el pad está a 1,40 mm. El modelo
 asentado representa una compresión de 0,35 mm.
 
 La clavija de referencia tiene sobremolde de 12 × 16 × 6 mm y eje a
-4,10 mm (3,90 al voltear). Quedan al menos **0,90 mm** sobre la mesa.
+4,10 mm (5,90 al voltear). Quedan al menos **1,10 mm** sobre la mesa.
 Las sondas comprueban la inserción nominal, el barrido de 15 mm frente
 a la malla y los cuatro acoples. Hay que dejar libre la salida del cable.
 La forma de la clavija, las tolerancias, la flexión del cable y la fuerza

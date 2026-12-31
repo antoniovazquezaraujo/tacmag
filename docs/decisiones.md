@@ -80,3 +80,13 @@ Lo superado: [historia/](historia/).
   pase alguien). Antonio aclaró que no se implemente todavía: sin
   API, sin app y sin simulador; la nota vive en
   `docs/actual/modulos.md` y en preguntas abiertas.
+
+## 2026-12-31 · Formato de 25 mm
+
+- Antonio fija **25 × 25 × 10 mm** por celda para maestro, esclavos
+  y accesorios compatibles. Sustituye el formato de 20 × 20 × 8 mm.
+  Se conserva la «L» exclusivamente en el maestro.
+- Se mantienen los cinco contactos y el protocolo v0. El acople físico
+  se define para el nuevo paso. Las [cotas y los estudios de óptica y
+  energía local](actual/peso-y-mecanica.md#modelo-vigente) requieren
+  prototipo. El maestro actual sigue sin batería interna.

@@ -1,4 +1,4 @@
-"""Actualiza las cotas y las mallas de ambos marcos, el difusor, los pasivos, la lengüeta y la pasarela en el visor autónomo."""
+"""Exporta cotas y mallas del CAD al visor autónomo."""
 import argparse
 import base64
 import json
@@ -46,6 +46,14 @@ def main():
             ("  smd:\n", ",\n", mesh(root, "pasivos-b")),
             ("  rib:\n", ",\n", mesh(root, "lengueta")),
         ]
+        probes = {
+            "led": "LED", "mcu": "MCU", "masterMcu": "mcu-maestro",
+            "reg": "Regulador", "fuse": "eFuse", "guard": "Guarda",
+            "touch": "Tacto", "crystal": "Cristal",
+        }
+        for name in ("board", "mag", "steel", "screws", "barrel", "tip",
+                     "yoke", "pads", "socket", "ring", "sample", *probes):
+            parts.append((f"  {name}:\n", ",\n", mesh(root, probes.get(name, name))))
         for name in ("shell", "metal", "board", "parts", "plug"):
             parts.append((f"  usb_{name}:\n", ",\n", mesh(root, "usb-" + name)))
     html = original
