@@ -412,8 +412,24 @@ module rigid_female_lining_east(full = false, holes = false, h = pixel_h, rib_z 
     }
 }
 
-// Píxel esclavo rígido (maqueta: sin PCB ni internos, difusor completo
-// y punto rojo en la esquina noroeste como marca de orientación).
+// Grabado en el marco, en la esquina donde se encuentran los dos machos.
+// Los flancos a 45° hacen visible la marca sin pintura ni salientes.
+mark_depth = 0.15;
+mark_width = 0.50;
+mark_arm = 2.2; // distancia entre centros de los extremos redondeados
+mark_inset = 1.1;
+
+module orientation_mark() {
+    corner = pixel_size/2 - mark_inset;
+    translate([-corner, corner, pixel_h - mark_depth])
+        for (dir = [[1,0,0], [0,-1,0]])
+            hull()
+                for (d = [0, mark_arm])
+                    translate(d * dir)
+                        cylinder(h = mark_depth + eps, r1 = mark_width/2 - mark_depth,
+                                 r2 = mark_width/2 + eps, $fn = 16);
+}
+
 module rigid_pixel(center = false, full = false, holes = false,
                    retract = 0) {
     // La extracción usa las mismas piezas de detalle, sin electrónica.
@@ -430,6 +446,7 @@ module rigid_fixture(center, full, retract) {
                  [shell_alpha]))
     difference() {
         rounded_plate(pixel_size, pixel_size, pixel_h, rigid_corner_r);
+        orientation_mark();
         rigid_female_cut_east(full);                    // este hembra
         rotate([0, 0, -90]) rigid_female_cut_east(full); // sur hembra
         // Bolsillos rectangulares de imán (oeste bajo / norte alto)
@@ -449,10 +466,6 @@ module rigid_fixture(center, full, retract) {
         translate([0, 0, pixel_h - 0.30])
             rounded_plate(diffuser_size, diffuser_size, 0.3,
                           diffuser_radius);
-    // Punto de orientación a ras del difusor (antes resalte de 0,3 mm
-    // que hacía bailar la pieza apoyada cara abajo)
-    color([0.85, 0.20, 0.20])
-        translate([-6, 6, pixel_h - 0.30]) cylinder(h = 0.3, r = 1.1);
     rigid_male_west(full, retract);              // oeste macho
     rotate([0, 0, -90]) rigid_male_west(full, retract); // norte macho
     rigid_female_lining_east(full, false);             // pistas este
@@ -553,6 +566,7 @@ module detail_shell(kind, center = false) {
                  [shell_alpha]))
     difference() {
         rounded_plate(pixel_size, pixel_size, pixel_h, rigid_corner_r);
+        if (kind != "usb") orientation_mark();
         // Cavidad interior hasta la cara inferior del difusor
         translate([0, 0, detail_floor_t])
             rounded_plate(pixel_size - 2*detail_wall,
@@ -757,9 +771,6 @@ module detail_optics() {
                              d = electrode_inner);
             }
     color([1.0, 0.97, 0.88, 0.75]) detail_diffuser();
-    // Punto de orientación noroeste, a ras
-    color([0.85, 0.20, 0.20])
-        translate([-6, 6, pixel_h - 0.3]) cylinder(h = 0.3, r = 1.1);
 }
 
 module detail_cover(kind) {
@@ -790,6 +801,14 @@ module detail_exploded(kind) {
 
 
 // ---------- comprobaciones ----------
+// La marca queda sobre el bolsillo norte y fuera de la ventana óptica.
+assert(mark_depth > 0 && mark_width/2 > mark_depth &&
+       pixel_h - mark_depth - relief_top_z >= 0.45 - 1e-6,
+       "El grabado deja menos de 0,45 mm sobre el bolsillo del imán");
+assert(mark_inset > mark_width/2 &&
+       pixel_size/2 - mark_inset - mark_width/2 > diffuser_size/2 + diffuser_clearance,
+       "La marca de orientación sale del marco");
+
 // El borde interior de la placa de acero debe quedar fuera del
 // nervio con su juego máximo: si no, el acero vuelve a bloquear
 // el cierre (fallo original de la pareja que no cerraba).

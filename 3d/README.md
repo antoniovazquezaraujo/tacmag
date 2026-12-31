@@ -10,6 +10,8 @@ También hay una [lámina PDF](mecanismo.pdf) y una [vista previa](mecanismo.png
   amplía los primeros 0,50 mm y se queda en esa posición al seguir subiendo.
 - **Acople**. Acerca dos piezas. Usa **Ver ranura** para observar la cara
   opuesta y **Primer contacto** para localizar el inicio de la compresión.
+  La [«L» grabada en el marco](orientacion.jpg) señala la esquina donde
+  se juntan los dos bordes macho del píxel.
 - **Interior**. Separa las capas y consulta el corte por los dos rebajes del difusor.
 - **Imanes**. Oculta la carcasa para ver los bloques a dos alturas y las
   placas de acero de los bordes opuestos. El alzado acotado conserva la
@@ -34,7 +36,8 @@ difusor. El maestro, el esclavo y la extracción comparten las cotas de
 móvil y los imanes.
 
 Tras cambiar el CAD, `python3 3d/actualizar_cotas.py` exporta con OpenSCAD
-las cotas y las mallas del difusor, la lengüeta y la pasarela al HTML. Añade `--check`
+las cotas y las mallas del marco, el difusor, los pasivos, la lengüeta
+y la pasarela al HTML. Añade `--check`
 para comprobar la sincronización sin escribir. Usar OpenSCAD 2021.01 para
 repetir la triangulación. Las demás mallas, dibujos, PDF y vista previa
 requieren revisión manual. Las cajas de componentes caben en el modelo nominal. El movimiento es ilustrativo y falta la validación física.

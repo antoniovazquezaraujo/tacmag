@@ -111,6 +111,7 @@ else if (probe == "cotas")
     echo([pixel_size, pixel_h, rigid_magnet_z_low, rigid_rib_z,
           rigid_magnet_z_high, relief_depth, pixel_h - relief_top_z,
           rigid_magnet_pocket_clear]);
+else if (probe == "marco") detail_shell("esclavo");
 else if (probe == "difusor") detail_diffuser();
 else if (probe == "lengueta") rigid_tongue(full = true);
 else if (probe == str("componentes-", kind)) detail_components(kind, report = true);
