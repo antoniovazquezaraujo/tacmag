@@ -232,6 +232,7 @@ static const char *role_name(uint8_t role)
     case TACMAG_NODE_ROLE_BATTERY: return "bateria";
     case TACMAG_NODE_ROLE_SOUND: return "sonido";
     case TACMAG_NODE_ROLE_RADIO: return "radio";
+    case TACMAG_NODE_ROLE_PRESENCE: return "presencia";
     default: return "esclavo";
     }
 }
@@ -355,6 +356,12 @@ static int l_on_capability(lua_State *lua)
     tacmag_lua_app_t *app = app_of(lua);
     return register_handler(lua, &app->capability_ref,
                             &app->capability_strikes);
+}
+
+static int l_on_motion(lua_State *lua)
+{
+    tacmag_lua_app_t *app = app_of(lua);
+    return register_handler(lua, &app->motion_ref, &app->motion_strikes);
 }
 
 static int add_timer(lua_State *lua, bool repeat)
@@ -787,6 +794,27 @@ static int l_radio_available(lua_State *lua)
     return 1;
 }
 
+static int l_presence_available(lua_State *lua)
+{
+    tacmag_lua_app_t *app = app_of(lua);
+    lua_pushboolean(lua,
+                    (app->granted_capabilities & TACMAG_APP_CAP_PRESENCE) &&
+                    tacmag_master_has_capability(app->master,
+                                                 TACMAG_CAP_PRESENCE));
+    return 1;
+}
+
+static int l_presence_level(lua_State *lua)
+{
+    tacmag_lua_app_t *app = app_of(lua);
+    if (!((app->granted_capabilities & TACMAG_APP_CAP_PRESENCE) &&
+          tacmag_master_has_capability(app->master, TACMAG_CAP_PRESENCE)))
+        lua_pushnumber(lua, 0);
+    else
+        lua_pushnumber(lua, app->master->presence_level / 255.0);
+    return 1;
+}
+
 static int l_unavailable(lua_State *lua)
 {
     /* sound.note/tone/stop y radio.send: el mensaje al módulo aún
@@ -1010,6 +1038,23 @@ static void cb_shape(void *ctx, const tacmag_shape_t *shape)
                 "on_shape");
 }
 
+static void cb_motion(void *ctx, uint8_t level, uint32_t node_id)
+{
+    tacmag_lua_app_t *app = (tacmag_lua_app_t *)ctx;
+    int result;
+    (void)node_id;
+    if (app->motion_ref == LUA_NOREF)
+        return;
+    if (!(app->granted_capabilities & TACMAG_APP_CAP_PRESENCE))
+        return;
+    if (!event_reserve_ok(app))
+        return;
+    lua_pushnumber(app->lua, level / 255.0);
+    result = call_ref(app, app->motion_ref, 1);
+    note_strike(app, &app->motion_ref, &app->motion_strikes,
+                result, "presence.on_motion");
+}
+
 static void cb_capability(void *ctx, const char *capability, bool present,
                           uint32_t node_id)
 {
@@ -1022,6 +1067,7 @@ static void cb_capability(void *ctx, const char *capability, bool present,
     if (strcmp(capability, "sound") == 0) bit = TACMAG_APP_CAP_SOUND;
     else if (strcmp(capability, "radio") == 0) bit = TACMAG_APP_CAP_RADIO;
     else if (strcmp(capability, "battery") == 0) bit = TACMAG_APP_CAP_BATTERY;
+    else if (strcmp(capability, "presence") == 0) bit = TACMAG_APP_CAP_PRESENCE;
     if (bit && !(app->granted_capabilities & bit))
         return; /* no declarado en el manifiesto: no se avisa */
     if (!event_reserve_ok(app))
@@ -1111,6 +1157,7 @@ tacmag_lua_app_t *tacmag_lua_app_create_with_limits(
     app->long_touch_ref = LUA_NOREF;
     app->shape_ref = LUA_NOREF;
     app->capability_ref = LUA_NOREF;
+    app->motion_ref = LUA_NOREF;
     for (i = 0; i < TACMAG_LUA_MAX_TIMERS; i++)
         app->timers[i].ref = LUA_NOREF;
     app->hal = master->hal;
@@ -1185,6 +1232,14 @@ tacmag_lua_app_t *tacmag_lua_app_create_with_limits(
     lua_pushcfunction(app->lua, l_unavailable);
     lua_setfield(app->lua, -2, "send");
     lua_setfield(app->lua, -2, "radio");
+    lua_newtable(app->lua);
+    lua_pushcfunction(app->lua, l_presence_available);
+    lua_setfield(app->lua, -2, "available");
+    lua_pushcfunction(app->lua, l_presence_level);
+    lua_setfield(app->lua, -2, "level");
+    lua_pushcfunction(app->lua, l_on_motion);
+    lua_setfield(app->lua, -2, "on_motion");
+    lua_setfield(app->lua, -2, "presence");
     lua_setglobal(app->lua, "tacmag");
 
     /* El maestro avisa a Lua. Su HAL pasa a usar esta app como ctx
@@ -1197,6 +1252,7 @@ tacmag_lua_app_t *tacmag_lua_app_create_with_limits(
     master->hal.on_touch = cb_touch;
     master->hal.on_shape = cb_shape;
     master->hal.on_capability = cb_capability;
+    master->hal.on_motion = cb_motion;
     master->hal.on_power = wrap_power;
     return app;
 }

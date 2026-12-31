@@ -13,7 +13,7 @@ tacmag.on_touch(function(pixel) end)        -- al pulsar; pixel = {id,x,y,type}
 tacmag.on_release(function(pixel, ms) end)  -- al soltar; ms = duración
 tacmag.on_long_touch(function(pixel, ms) end) -- 600 ms sin soltar, una vez
 tacmag.on_shape(function(shape) end)        -- {width,height,count,is_rectangle}
-tacmag.on_capability(function(cap, present) end) -- "sound"|"radio"|"battery"
+tacmag.on_capability(function(cap, present) end) -- "sound"|"radio"|"battery"|"presence"
 tacmag.every(ms, function() end)
 tacmag.after(ms, function() end)
 ```
@@ -93,13 +93,16 @@ tacmag.sound.tone(nombre)  --> false por ahora
 tacmag.sound.stop()        --> false por ahora
 tacmag.radio.available()   --> true/false
 tacmag.radio.send(mensaje) --> false por ahora (sin mensaje en v0)
+tacmag.presence.available() --> true/false
+tacmag.presence.level()     --> 0..1, último nivel (0 sin módulo)
+tacmag.presence.on_motion(function(level) end) -- paso/movimiento
 ```
 
-Pedir sonido/radio sin módulo no es error fatal: devuelve `false`
+Pedir sonido/radio/presencia sin módulo no es error fatal: devuelve `false`
 y la aplicación decide si avisa con luz. Además, cada capacidad
 solo se ve (nivel, disponibilidad y evento `on_capability`) si
 la aplicación la declara en su manifiesto
-(`capabilities=battery,sound,radio`).
+(`capabilities=battery,sound,radio,presence`).
 
 ## Utilidades y sandbox
 

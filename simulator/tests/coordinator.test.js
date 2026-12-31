@@ -470,6 +470,98 @@ test('Simon: forma sin cuatro cuadrantes no empieza; reinicio espera al rojo', (
   assert.equal(lit.length, 1);
 });
 
+test('Mezclador 3x3: gestos RGB y luminosidad en ambos sentidos', () => {
+  const apps = require('../coordinated-apps.js');
+  const orders = new Map();
+  const runtime = createCoordinator({
+    pixels: grid(3, 3),
+    sendLight: (id, order) => orders.set(id, order)
+  });
+  const app = apps.mezclador(runtime.tacmag);
+  assert.deepEqual(app.state(), { r: 96, g: 96, b: 96, lum: 0.6 });
+  // Panel con el color actual y centro marcado distinto.
+  assert.equal(orders.get('p-0-0').color, '#3a3a3a');
+  assert.notEqual(orders.get('p-1-1').color, orders.get('p-0-0').color);
+  const drag = (from, to) => {
+    runtime.touch(`p-${from[0]}-${from[1]}`);
+    runtime.touch(`p-${to[0]}-${to[1]}`);
+    runtime.release(`p-${from[0]}-${from[1]}`);
+    runtime.release(`p-${to[0]}-${to[1]}`);
+    runtime.tick(runtime.tacmag.now_ms() + 1000);
+  };
+  drag([1,1],[0,1]); assert.equal(app.state().r, 128); // +rojo
+  drag([0,1],[1,1]); assert.equal(app.state().r, 96);  // -rojo
+  drag([1,1],[2,1]); assert.equal(app.state().b, 128); // +azul
+  drag([2,1],[1,1]); assert.equal(app.state().b, 96);  // -azul
+  drag([1,1],[1,0]); assert.equal(app.state().g, 128); // +verde
+  drag([1,0],[1,1]); assert.equal(app.state().g, 96);  // -verde
+  drag([1,1],[1,2]); assert.ok(Math.abs(app.state().lum - 0.5) < 1e-9);
+  drag([1,2],[1,1]); assert.ok(Math.abs(app.state().lum - 0.6) < 1e-9);
+});
+
+test('Ambiente: fundido lento, toque cambia paleta, largo pausa', () => {
+  const apps = require('../coordinated-apps.js');
+  const orders = new Map();
+  const runtime = createCoordinator({
+    pixels: grid(3, 3),
+    sendLight: (id, order) => orders.set(id, order)
+  });
+  const app = apps.ambiente(runtime.tacmag);
+  const advance = (ms) => runtime.tick(runtime.tacmag.now_ms() + ms);
+  assert.equal(app.state().palette, 'atardecer');
+  const first = orders.get('p-0-0').color;
+  advance(250);
+  const nudged = orders.get('p-0-0').color;
+  // Muy lento: en 250 ms el color apenas se mueve (o nada, por redondeo).
+  const chan = (hex, i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  for (let i = 0; i < 3; i += 1) {
+    assert.ok(Math.abs(chan(nudged, i) - chan(first, i)) <= 2);
+  }
+  advance(24000); // una transición completa: otro color de la paleta
+  assert.notEqual(orders.get('p-0-0').color, first);
+  // Toque corto: siguiente paleta.
+  runtime.touch('p-0-0'); advance(100); runtime.release('p-0-0');
+  assert.equal(app.state().palette, 'oceano');
+  // Toque largo: pausa y el color se congela; soltar no cambia paleta.
+  runtime.touch('p-0-0');
+  for (let i = 0; i < 8; i += 1) { runtime.refresh('p-0-0'); advance(100); }
+  assert.equal(app.state().paused, true);
+  runtime.release('p-0-0');
+  assert.equal(app.state().palette, 'oceano');
+  const frozen = orders.get('p-0-0').color;
+  advance(10000);
+  assert.equal(orders.get('p-0-0').color, frozen);
+});
+
+test('Presencia: apagado, paso enciende, inactividad apaga; sin módulo degrada', () => {
+  const apps = require('../coordinated-apps.js');
+  const orders = new Map();
+  const runtime = createCoordinator({
+    pixels: grid(3, 3),
+    modules: [{ id: 'pres', type: 'presencia' }],
+    sendLight: (id, order) => orders.set(id, order)
+  });
+  const app = apps.presencia(runtime.tacmag);
+  const advance = (ms) => runtime.tick(runtime.tacmag.now_ms() + ms);
+  assert.equal(app.state().hasPresence, true);
+  assert.equal(app.state().on, false);
+  assert.equal(orders.get('p-0-0').type, 'off');
+  assert.equal(runtime.motion(0.8), true);
+  assert.equal(app.state().on, true);
+  assert.equal(orders.get('p-0-0').type, 'light');
+  advance(26000); // fundiendo, aún encendido
+  assert.equal(app.state().on, true);
+  assert.ok(app.state().level < 0.65);
+  advance(5000); // 31 s sin paso: apagado
+  assert.equal(app.state().on, false);
+  assert.equal(orders.get('p-0-0').type, 'off');
+  // Quitar el módulo: degrada a ambiente tenue, no finge detectar.
+  runtime.setModules([]);
+  assert.equal(app.state().hasPresence, false);
+  assert.equal(app.state().on, true);
+  assert.equal(runtime.motion(1), false);
+});
+
 test('Invaders 3x4: botones, disparo, explosión, fin y reinicio', () => {
   const apps = require('../coordinated-apps.js');
   const orders = new Map();

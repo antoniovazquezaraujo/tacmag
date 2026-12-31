@@ -378,6 +378,66 @@
       sequence: [...sequence], attract, held: held.size }) };
   }
 
+  function mezclador(tacmag) {
+    // Espejo de mezclador.lua: panel 3x3 con el color actual,
+    // centro marcado en blanco teñido. Centro->izquierda +rojo,
+    // ->derecha +azul, ->arriba +verde, ->abajo -luminosidad;
+    // el movimiento contrario disminuye (abajo->centro +lum).
+    let r = 96; let g = 96; let b = 96; let lum = 0.6;
+    const held = new Set();
+    let last = null; let lastReleaseMs = -1000;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const center = () => {
+      const s = tacmag.shape();
+      return { x: Math.floor(s.width / 2), y: Math.floor(s.height / 2) };
+    };
+    const hex = (rr, gg, bb) => '#' + [rr, gg, bb]
+      .map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+    function render() {
+      const c = center();
+      for (const pixel of tacmag.pixels()) {
+        const { x, y } = localXY(tacmag, pixel);
+        if (x === c.x && y === c.y) {
+          tacmag.light(pixel, hex((r + 255) / 2 * lum,
+            (g + 255) / 2 * lum, (b + 255) / 2 * lum));
+        } else tacmag.light(pixel, hex(r * lum, g * lum, b * lum));
+      }
+    }
+    function gesture(from, to) {
+      const c = center();
+      const fx = from.x - c.x; const fy = from.y - c.y;
+      const tx = to.x - c.x; const ty = to.y - c.y;
+      if (fx === 0 && fy === 0 && tx === -1 && ty === 0) r = clamp(r + 32, 0, 255);
+      else if (fx === -1 && fy === 0 && tx === 0 && ty === 0) r = clamp(r - 32, 0, 255);
+      else if (fx === 0 && fy === 0 && tx === 1 && ty === 0) b = clamp(b + 32, 0, 255);
+      else if (fx === 1 && fy === 0 && tx === 0 && ty === 0) b = clamp(b - 32, 0, 255);
+      else if (fx === 0 && fy === 0 && tx === 0 && ty === -1) g = clamp(g + 32, 0, 255);
+      else if (fx === 0 && fy === -1 && tx === 0 && ty === 0) g = clamp(g - 32, 0, 255);
+      else if (fx === 0 && fy === 0 && tx === 0 && ty === 1) lum = clamp(lum - 0.1, 0.1, 1);
+      else if (fx === 0 && fy === 1 && tx === 0 && ty === 0) lum = clamp(lum + 0.1, 0.1, 1);
+      else return;
+      tacmag.log(`mezclador RGB ${r} ${g} ${b} lum ${lum.toFixed(1)}`);
+      render();
+    }
+    tacmag.on_touch((pixel) => {
+      const cell = localXY(tacmag, pixel);
+      const sliding = held.size > 0
+        || (last && tacmag.now_ms() - lastReleaseMs <= 150);
+      if (sliding && last && (last.x !== cell.x || last.y !== cell.y)) {
+        gesture(last, cell);
+      }
+      held.add(pixel.id);
+      last = cell;
+    });
+    tacmag.on_release((pixel) => {
+      held.delete(pixel.id);
+      if (held.size === 0) lastReleaseMs = tacmag.now_ms();
+    });
+    tacmag.on_shape(render);
+    render();
+    return { state: () => ({ r, g, b, lum }) };
+  }
+
   function metronomo(tacmag) {
     let bpm = 60; let beat = 0; let nextBeat = null;
     const interval = () => Math.floor(60000 / bpm);
@@ -413,6 +473,118 @@
     render();
     return { state: () => ({ bpm, beat }) };
   }
+
+  function ambiente(tacmag) {
+    // Espejo de ambiente.lua: fundido muy lento entre colores de
+    // una paleta (24 s por transición) con onda espacial suave.
+    // Toque corto: siguiente paleta. Toque largo: pausa/reanuda.
+    const palettes = [
+      { name: 'atardecer', colors: [[255,120,60],[220,60,90],[120,60,160],[255,180,90]] },
+      { name: 'oceano', colors: [[30,120,200],[30,200,190],[40,80,180],[90,220,160]] },
+      { name: 'bosque', colors: [[60,180,90],[160,220,80],[30,140,120],[220,200,90]] },
+      { name: 'noche', colors: [[70,60,180],[160,60,200],[50,90,220],[200,90,160]] }
+    ];
+    let palette = 0; let phase = 0; let paused = false; let longFired = false; let lastMs = null;
+    const hex = (rgb) => '#' + rgb
+      .map((v) => Math.round(v * 0.55).toString(16).padStart(2, '0')).join('');
+    function colorAt(p) {
+      const colors = palettes[palette].colors;
+      const n = colors.length;
+      const i = ((Math.floor(p) % n) + n) % n;
+      const f = p - Math.floor(p);
+      const t = f * f * (3 - 2 * f);
+      const a = colors[i]; const b = colors[(i + 1) % n];
+      return a.map((v, k) => v + (b[k] - v) * t);
+    }
+    function render() {
+      for (const pixel of tacmag.pixels()) {
+        const { x, y } = localXY(tacmag, pixel);
+        tacmag.light(pixel, hex(colorAt(phase + (x * 0.7 + y) * 0.015)));
+      }
+    }
+    tacmag.every(250, () => {
+      const now = tacmag.now_ms();
+      if (lastMs != null && !paused) {
+        phase += ((now - lastMs) / 1000) / 24;
+        render();
+      }
+      lastMs = now;
+    });
+    tacmag.on_touch(() => { longFired = false; });
+    tacmag.on_long_touch(() => {
+      longFired = true;
+      paused = !paused;
+      tacmag.log(`ambiente ${paused ? 'pausa' : 'sigue'}`);
+      render();
+    });
+    tacmag.on_release((pixel, ms) => {
+      if (longFired || ms >= 600) return;
+      palette = (palette + 1) % palettes.length;
+      tacmag.log(`ambiente paleta ${palettes[palette].name}`);
+      render();
+    });
+    tacmag.on_shape(render);
+    render();
+    return { state: () => ({ palette: palettes[palette].name, phase, paused }) };
+  }
+
+  function presencia(tacmag) {
+    // Espejo de presencia.lua: apagado en reposo con módulo;
+    // movimiento enciende 30 s y funde los últimos 5 s. Sin
+    // módulo degrada a ambiente tenue permanente.
+    const colors = [[255,150,80],[240,100,110],[150,110,220],[90,190,210],[140,220,140]];
+    let phase = 0; let lastMs = null; let offAt = null;
+    let hasPresence = tacmag.presence.available();
+    function colorAt(p) {
+      const n = colors.length;
+      const i = ((Math.floor(p) % n) + n) % n;
+      const f = p - Math.floor(p); const t = f * f * (3 - 2 * f);
+      const a = colors[i]; const b = colors[(i + 1) % n];
+      return a.map((v, k) => v + (b[k] - v) * t);
+    }
+    function envelope(now) {
+      if (!hasPresence) return 0.35;
+      if (offAt == null || now >= offAt) return 0;
+      const left = offAt - now;
+      return left >= 5000 ? 0.65 : 0.65 * left / 5000;
+    }
+    function render() {
+      const level = envelope(tacmag.now_ms());
+      for (const pixel of tacmag.pixels()) {
+        if (level <= 0) { tacmag.off(pixel); continue; }
+        const { x, y } = localXY(tacmag, pixel);
+        const rgb = colorAt(phase + (x * 0.7 + y) * 0.015);
+        tacmag.light(pixel, '#' + rgb.map((v) =>
+          Math.round(v * level).toString(16).padStart(2, '0')).join(''));
+      }
+    }
+    function wake(source, level) {
+      offAt = tacmag.now_ms() + 30000;
+      tacmag.log(`presencia ${source} ${(level == null ? 1 : level).toFixed(2)}`);
+      render();
+    }
+    tacmag.every(250, () => {
+      const now = tacmag.now_ms();
+      if (lastMs != null) phase += ((now - lastMs) / 1000) / 24;
+      lastMs = now;
+      render();
+    });
+    tacmag.presence.on_motion((level) => wake('movimiento', level));
+    tacmag.on_capability((cap, present) => {
+      if (cap !== 'presence') return;
+      hasPresence = present; offAt = null;
+      tacmag.log(`presencia modulo ${present ? 'si' : 'no'}`);
+      render();
+    });
+    tacmag.on_touch(() => { if (hasPresence) wake('toque', 1); });
+    tacmag.on_shape(render);
+    if (!hasPresence) tacmag.log('presencia sin modulo: ambiente tenue permanente');
+    render();
+    return { state: () => ({ hasPresence,
+      on: envelope(tacmag.now_ms()) > 0,
+      level: envelope(tacmag.now_ms()), offAt }) };
+  }
+
 
   function invaders(tacmag) {
     // Espejo de invaders.lua: 3x4, fila inferior botones/nave.
@@ -511,7 +683,7 @@
 
 
   const api = { tresEnRaya, intelliLamp, letras,
-    reloj, temporizador, dado, semaforo, dibujo, simon, metronomo, invaders };
+    reloj, temporizador, dado, semaforo, dibujo, simon, mezclador, metronomo, ambiente, presencia, invaders };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.TacMagCoordinatedApps = api;
 })(typeof window !== 'undefined' ? window : globalThis);
