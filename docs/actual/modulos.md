@@ -407,8 +407,60 @@ tres piezas por extremo es un objeto que alguien quiere tener en la
 mesilla o si el caso de uso pide en realidad una pieza integrada
 avisador (píxel+batería+radio en una), que hoy no existe en el diseño.
 
-Módulos futuros con la misma idea: sensores (luz, temperatura,
-movimiento), vibración, micrófono, cámara pequeña, motor. La regla es la
+### Módulo presencia (no-pantalla, propuesta de Antonio, 2026-12-31)
+
+Módulo sensor que detecta que alguien pasa o está delante, para
+encender luz/ambiente al paso y apagar tras inactividad. No ocupa
+celda ni muestra luz de aplicación; se acopla en el perímetro
+mirando a la habitación (la orientación importa: su cara sensible
+no debe quedar contra la pared ni tapada por la malla). Caso de
+uso: `presencia.lua`, apagado en reposo, enciende 30 s al paso y
+funde los últimos 5 s.
+
+**PIR frente a mmWave** (elección de hardware abierta):
+
+| | PIR (infrarrojo pasivo) | mmWave (radar 24/60 GHz) |
+|---|---|---|
+| Detecta | Movimiento de cuerpos calientes cruzando zonas de su lente | Presencia y micro-movimiento, incluso persona quieta/respirando |
+| Alcance/tamaño | ~3–7 m con lente Fresnel; sensor + lente ocupan buena parte de 2×2 cm y la lente sobresale | ~5–10 m según módulo/antena; antena PCB y zona libre de metal/imanes, como radio |
+| Consumo | Muy bajo: decenas de µA el sensor (µA–mA con micro dormido); ideal batería y despertar al sistema | Alto para TacMag: decenas–cientos de mW activo; duty-cycle baja la media pero sube latencia y puede perder el paso rápido |
+| Falsos/ceguera | Sol, radiadores, corrientes de aire; no ve tras cristal; persona quieta «desaparece» | Atraviesa plástico (no metal); puede ver tras tabique fino y detectar en la habitación de al lado; mascotas/ventiladores según ajuste |
+| Privacidad | Solo «hubo movimiento»: lo mínimo | Puede dar distancia/velocidad y, en módulos ricos, nube de puntos: hay que recortar en firmware a nivel/evento |
+
+Recomendación inicial: **PIR para la primera versión** (barato,
+consumo compatible con batería y con despertar una malla dormida,
+privacidad mínima), aceptando que detecta paso/movimiento y no
+presencia quieta. mmWave solo si el caso «persona sentada sin
+moverse» resulta central y se acepta su consumo, probablemente
+con USB/clip o duty-cycle agresivo. Sensor exacto, lente, alcance
+real junto a imanes y falsos positivos: a validar en hardware.
+
+- **Capacidad/API**: se anuncia como `presence` (rol propuesto 6).
+  `tacmag.presence.available()`, `tacmag.presence.level()` (0..1,
+  último nivel) y `tacmag.presence.on_motion(function(level) end)`.
+  A la app solo llega una magnitud derivada (nivel/evento), nunca
+  imagen, trayectoria ni identidad. La app declara
+  `capabilities=presence` en su manifiesto; sin declararla no ve
+  ni disponibilidad ni eventos.
+- **Privacidad**: sin cámara ni micrófono; procesado local en el
+  módulo/maestro, sin grabar ni transmitir. Con módulo radio, el
+  manifiesto y un indicador visible deben delatar que la app usa
+  presencia, igual que con el micrófono propuesto. Varios módulos
+  podrían cubrir zonas distintas; la API v0 no distingue cuál
+  disparó (nivel agregado), a decidir si hace falta.
+- **Degradación sin módulo**: `available()` devuelve `false`,
+  `level()` 0 y `on_motion` nunca dispara; la app no finge
+  detectar. `presencia.lua` degrada a luz ambiente tenue
+  permanente (y el toque enciende/renueva como mando manual con
+  módulo). Quitar el módulo en caliente avisa por
+  `on_capability("presence", false)` y la app pasa a degradada.
+- **Energía**: con PIR el módulo puede ser la fuente de despertar
+  de una malla dormida; con mmWave activo puede gastar más que
+  los píxeles apagados, así que su consumo entra en el presupuesto
+  y en el límite de brillo/autonomía como cualquier capacidad.
+
+Módulos futuros con la misma idea: sensores (luz, temperatura),
+vibración, micrófono, cámara pequeña, motor. La regla es la
 misma: si no es pantalla, no ocupa celda; se anuncia por capacidades.
 
 ## Qué anuncia cada pieza al sistema
@@ -417,7 +469,7 @@ Al acoplarse y recibir energía, cada pieza se presenta al coordinador
 (mensaje `HELLO` del protocolo v0, ver `docs/actual/protocolo-v0.md`) con:
 
 - identificador único;
-- tipo: `esclavo`, `maestro`, `bateria`, `sonido`, `radio`, …;
+- tipo: `esclavo`, `maestro`, `bateria`, `sonido`, `radio`, `presencia`, …;
 - capacidades: luz, tacto, radio, energía, sonido, sensores…;
 - versión de firmware;
 - estado relevante: nivel de batería, si está cargando, errores.

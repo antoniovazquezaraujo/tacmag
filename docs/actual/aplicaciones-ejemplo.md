@@ -21,6 +21,7 @@ probarla tocando sin hardware.
 | `dibujo.lua` | cualquiera | Lienzo por celdas | Tocar cicla color/pincel, deslizar pinta, toque largo borra |
 | `simon.lua` | 2×2+ con los 4 cuadrantes ocupados | Memoria de secuencia por cuadrantes, como el juguete: reposo en negro, destellos de atracción y luz solo mientras se pulsa; no empieza si falta un cuadrante ni reinicia durante el rojo de fallo | Tocar para empezar y repetir la secuencia |
 | `metronomo.lua` | 7×5 | Péndulo, BPM y acento cada 4 | Izquierda −5 BPM, derecha +5 |
+| `presencia.lua` | cualquiera + módulo presencia | Apagado en reposo; al paso enciende ambiente 30 s y funde los últimos 5 s. Sin módulo degrada a ambiente tenue permanente | Toque enciende/renueva como mando manual; en el simulador, «Simular paso» |
 
 Temporizador, Simon y metrónomo piden pitido con
 `tacmag.sound.note(...)`: sin módulo sonido devuelve `false` y la

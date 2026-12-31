@@ -69,3 +69,9 @@ Lo superado: [historia/](historia/).
   `docs/actual/`, este registro, y todo lo superado archivado en
   `docs/historia/` y `cad/historia/` sin borrar nada. Las rutas
   antiguas quedan como páginas de redirección.
+- **Módulo presencia: propuesta** de Antonio (encender cuando pase
+  alguien). PIR recomendado para la primera versión por consumo y
+  privacidad; mmWave solo si se necesita presencia quieta. API
+  `presence.on_motion/level`, solo magnitud derivada; sin módulo la
+  app degrada a ambiente tenue. App `presencia.lua` con sensor
+  simulado en el simulador («Simular paso»).

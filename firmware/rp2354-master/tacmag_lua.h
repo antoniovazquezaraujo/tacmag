@@ -75,7 +75,8 @@ enum {
     TACMAG_APP_CAP_BATTERY = 1u << 0,
     TACMAG_APP_CAP_SOUND   = 1u << 1,
     TACMAG_APP_CAP_RADIO   = 1u << 2,
-    TACMAG_APP_CAP_ALL     = 0x7u
+    TACMAG_APP_CAP_PRESENCE = 1u << 3,
+    TACMAG_APP_CAP_ALL     = 0xfu
 };
 
 typedef struct {
@@ -112,8 +113,9 @@ typedef struct {
     int long_touch_ref;
     int shape_ref;
     int capability_ref;
+    int motion_ref;
     uint8_t touch_strikes, release_strikes, long_touch_strikes;
-    uint8_t shape_strikes, capability_strikes;
+    uint8_t shape_strikes, capability_strikes, motion_strikes;
     /* Dedos actualmente pulsados: para duración al soltar y para
      * derivar el toque largo en tick sin esperar a soltar. */
     struct {

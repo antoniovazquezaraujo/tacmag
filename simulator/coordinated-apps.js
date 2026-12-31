@@ -414,8 +414,66 @@
     return { state: () => ({ bpm, beat }) };
   }
 
+  function presencia(tacmag) {
+    // Espejo de presencia.lua: apagado en reposo con módulo;
+    // movimiento enciende 30 s y funde los últimos 5 s. Sin
+    // módulo degrada a ambiente tenue permanente.
+    const colors = [[255,150,80],[240,100,110],[150,110,220],[90,190,210],[140,220,140]];
+    let phase = 0; let lastMs = null; let offAt = null;
+    let hasPresence = tacmag.presence.available();
+    function colorAt(p) {
+      const n = colors.length;
+      const i = ((Math.floor(p) % n) + n) % n;
+      const f = p - Math.floor(p); const t = f * f * (3 - 2 * f);
+      const a = colors[i]; const b = colors[(i + 1) % n];
+      return a.map((v, k) => v + (b[k] - v) * t);
+    }
+    function envelope(now) {
+      if (!hasPresence) return 0.35;
+      if (offAt == null || now >= offAt) return 0;
+      const left = offAt - now;
+      return left >= 5000 ? 0.65 : 0.65 * left / 5000;
+    }
+    function render() {
+      const level = envelope(tacmag.now_ms());
+      for (const pixel of tacmag.pixels()) {
+        if (level <= 0) { tacmag.off(pixel); continue; }
+        const { x, y } = localXY(tacmag, pixel);
+        const rgb = colorAt(phase + (x * 0.7 + y) * 0.015);
+        tacmag.light(pixel, '#' + rgb.map((v) =>
+          Math.round(v * level).toString(16).padStart(2, '0')).join(''));
+      }
+    }
+    function wake(source, level) {
+      offAt = tacmag.now_ms() + 30000;
+      tacmag.log(`presencia ${source} ${(level == null ? 1 : level).toFixed(2)}`);
+      render();
+    }
+    tacmag.every(250, () => {
+      const now = tacmag.now_ms();
+      if (lastMs != null) phase += ((now - lastMs) / 1000) / 24;
+      lastMs = now;
+      render();
+    });
+    tacmag.presence.on_motion((level) => wake('movimiento', level));
+    tacmag.on_capability((cap, present) => {
+      if (cap !== 'presence') return;
+      hasPresence = present; offAt = null;
+      tacmag.log(`presencia modulo ${present ? 'si' : 'no'}`);
+      render();
+    });
+    tacmag.on_touch(() => { if (hasPresence) wake('toque', 1); });
+    tacmag.on_shape(render);
+    if (!hasPresence) tacmag.log('presencia sin modulo: ambiente tenue permanente');
+    render();
+    return { state: () => ({ hasPresence,
+      on: envelope(tacmag.now_ms()) > 0,
+      level: envelope(tacmag.now_ms()), offAt }) };
+  }
+
+
   const api = { tresEnRaya, intelliLamp, letras,
-    reloj, temporizador, dado, semaforo, dibujo, simon, metronomo };
+    reloj, temporizador, dado, semaforo, dibujo, simon, metronomo, presencia };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.TacMagCoordinatedApps = api;
 })(typeof window !== 'undefined' ? window : globalThis);

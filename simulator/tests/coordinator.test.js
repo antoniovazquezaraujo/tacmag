@@ -469,3 +469,32 @@ test('Simon: forma sin cuatro cuadrantes no empieza; reinicio espera al rojo', (
   const lit = [...orders.values()].filter((o) => o.type === 'light');
   assert.equal(lit.length, 1);
 });
+
+test('Presencia: apagado, paso enciende, inactividad apaga; sin módulo degrada', () => {
+  const apps = require('../coordinated-apps.js');
+  const orders = new Map();
+  const runtime = createCoordinator({
+    pixels: grid(3, 3),
+    modules: [{ id: 'pres', type: 'presencia' }],
+    sendLight: (id, order) => orders.set(id, order)
+  });
+  const app = apps.presencia(runtime.tacmag);
+  const advance = (ms) => runtime.tick(runtime.tacmag.now_ms() + ms);
+  assert.equal(app.state().hasPresence, true);
+  assert.equal(app.state().on, false);
+  assert.equal(orders.get('p-0-0').type, 'off');
+  assert.equal(runtime.motion(0.8), true);
+  assert.equal(app.state().on, true);
+  assert.equal(orders.get('p-0-0').type, 'light');
+  advance(26000); // fundiendo, aún encendido
+  assert.equal(app.state().on, true);
+  assert.ok(app.state().level < 0.65);
+  advance(5000); // 31 s sin paso: apagado
+  assert.equal(app.state().on, false);
+  assert.equal(orders.get('p-0-0').type, 'off');
+  // Quitar el módulo: degrada a ambiente tenue, no finge detectar.
+  runtime.setModules([]);
+  assert.equal(app.state().hasPresence, false);
+  assert.equal(app.state().on, true);
+  assert.equal(runtime.motion(1), false);
+});

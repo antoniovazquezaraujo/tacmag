@@ -58,6 +58,11 @@ avisador.
   maestros con batería y radio cada uno.
 - **Sonido**: módulo desmontable que anuncia su capacidad; sin él la
   app sigue en silencio (`sound.note` devuelve `false`).
+- **Presencia**: módulo sensor propuesto (2026-12-31) para
+  encender al paso; PIR recomendado primero por consumo/privacidad,
+  mmWave solo si hace falta presencia quieta. API
+  `presence.available()/level()/on_motion(level)`, solo magnitud
+  derivada; sin módulo la app degrada, no finge detectar.
 - **Clip USB de borde**: inyector mínimo (no 2×2) para alimentar
   paneles grandes/largos desde una regleta; varios repartidos,
   ~1 A por clip. Detalle: [modulos.md](modulos.md).
@@ -108,7 +113,8 @@ identidad por UID de fábrica (identidad ≠ posición). Detalle:
 `on_touch` (pulsar), `on_release(pixel, ms)` (soltar con duración),
 `on_long_touch` (600 ms, exige que el esclavo confirme 600 ms de
 pulsación: retirar la pieza no lo dispara), `on_shape`, temporizadores,
-luz/parpadeo/respiración/patrones, `text`, `power`/`sound`/`radio`.
+luz/parpadeo/respiración/patrones, `text`,
+`power`/`sound`/`radio`/`presence`.
 Deslizar = pulsar el siguiente sin soltar el anterior. Tutorial:
 [tutorial-api.md](tutorial-api.md) y `tutorial/index.html` (Lua real
 en el navegador, modo libre). Ejemplos:
