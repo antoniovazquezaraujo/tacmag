@@ -1,6 +1,6 @@
 /*
  * Tests de las aplicaciones de ejemplo nuevas de simulator/lua:
- * reloj, temporizador, dado, semáforo, dibujo, Simon, mezclador y metrónomo,
+ * reloj, temporizador, dado, semáforo, dibujo, Simon, mezclador, metrónomo, ambiente, presencia e invaders,
  * ejecutadas contra esclavos virtuales por el protocolo real.
  * Ejecutar desde firmware/host-lua (make test).
  */
@@ -460,6 +460,126 @@ int main(void)
     tacmag_lua_host_step(&host, 600);
     snapshot(&host, 7, 5, 0, 2, c);
     CHECK(snap_diff(a, c, 35) >= 2);
+    tacmag_lua_host_destroy(&host);
+
+
+    /* --- Ambiente 3x3: fundido lento, paleta al tocar, pausa largo --- */
+    grid(&host, 3, 3, 1, 1);
+    CHECK(tacmag_lua_host_load_file(&host,
+                                    "../../simulator/lua/ambiente.lua"));
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(r > g && g > b); /* atardecer: naranja */
+    {
+        uint8_t r0 = r, g0 = g;
+        tacmag_lua_host_step(&host, 12000); /* media transición */
+        led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+        CHECK(r != r0 || g != g0); /* el color se ha movido */
+        /* Toque corto: paleta océano (azul dominante). */
+        touch_at(&host, 0, 0, 1, 1);
+        tacmag_lua_host_step(&host, 200);
+        tacmag_lua_host_release(&host, id_at(0, 0));
+        tacmag_lua_host_step(&host, 600);
+        led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+        CHECK(b > r);
+        /* Toque largo: pausa, color congelado 10 s. */
+        touch_at(&host, 0, 0, 1, 1);
+        tacmag_lua_host_step(&host, 900);
+        tacmag_lua_host_release(&host, id_at(0, 0));
+        tacmag_lua_host_step(&host, 600);
+        led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+        r0 = r; g0 = g;
+        tacmag_lua_host_step(&host, 10000);
+        led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+        CHECK(r == r0 && g == g0);
+    }
+    tacmag_lua_host_destroy(&host);
+
+
+    /* --- Presencia 3x3: apagado, paso enciende, inactividad apaga --- */
+    grid(&host, 3, 3, 1, 1);
+    CHECK(tacmag_lua_host_load_file(&host,
+                                    "../../simulator/lua/presencia.lua"));
+    CHECK(tacmag_lua_host_inject_module(&host, 9001,
+                                        TACMAG_NODE_ROLE_PRESENCE, 255));
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(r == 0 && g == 0 && b == 0); /* reposo apagado */
+    CHECK(tacmag_lua_host_inject_motion(&host, 9001, 204));
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(r > 40); /* paso: encendido cálido */
+    /* 31 s sin paso, con latido del módulo para que no expire. */
+    {
+        int i;
+        for (i = 0; i < 32; i++) {
+            tacmag_lua_host_step(&host, 1000);
+            CHECK(tacmag_lua_host_inject_heartbeat(&host, 9001));
+        }
+    }
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(r == 0 && g == 0 && b == 0); /* inactividad: apagado */
+    tacmag_lua_host_destroy(&host);
+
+    /* Sin módulo presencia degrada a ambiente tenue permanente. */
+    grid(&host, 3, 3, 1, 1);
+    CHECK(tacmag_lua_host_load_file(&host,
+                                    "../../simulator/lua/presencia.lua"));
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(r > 20);
+    tacmag_lua_host_destroy(&host);
+
+
+    /* --- Invaders 3x4: botones, disparo, explosión, fin, reinicio --- */
+    grid(&host, 3, 4, 1, 3);
+    CHECK(tacmag_lua_host_load_file(&host,
+                                    "../../simulator/lua/invaders.lua"));
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 1, 0, 1, 3, &r, &g, &b);
+    CHECK(g > 40 && r < g); /* primer invader verde arriba centro */
+    touch_at(&host, 0, 3, 1, 3); /* izquierda */
+    tacmag_lua_host_step(&host, 300);
+    tacmag_lua_host_release(&host, id_at(0, 3));
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 0, 3, 1, 3, &r, &g, &b);
+    CHECK(g > 40 && b > 40); /* nave cian a la izquierda */
+    touch_at(&host, 2, 3, 1, 3); /* derecha, de vuelta al centro */
+    tacmag_lua_host_step(&host, 300);
+    tacmag_lua_host_release(&host, id_at(2, 3));
+    tacmag_lua_host_step(&host, 600);
+    touch_at(&host, 1, 3, 1, 3); /* disparo */
+    tacmag_lua_host_step(&host, 300);
+    tacmag_lua_host_release(&host, MASTER);
+    {
+        int i, boom = 0;
+        for (i = 0; i < 20 && !boom; i++) {
+            tacmag_lua_host_step(&host, 100);
+            led_at(&host, 1, 1, 1, 3, &r, &g, &b);
+            boom = r > 40 && g > 40 && b > 40;
+        }
+        CHECK(boom); /* explosión blanca intensa */
+    }
+    tacmag_lua_host_step(&host, 900);
+    led_at(&host, 1, 1, 1, 3, &r, &g, &b);
+    CHECK(!(r > 40 && g > 40 && b > 40)); /* explosión acabó */
+    /* Sin disparar llega abajo: todo rojo. */
+    {
+        int i, red = 0;
+        for (i = 0; i < 40 && !red; i++) {
+            tacmag_lua_host_step(&host, 1000);
+            led_at(&host, 0, 0, 1, 3, &r, &g, &b);
+            red = r > 40 && g < r / 2;
+        }
+        CHECK(red);
+    }
+    tacmag_lua_host_step(&host, 800);
+    touch_at(&host, 1, 3, 1, 3); /* reinicio */
+    tacmag_lua_host_step(&host, 300);
+    tacmag_lua_host_release(&host, MASTER);
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 1, 0, 1, 3, &r, &g, &b);
+    CHECK(g > 40 && r < g); /* nueva partida, invader arriba */
     tacmag_lua_host_destroy(&host);
 
     printf("test_lua_apps: %d checks, %d fallos\n", checks, failures);
