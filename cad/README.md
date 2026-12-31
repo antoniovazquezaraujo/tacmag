@@ -1,5 +1,8 @@
 # CAD TacMag
 
+Para explorar la unión de dos píxeles y la extracción central, abre el
+[visor 3D](../3d/mecanismo.html) o la [lámina PDF](../3d/mecanismo.pdf).
+
 ## Actual — un archivo por pieza vigente
 
 - **[actual/esclavo.scad](actual/esclavo.scad)** — píxel esclavo, detalle completo 8,0 mm (`variant`: detalle/explotada).

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 34" width="280" height="68" fill="#163747">
+  <title>TacMag</title>
+  <style>@media (prefers-color-scheme: dark) { svg { fill: #e6f4f7 } }</style>
+  <rect x="1" y="3" width="13" height="13" rx="3"/>
+  <rect x="18" y="0" width="13" height="13" rx="3" fill="#12bba5"/>
+  <rect x="1" y="19" width="13" height="13" rx="3"/>
+  <rect x="17" y="19" width="13" height="13" rx="3"/>
+  <text x="40" y="26" font-family="Arial, Helvetica, sans-serif" font-size="26"
+        font-weight="800" letter-spacing="-1">TacMag</text>
+</svg>
