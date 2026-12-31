@@ -1,6 +1,6 @@
 /*
  * Tests de las aplicaciones de ejemplo nuevas de simulator/lua:
- * reloj, temporizador, dado, semáforo, dibujo, Simon y metrónomo,
+ * reloj, temporizador, dado, semáforo, dibujo, Simon, metrónomo e invaders,
  * ejecutadas contra esclavos virtuales por el protocolo real.
  * Ejecutar desde firmware/host-lua (make test).
  */
@@ -410,6 +410,57 @@ int main(void)
     tacmag_lua_host_step(&host, 600);
     snapshot(&host, 7, 5, 0, 2, c);
     CHECK(snap_diff(a, c, 35) >= 2);
+    tacmag_lua_host_destroy(&host);
+
+    /* --- Invaders 3x4: botones, disparo, explosión, fin, reinicio --- */
+    grid(&host, 3, 4, 1, 3);
+    CHECK(tacmag_lua_host_load_file(&host,
+                                    "../../simulator/lua/invaders.lua"));
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 1, 0, 1, 3, &r, &g, &b);
+    CHECK(g > 40 && r < g); /* primer invader verde arriba centro */
+    touch_at(&host, 0, 3, 1, 3); /* izquierda */
+    tacmag_lua_host_step(&host, 300);
+    tacmag_lua_host_release(&host, id_at(0, 3));
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 0, 3, 1, 3, &r, &g, &b);
+    CHECK(g > 40 && b > 40); /* nave cian a la izquierda */
+    touch_at(&host, 2, 3, 1, 3); /* derecha, de vuelta al centro */
+    tacmag_lua_host_step(&host, 300);
+    tacmag_lua_host_release(&host, id_at(2, 3));
+    tacmag_lua_host_step(&host, 600);
+    touch_at(&host, 1, 3, 1, 3); /* disparo */
+    tacmag_lua_host_step(&host, 300);
+    tacmag_lua_host_release(&host, MASTER);
+    {
+        int i, boom = 0;
+        for (i = 0; i < 20 && !boom; i++) {
+            tacmag_lua_host_step(&host, 100);
+            led_at(&host, 1, 1, 1, 3, &r, &g, &b);
+            boom = r > 40 && g > 40 && b > 40;
+        }
+        CHECK(boom); /* explosión blanca intensa */
+    }
+    tacmag_lua_host_step(&host, 900);
+    led_at(&host, 1, 1, 1, 3, &r, &g, &b);
+    CHECK(!(r > 40 && g > 40 && b > 40)); /* explosión acabó */
+    /* Sin disparar llega abajo: todo rojo. */
+    {
+        int i, red = 0;
+        for (i = 0; i < 40 && !red; i++) {
+            tacmag_lua_host_step(&host, 1000);
+            led_at(&host, 0, 0, 1, 3, &r, &g, &b);
+            red = r > 40 && g < r / 2;
+        }
+        CHECK(red);
+    }
+    tacmag_lua_host_step(&host, 800);
+    touch_at(&host, 1, 3, 1, 3); /* reinicio */
+    tacmag_lua_host_step(&host, 300);
+    tacmag_lua_host_release(&host, MASTER);
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 1, 0, 1, 3, &r, &g, &b);
+    CHECK(g > 40 && r < g); /* nueva partida, invader arriba */
     tacmag_lua_host_destroy(&host);
 
     printf("test_lua_apps: %d checks, %d fallos\n", checks, failures);

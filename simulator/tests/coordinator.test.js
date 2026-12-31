@@ -469,3 +469,41 @@ test('Simon: forma sin cuatro cuadrantes no empieza; reinicio espera al rojo', (
   const lit = [...orders.values()].filter((o) => o.type === 'light');
   assert.equal(lit.length, 1);
 });
+
+test('Invaders 3x4: botones, disparo, explosión, fin y reinicio', () => {
+  const apps = require('../coordinated-apps.js');
+  const orders = new Map();
+  const runtime = createCoordinator({
+    pixels: grid(3, 4),
+    sendLight: (id, order) => orders.set(id, order)
+  });
+  const app = apps.invaders(runtime.tacmag);
+  const advance = (ms) => {
+    for (let t = 0; t < ms; t += 100) runtime.tick(runtime.tacmag.now_ms() + 100);
+  };
+  assert.equal(app.state().ship, 1);
+  assert.deepEqual(app.state().invaders, [{ x: 1, y: 0 }]);
+  runtime.touch('p-0-3'); runtime.release('p-0-3');
+  assert.equal(app.state().ship, 0); // botón izquierdo
+  runtime.touch('p-2-3'); runtime.release('p-2-3');
+  assert.equal(app.state().ship, 1); // botón derecho
+  runtime.touch('p-1-3'); runtime.release('p-1-3'); // disparo
+  assert.deepEqual(app.state().bullet, { x: 1, y: 2 });
+  advance(400); // el disparo sube y alcanza al invader
+  assert.equal(app.state().score, 1);
+  assert.equal(app.state().booms, 1);
+  assert.equal(orders.get('p-1-0').color, '#ffffff'); // explosión intensa
+  advance(400);
+  assert.equal(app.state().booms, 0); // y desaparece
+  // Sin disparar, un invader acaba llegando abajo: fin en rojo.
+  for (let i = 0; i < 80 && app.state().phase === 'play'; i += 1) advance(500);
+  assert.equal(app.state().phase, 'over');
+  assert.equal(orders.get('p-0-0').color, '#ef4444');
+  runtime.touch('p-1-3'); runtime.release('p-1-3'); // demasiado pronto
+  assert.equal(app.state().phase, 'over');
+  advance(700);
+  runtime.touch('p-1-3'); runtime.release('p-1-3');
+  assert.equal(app.state().phase, 'play');
+  assert.equal(app.state().score, 0);
+  assert.deepEqual(app.state().invaders, [{ x: 1, y: 0 }]);
+});
