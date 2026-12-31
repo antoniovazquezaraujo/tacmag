@@ -94,7 +94,7 @@ ejecución, probar las escenas preparadas (tres píxeles, rejilla 5×5, panel
 de letras, tres en raya 3×3, un solo píxel) y ver qué sabe cada píxel. Una
 componente sin energía permanece apagada, como en el diseño real.
 
-La [maqueta 3D anterior](3d/index.html) conserva las escenas de módulos y
+La [maqueta 3D anterior](docs/historia/maqueta-3d.html) conserva las escenas de módulos y
 bisagra. Los modelos vigentes de OpenSCAD están en [cad/actual/](cad/README.md).
 
 Para aprender a programarlo, abre el
@@ -120,7 +120,7 @@ docs/decisiones.md  Registro fechado de decisiones
 docs/historia/      Propuestas superadas e informes fechados
 cad/actual/  Modelo OpenSCAD vigente y sondas
 cad/historia/       Monolito CAD archivado
-3d/          Visor del mecanismo, lámina PDF y maqueta interactiva anterior
+3d/          Visor del mecanismo de 25 mm, lámina PDF y vistas previas
 assets/      Logotipo y símbolo de TacMag en SVG
 sim/         Modelo eléctrico/de potencia ejecutable
 scripts/     Verificadores (p. ej. pinmux)
