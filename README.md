@@ -2,14 +2,14 @@
 
 > *Tactile + magnetic*: píxeles magnéticos táctiles y programables.
 
-TacMag es una red de bloques LED táctiles de unos 2×2 cm que se unen
+TacMag es una red de bloques LED táctiles de 25 × 25 × 10 mm que se unen
 magnéticamente en la forma que quieras: una línea, un panel, una letra o un
 objeto. Cada bloque es a la vez un píxel luminoso, una superficie táctil y un
 nodo de una red programable, así que las mismas piezas sirven para construir
 un intermitente de bicicleta, un panel de letras, un juego, un instrumento o
 una lamparita inteligente de un solo píxel.
 
-*In short: TacMag is a set of ~2×2 cm magnetic, touch-sensitive LED pixels
+*In short: TacMag is a set of 25 × 25 × 10 mm magnetic, touch-sensitive LED pixels
 that snap together into any shape and form a programmable network. A master
 pixel runs Lua applications; slave pixels report touches and show light;
 battery, radio and sound are detachable modules. Software prototype
@@ -22,7 +22,9 @@ validated, hardware not built yet.*
 Abre [el visor 3D del mecanismo](3d/mecanismo.html) en tu navegador con WebGL 2.
 Desde GitHub, descarga el HTML y ábrelo localmente. Las piezas van incluidas
 en el archivo y funciona sin conexión. Prueba **Extracción → 0,50 mm** para
-ver cómo se retrae el pin al levantar el píxel central.
+ver cómo se retrae el pin al levantar el píxel central. En **Interior** puedes
+activar una segunda capa difusora experimental. Consulta las
+[cotas y los ensayos pendientes](docs/actual/peso-y-mecanica.md#modelo-vigente).
 
 También puedes [ver o imprimir la lámina en PDF](3d/mecanismo.pdf).
 
@@ -62,7 +64,7 @@ estimaciones de modelo, no mediciones.
     en la pestaña USB-C del [visor](3d/mecanismo.html?vista=4).
   - **Batería:** módulo solo-batería, desmontable; se pueden conectar varias
     a la vez y repartirlas por el perímetro. El formato estándar propuesto
-    es **2×1** (650 mAh), con USB-C de carga y botón táctil de pulsación
+    es **2×1** (50 × 25 × 10 mm, objetivo de 650 mAh por validar), con USB-C de carga y botón táctil de pulsación
     larga para encender/apagar el sistema.
   - **Radio:** Bluetooth/Wi-Fi opcional, para conectar con el móvil u otro
     TacMag.

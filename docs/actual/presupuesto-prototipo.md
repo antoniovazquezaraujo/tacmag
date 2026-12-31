@@ -11,7 +11,7 @@ Actualizado 2026-12-29 tras la elección de chips (ver
 - **Maestro: RP2354A** en producto; para prototipar, **Raspberry Pi
   Pico 2** (RP2350 + flash externa, misma RAM de 520 KB).
 - **Mecánica primero rígida** macho/hembra sin giro (norte/oeste macho,
-  este/sur hembra, imanes Ø3×2 en el macho contra acero en la hembra);
+  este/sur hembra, imanes de 4 × 3 × 3 mm en el macho contra acero en la hembra);
   la bisagra giratoria queda para una segunda versión.
 
 Precios orientativos consultados el 2026-12-29, sin envío salvo que se
@@ -52,15 +52,14 @@ Solo cuando la fase 1 funcione con cables.
 
 | Cant. | Qué pedir | Dónde / referencia | Presupuesto |
 | ---: | --- | --- | ---: |
-| 100 | Imanes neodimio **Ø3×2 mm** (4 por píxel en la rígida: 2 por borde macho; 100 dan para ~25 píxeles y pérdidas) | Green Stuff World N52 100 uds 16,40 € / N35 16,02 € (super-hobby.es); AliExpress más barato | 8–17 € |
-| 1 lote | Placas/lámina de **acero** fino (placas Ø3,4 mm o lámina 0,5–1 mm para recortar) para el fondo hembra | Ferretería/maker | 5–15 € |
+| 100 | Bloques magnéticos de 4 × 3 × 3 mm, cuatro por píxel | Confirmar tolerancias y magnetización axial | Por cotizar |
+| 1 lote | Acero de 3,6 × 3,2 × 0,8 mm, cuatro placas por píxel | Confirmar corte y acabado | Por cotizar |
 | 100 | Pogo pins pequeños o láminas elásticas de contacto (alternativa a pads planos si falta presión) | AliExpress/maker | 10–25 € |
 | 1 | Material impresión: PLA/PETG (si hay impresora) o servicio de impresión de 4–10 carcasas rígidas | Filamento 1 kg ~15–25 €; servicio según pieza | 15–60 € |
-| 1 lote | Difusor translúcido (lámina acrílica/PC 1 mm), adhesivo, tornillos/insertos | — | 10–25 € |
+| 1 lote | Opal de 20 × 20 × 1 mm, muestra de 18 × 18 × 0,30 mm, adhesivo, tornillos/insertos | — | 10–25 € |
 | — | Envíos fase 2 | — | 5–20 € |
 
-**Total fase 2: ~55–160 €**, según se imprima en casa o fuera. Con
-impresora propia y AliExpress, ~55–90 €.
+El total de la fase 2 queda pendiente de cotizar los nuevos bloques y placas.
 
 ## Fase 3 — Después (no pedir aún)
 
@@ -74,7 +73,7 @@ impresora propia y AliExpress, ~55–90 €.
   tamaño de malla: conviene que sea barato y repetible, no uno grande.
   Sin precio aún: no se ha pedido ni cotizado la celda.
 - Módulo radio ESP32 y módulo sonido.
-- PCB a medida 2×2 cm (JLCPCB/PCBWay + montaje SMD) cuando el diseño
+- PCB a medida de 18,4 × 18,4 mm (envolvente del CAD) (JLCPCB/PCBWay + montaje SMD) cuando el diseño
   se cierre; ahí el coste por esclavo tiende al chip de 0,47 $ más
   LED, imanes, contactos y carcasa.
 
@@ -92,7 +91,7 @@ placas. Opcional: impresora 3D o acceso a una.
    cables (ver plan en `prototipo-fisico.md`).
 2. Si el enlace funciona: las placas CH32 restantes hasta 4–5 para
    tres en línea y 2×2.
-3. **Fase 2**: imanes Ø3×2, acero, contactos e impresión de carcasas
+3. **Fase 2**: imanes de 4 × 3 × 3 mm, acero, contactos e impresión de carcasas
    rígidas; probar acople macho/hembra con las manos.
 4. Batería/radio/sonido al final, con consumo medido.
 
@@ -107,7 +106,7 @@ y Lua funcionan.
 - WCH-LinkE LaskaKit 6,45 €: https://www.laskakit.cz/en/usb-programator-a-debug-adapter-wch-linke-ro-1v3/
 - Pico 2 en España desde 6,00 €: https://www.idealo.es/precios/207563406/raspberry-pi-pico-2-h-microcontrolador-rp235x-cortex-m33-microusb-sc1632.html
 - Pico 2 ~7,99 €: https://bixoto.com/es/p/raspberry-pi-raspberry-pi-pico-2-b15awycx9f
-- Imanes Ø3×2 N52 100 uds 16,40 €: https://www.super-hobby.es/products/Neodymium-Magnets-3x2mm-100-Units-N52.html
+- Referencia histórica del formato anterior, imanes Ø3×2 N52 100 uds 16,40 €: https://www.super-hobby.es/products/Neodymium-Magnets-3x2mm-100-Units-N52.html
 - Chip CH32V203C8T6 ~0,47 $ LCSC y resto de chips: `microcontroladores.md`.
 
 ## Compra fase 1 preparada (2026-12-30, sin comprar)
@@ -128,7 +127,7 @@ nada. Ojo: BricoGeek lista sin IVA (calculado +21% entre paréntesis).
 | Cinta cobre 5 mm×15 m | BricoGeek https://tienda.bricogeek.com/accesorios-robotica/793-cinta-de-cobre-adhesiva-5mm-15-metros.html | ≈6,96 € | idem |
 | TTP223 ×3–10 respaldo maestro | BricoGeek https://tienda.bricogeek.com/pulsadores-y-teclados/2000-modulo-pulsador-tactil-ttp223.html | ≈0,30 €/ud | idem |
 | Polyfuse 500 mA ×5 | TME ES https://www.tme.eu/es/details/ra050-60/fusibles-de-polimero-tht/ece/erf-ra05060z/ | 0,26 €/ud | envío 7,14 € 4–5 días; agrupar |
-| Difusor metacrilato opalino 2 mm | PlanchasdePlastico https://planchasdeplastico.es/producto/metacrilato-xt-blanco-opalino-2-mm/ | desde 10,48 € | según medida/peso |
+| Muestra de banco de metacrilato opalino de 2 mm (el CAD usa 1 mm) | PlanchasdePlastico https://planchasdeplastico.es/producto/metacrilato-xt-blanco-opalino-2-mm/ | desde 10,48 € | según medida/peso |
 | Cargador 5 V/2 A (si no hay) | PcComponentes https://www.pccomponentes.com/aisens-a110-0853-cargador-usb-10w-alta-eficiencia-5v-2a-blanco | 4,53 € | envío por confirmar |
 | Analizador lógico USB 8CH/24 MHz (sigrok fx2lafw) | Satkit ES https://satkit.com/analizador-logico-24mhz-8-canales-compatible-saleae | 10,90 € | envío en checkout; clon FX2, compatibilidad muy probable no declarada |
 

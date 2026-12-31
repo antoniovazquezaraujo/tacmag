@@ -8,7 +8,7 @@
 
 ## Concepto
 
-Red de píxeles LED táctiles de **2×2 cm** que se unen magnéticamente
+Red de píxeles LED táctiles de **25 × 25 × 10 mm** que se unen magnéticamente
 en cualquier forma y forman un ordenador tangible programable. Cada
 píxel es luz RGB tras difusor + superficie táctil capacitiva + nodo
 de red. Debe tener sentido desde **un solo píxel** (lamparita /
@@ -49,8 +49,8 @@ avisador.
 ## Módulos (externos, no ocupan celda de pantalla)
 
 - **Batería**: solo-batería, desmontable, varias a la vez repartidas
-  por el perímetro. Formato de trabajo **2×1** (celda 802040,
-  ~650 mAh); 1×1 mínimo; barra 1×9 solo accesorio. USB-C de carga en
+  por el perímetro. Formato de trabajo **2×1** (50 × 25 × 10 mm, encaje de la celda 802040
+  y capacidad de ~650 mAh por confirmar); 1×1 mínimo; barra 1×9 solo accesorio. USB-C de carga en
   borde que no acopla. Pulsación larga: apaga/enciende **el sistema**
   conectado; retirar o agotar una no apaga el resto.
 - **Radio**: módulo opcional Bluetooth/Wi-Fi; no integrada en píxeles
@@ -63,7 +63,7 @@ avisador.
   (nivel/ritmo), sin grabar ni transmitir audio.
 - **Presencia**: solo idea futura anotada en [modulos.md](modulos.md);
   no implementada (ni API, ni app, ni módulo).
-- **[Pasarela USB-C reversible](usb.md)** de 20 × 20 × 8 mm con tres
+- **[Pasarela USB-C reversible](usb.md)** de 25 × 25 × 10 mm con tres
   bordes magnéticos. El cuarto aloja el USB-C para energía y aplicaciones.
 
 ## Energía
@@ -85,19 +85,21 @@ avisador.
 
 - Primera versión **rígida sin giro**; bisagra 90° después, uso
   especial. Orientación fija: norte/oeste macho, este/sur hembra.
-- **Grosor común 8,0 mm para maestro y esclavos**: plancha plana.
+- **Paso de 25 mm y grosor común de 10 mm** para maestro, esclavos
+  y módulos compatibles. Una pieza de N × M ocupa 25N × 25M mm.
+  Solo el maestro lleva la «L» grabada. La unión exige el mismo formato.
 - Contactos por borde **`+ GND D GND +`**, pogo con compresión
   nominal 0,35 mm.
 - Imanes solo en bordes macho: bloque 4×3×3 mm **escalonados en z**
-  por orientación. Desde la base, centros a 2,25 mm en oeste/este y
-  5,75 mm en norte/sur. Las hembras llevan acero a juego y los
-  contactos están a 4,00 mm. Fuerza estimada 6,5–7,9 N/interfaz, sin medir.
-- El difusor de 1 mm lleva dos rebajes inferiores de 0,40 mm sobre
-  los imanes norte. Quedan 0,15 mm de holgura nominal y 0,60 mm de espesor.
+  por orientación. Desde la base, centros a 3 mm en oeste/este y
+  7 mm en norte/sur. Las hembras llevan acero a juego y los
+  contactos están a 5 mm. Fuerza y par de extracción pendientes de medir.
+- Difusor opal plano de 20 × 20 × 1 mm. Cámara de 3,15 mm hasta
+  el plano del electrodo. Segunda capa opcional en estudio.
 - **Extracción vertical** de un píxel central: lengüeta/ranura a toda
   la altura y **huecos hembra** con detente (contacto solo asentado).
 - El [CAD vigente](../../cad/README.md) incluye `esclavo.scad`,
-  `maestro.scad`, `usb.scad` y `extraccion.scad`. Detalle en
+  `maestro.scad`, `usb.scad`, `modulo.scad` y `extraccion.scad`. Detalle en
   [peso-y-mecanica.md](peso-y-mecanica.md).
 - El maestro tiene cuatro bordes magnéticos. El cable sale por el módulo
   USB-C del perímetro.
@@ -138,7 +140,8 @@ en el navegador, modo libre). Ejemplos:
 
 ## Abierto (no decidido)
 
-Validación eléctrica de la pasarela USB-C · celda exacta de
+[Óptica y posible batería local del maestro aislado](peso-y-mecanica.md#modelo-vigente) ·
+validación eléctrica de la pasarela USB-C · celda exacta de
 batería y CAD 2×1 · radio Bluetooth/Wi-Fi/ambas ·
 reloj de pared (`tacmag.time()`) y entropía en el binding C ·
 agarre para extracción central · bisagra bidireccional · velocidad

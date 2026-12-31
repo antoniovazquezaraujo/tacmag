@@ -3,7 +3,7 @@
 # Microcontroladores para maestro y esclavo
 
 Objetivo: elegir chips que quepan en una pieza inicial de aproximadamente
-2×2 cm, con LED RGB, electrodo capacitivo, imanes y contactos laterales.
+25 × 25 mm, con LED RGB, electrodo capacitivo, imanes y contactos laterales.
 
 ## Requisitos
 
@@ -66,7 +66,7 @@ grandes y feas, de tres a cinco piezas, para validar:
 5. Toque capacitivo a través de la carcasa/difusor.
 6. Brillo, consumo y autonomía con una o varias baterías externas; botón táctil de pulsación larga y carga USB-C de cada batería.
 7. Flexión/folding sin perder contacto ni reiniciar píxeles.
-8. Tamaño real cómodo para dedo: confirmar 2×2 cm.
+8. Tamaño real cómodo para dedo: confirmar 25 × 25 mm.
 
 ## Decisión pendiente
 
@@ -188,7 +188,7 @@ IVA/envío y sujetos a stock. «Volumen» = carrete o tramo alto publicado.
 6. Herramientas WCH (WCH-LinkE, MounRiver/gcc RISC-V) en el flujo de
    trabajo; disponibilidad UE/LCSC y JLCPCB de CH32V203C8T6 y RP2354A
    (stepping A4 en RP2350/RP2354).
-7. Encapsulado y altura en 2×2 cm con LED, electrodo, imanes y
+7. Encapsulado y altura en 25 × 25 mm con LED, electrodo, imanes y
    contactos; LQFP-48/QFN-60 caben, pero hay que rutear la PCB.
 
 ### Fuentes (consultadas 2026-12-29)
@@ -219,7 +219,7 @@ encapsulado. Todos los de abajo son sin radio.
 Requisitos aplicados: táctil capacitivo por hardware, RAM suficiente
 para el sandbox Lua actual (límite de 192 KB por aplicación, así que
 256 KB es el suelo práctico), flash para firmware + catálogo, USB
-device, cuatro vecinos serie y encapsulado que quepa en 2×2 cm.
+device, cuatro vecinos serie y encapsulado que quepa en 25 × 25 mm.
 Precios orientativos consultados el 2026-12-31, sin IVA/envío.
 
 | Chip | Táctil | RAM / flash | USB / serie vecinos | Encapsulado | Precio | Veredicto |
@@ -232,7 +232,7 @@ Precios orientativos consultados el 2026-12-31, sin IVA/envío.
 | CH32V307WCU6 (WCH) | TouchKey 16 canales | 64 KB, hasta 128 KB cambiando flash / 256 KB | USB HS+FS; 8 USART | QFN-68 8×8 | ~3,2 $ | Misma familia que el esclavo y barato, pero 128 KB no deja sitio al sandbox de 192 KB: Lua recortado |
 | Renesas RA4M2 | CTSU 4–12 canales según encapsulado | 128 KB / 256–512 KB | USB FS; 6 SCI/UART | LQFP/QFN-48 7×7 | ~2,2 $/1.000; ~4,4 € unidad | Barato y pequeño, mismo problema: 128 KB RAM |
 | Microchip PIC32MZ EF | CTMU (medida de tiempo de carga, no controlador táctil dedicado) | 512 KB / 2 MB | USB HS; UART múltiples | TQFP-64 10×10 | ~16–20 $ | Cumple en papel; caro, MIPS y tacto menos directo |
-| NXP MCX N947 | TSI | 512 KB / 2 MB | USB FS+HS; LPUART múltiples | HLQFP-100 / VFBGA-184 | ~15 $ orden de magnitud | Sin encapsulado pequeño útil para 2×2 cm |
+| NXP MCX N947 | TSI | 512 KB / 2 MB | USB FS+HS; LPUART múltiples | HLQFP-100 / VFBGA-184 | ~15 $ orden de magnitud | Sin encapsulado pequeño útil para 25 × 25 mm |
 
 ### Comparación con lo actual
 
