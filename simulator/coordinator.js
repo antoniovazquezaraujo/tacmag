@@ -18,7 +18,7 @@
     // Módulos de capacidad (batería/sonido/radio): no ocupan celda
     // de pantalla; se anuncian aparte (docs/actual/modulos.md).
     let modules = (opts.modules || []).map((mod) => ({ ...mod }));
-    let power = { level: null, charging: true, ...(opts.power || {}) };
+    let power = { level: null, charging: false, ...(opts.power || {}) };
     const handlers = { touch: [], release: [], longTouch: [], shape: [], neighbor: [], capability: [] };
     const LONG_TOUCH_MS = 600; // mismo umbral que el binding C
     // Señal de vida del dedo, como en el maestro real: el esclavo
@@ -75,12 +75,11 @@
       on_capability(fn) { handlers.capability.push(fn); },
       power: {
         level() { return power.level; },
-        charging() { return Boolean(power.charging); },
+        charging() { return Boolean(power.charging) || modules.some((m) => m.type === 'usb'); },
         sources() {
           const sources = modules
-            .filter((mod) => mod.type === 'bateria')
-            .map((mod) => ({ type: 'bateria', id: mod.id, level: mod.level ?? null }));
-          if (power.charging) sources.unshift({ type: 'usb', level: null });
+            .filter((mod) => mod.type === 'bateria' || mod.type === 'usb')
+            .map((mod) => ({ type: mod.type, id: mod.id, level: mod.level ?? null }));
           return sources;
         }
       },

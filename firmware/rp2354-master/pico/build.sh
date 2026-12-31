@@ -11,5 +11,6 @@ fi
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "$@"
 cmake --build build -j"$(nproc 2>/dev/null || echo 4)"
 echo
-ls -lh build/tacmag_master.uf2 build/tacmag_master.elf
+ls -lh build/tacmag_master.bin build/tacmag_master.elf
+if [ -f build/tacmag_master.uf2 ]; then ls -lh build/tacmag_master.uf2; fi
 arm-none-eabi-size build/tacmag_master.elf || true

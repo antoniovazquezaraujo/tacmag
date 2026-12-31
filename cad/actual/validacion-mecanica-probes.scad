@@ -6,10 +6,12 @@
 //       cad/actual/validacion-mecanica-probes.scad
 // El volumen del STL resultante se calcula con cad/actual/analisis_mecanica.py.
 include <comun.scad>
+include <acople-usb.scad>
 
 probe = "pixel-rigido";
 function suffix(s, n) = [for (i = [len(s)-n : len(s)-1]) s[i]];
-kind = len(probe) >= 7 && suffix(probe, 7) == suffix("maestro", 7)
+kind = suffix(probe, 3) == ["u","s","b"] ? "usb" :
+    len(probe) >= 7 && suffix(probe, 7) == suffix("maestro", 7)
     ? "maestro" : "esclavo";
 
 if (probe == "pixel-rigido") rigid_pixel();
@@ -113,19 +115,55 @@ else if (probe == "difusor") detail_diffuser();
 else if (probe == "lengueta") rigid_tongue(full = true);
 else if (probe == str("componentes-", kind)) detail_components(kind, report = true);
 else if (probe == str("inter-detalle-optica-mecanica-", kind))
-    intersection() { detail_optics(); detail_mechanics(kind); }
+    intersection() { detail_cover(kind); detail_mechanics(kind); }
 else if (probe == str("inter-detalle-optica-electronica-", kind))
-    intersection() { detail_optics(); electronics(); }
+    intersection() { detail_cover(kind); electronics(); }
 else if (probe == str("inter-detalle-electronica-carcasa-", kind))
     intersection() {
-        union() { electronics(); detail_optics(); }
+        union() { electronics(); detail_cover(kind); }
         detail_shell(kind);
     }
 else if (probe == str("inter-detalle-mecanica-carcasa-", kind))
     intersection() { detail_mechanics(kind); detail_shell(kind); }
 else if (probe == str("inter-detalle-electronica-mecanica-", kind))
     intersection() { electronics(); detail_mechanics(kind); }
-else assert(false, str("probe desconocida: ", probe));
+else if (probe == "usb-shell") detail_shell("usb");
+else if (probe == "usb-metal") detail_mechanics("usb");
+else if (probe == "usb-board") detail_pcb("usb");
+else if (probe == "usb-parts") detail_components("usb");
+else if (probe == "usb-plug") translate([0,20,0]) usb_plug();
+else if (probe == "pasivos-a") detail_components("esclavo", group="A");
+else if (probe == "pasivos-b") detail_components("esclavo", group="B");
+else if (probe == "inter-usb-perimetro") {
+    // La caja incluye los nueve cuerpos y salientes de la malla.
+    intersection() {
+        translate([0,0,pixel_h/2])
+            cube([3*pixel_size+4,3*pixel_size+4,pixel_h],center=true);
+        union() for (i=[0:3]) usb_place(i,2*pixel_size)
+            hull() { usb_plug(); usb_plug(15); }
+    }
+}
+else if (probe == "inter-usb-placa")
+    intersection() { detail_pcb("usb"); detail_components("usb"); }
+else if (probe == "inter-usb-clavija")
+    intersection() { detail_pixel("usb"); usb_plug(); }
+else if (probe == "inter-maestro-centro")
+    intersection() {
+        detail_pixel("maestro");
+        union() for (v=usb_vectors) translate(pixel_size*v) detail_pixel("esclavo");
+    }
+else if (probe == "usb-norte" || probe == "usb-este" ||
+         probe == "usb-sur" || probe == "usb-oeste") {
+    for (i=[0:3]) if (probe == str("usb-",usb_sides[i]))
+        intersection() {
+            detail_pixel("maestro");
+            usb_place(i) union() {
+                detail_pixel("usb");
+                // Envolvente exterior del cable durante toda la retirada.
+                hull() { usb_plug(); usb_plug(15); }
+            }
+        }
+} else assert(false, str("probe desconocida: ", probe));
 
 module electronics() {
     detail_pcb(kind);

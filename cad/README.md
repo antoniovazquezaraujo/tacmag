@@ -6,7 +6,8 @@ Para explorar la unión de dos píxeles y la extracción central, abre el
 ## Actual — un archivo por pieza vigente
 
 - **[actual/esclavo.scad](actual/esclavo.scad)** — píxel esclavo, detalle completo 8,0 mm (`variant`: detalle/explotada).
-- **[actual/maestro.scad](actual/maestro.scad)** — píxel maestro, detalle completo 8,0 mm, USB-C al sur.
+- **[actual/maestro.scad](actual/maestro.scad)** — píxel maestro, detalle completo 8,0 mm, cuatro bordes de acople.
+- **[actual/usb.scad](actual/usb.scad)** — pasarela reversible. Elige `variant="cuatro"` o `"malla"` y ajusta `lado` y `retirada`. [Orientación y cotas](../docs/actual/usb.md).
 - **[actual/extraccion.scad](actual/extraccion.scad)** — pareja rígida extraíble con huecos y 3×3 con centro levantado.
 - **[actual/comun.scad](actual/comun.scad)** — parámetros y módulos compartidos; no se abre solo.
 - Sondas y análisis en `actual/validacion-mecanica-probes.scad` y `actual/analisis_mecanica.py`.
@@ -22,9 +23,9 @@ y las puntas sobresalen del cuerpo. El origen vertical es la cara inferior.
 | Acero este | 2,25 | 0,65–3,85 |
 | Contactos | 4,00 | Punta Ø 0,70 |
 | Imán norte | 5,75 | 4,25–7,25 |
-| Acero sur del esclavo | 5,75 | 4,15–7,35 |
+| Acero sur de ambos píxeles | 5,75 | 4,15–7,35 |
 
-El maestro actual tiene USB-C al sur. Los dos rebajes de la cara inferior
+Solo la pasarela reserva el sur para el USB-C. Los dos rebajes de la cara inferior
 del difusor dejan 0,15 de holgura vertical sobre los imanes del norte y
 0,60 de material. En la raíz de la lengüeta, dos chaflanes de 0,15 × 0,15
 evitan que sus extremos compartan una arista con los imanes. La anchura
@@ -40,15 +41,14 @@ python3 3d/actualizar_cotas.py --check
 node --test 3d/tests/*.test.js
 ```
 
-El análisis mide intersecciones en los dos modelos, acople y extracción.
+El análisis mide intersecciones en los tres modelos, acople y extracción.
 Los controles positivos comprueban que se detectan los choques al quitar
 los rebajes y al levantar el píxel sin retraer el pin. El contacto entre
 caras tiene volumen cero. Los errores de OpenSCAD interrumpen la prueba.
 
-Las cajas de los componentes siguen teniendo **5 solapes en el esclavo y 10
-en el maestro**. A1–A4 son los 1206 y B1–B4 los 0805, en el orden del SCAD.
-El análisis los enumera y falla ante cualquier pareja nueva o aumento de
-volumen. Con `--strict` falla ante cualquier solape, incluidos los conocidos.
+El análisis falla ante cualquier intersección de las cajas de componentes.
+Los tres modelos pasan con las posiciones nominales. Se comprueba también
+el barrido del cable frente al perímetro de la malla y al maestro aislado.
 No se comprueban pistas, soldaduras ni tolerancias reales.
 
 `sh cad/actual/render-validacion.sh` ejecuta el análisis y guarda un informe

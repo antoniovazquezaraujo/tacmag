@@ -51,7 +51,7 @@ function startCoordinator(appId) {
     'temporizador', 'dado', 'semaforo', 'dibujo', 'simon', 'mezclador', 'metronomo', 'ambiente', 'invaders'];
   if (!COORDINATED.includes(appId)) return false;
   const pixels = coordinatedPixels();
-  if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
+  if (!pixels.some((p) => p.type === 'maestro')) return false;
   coordinator = createCoordinator({
     pixels,
     modules: coordinatedModules(),
@@ -138,10 +138,10 @@ function applyTool(x, y) {
   } else if (!mesh.nodeAt(x, y)) {
     const node = mesh.addPixel(x, y, tool);
     if (node) {
-      // Un maestro/USB nuevo recibe la aplicación actual y la propaga.
+      // Un maestro nuevo recibe la aplicación actual y la propaga.
       // Un esclavo solo la aprende si está conectado a una componente
-      // alimentada; aislado o sin maestro/USB permanece apagado.
-      if (node.type === 'maestro' || node.type === 'usb') {
+      // alimentada; aislado o sin maestro permanece apagado.
+      if (['maestro', 'usb', 'bateria'].includes(node.type)) {
         mesh.loadApp(currentApp, document.getElementById('texto').value || 'HOLA');
       }
     }
@@ -167,8 +167,8 @@ window.addEventListener('pointerup', () => { painting = false; releaseTouched();
 const HELP = {
   tocar: 'Pulsa un píxel para tocarlo. En el intermitente lo enciende o apaga; en la onda el toque se propaga; en tres en raya coloca X u O por turnos; en un píxel, cada toque cambia de modo.',
   esclavo: 'Pulsa o arrastra sobre celdas vacías para añadir píxeles esclavos durante la ejecución.',
-  maestro: 'Añade un píxel maestro alimentado por USB: ejecuta la aplicación Lua. Sin USB necesitaría módulos batería.',
-  usb: 'Añade un píxel alimentado por USB. También sirve como puerta de entrada de la aplicación.',
+  maestro: 'El maestro ejecuta Lua. Conecta un módulo USB o una batería para alimentarlo.',
+  usb: 'Añade una pasarela USB-C al borde. Alimenta la malla y comunica el PC con el maestro.',
   bateria: 'Añade un módulo batería: alimenta la malla sin ocupar celda de pantalla. Pueden ponerse varias.',
   sonido: 'Añade un módulo sonido: capacidad anunciada al maestro, no ocupa celda de pantalla.',
   radio: 'Añade un módulo radio Bluetooth/Wi-Fi opcional: no ocupa celda de pantalla.',
@@ -190,12 +190,13 @@ function sceneSimon() {
       mesh.addPixel(x, y, x === 8 && y === 3 ? 'maestro' : 'esclavo');
     }
   }
+  mesh.addPixel(7, 3, 'usb');
   selected = { x: 8, y: 3 };
 }
 
 function simonMeshIsSuitable() {
   const pixels = mesh.screenPixels();
-  if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
+  if (!pixels.some((p) => p.type === 'maestro')) return false;
   if (pixels.length < 4) return false;
   const xs = pixels.map((p) => p.x);
   const ys = pixels.map((p) => p.y);
@@ -216,12 +217,13 @@ function sceneMezclador() {
       mesh.addPixel(x, y, x === 9 && y === 4 ? 'maestro' : 'esclavo');
     }
   }
+  mesh.addPixel(7, 4, 'usb');
   selected = { x: 9, y: 4 };
 }
 
 function mezcladorMeshIsSuitable() {
   const pixels = mesh.screenPixels();
-  if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
+  if (!pixels.some((p) => p.type === 'maestro')) return false;
   const xs = pixels.map((p) => p.x); const ys = pixels.map((p) => p.y);
   return pixels.length === 9
     && Math.max(...xs) - Math.min(...xs) === 2
@@ -235,6 +237,7 @@ function sceneAmbiente() {
       mesh.addPixel(x, y, x === 9 && y === 4 ? 'maestro' : 'esclavo');
     }
   }
+  mesh.addPixel(6, 4, 'usb');
   selected = { x: 9, y: 4 };
 }
 
@@ -247,12 +250,13 @@ function sceneInvaders() {
       mesh.addPixel(x, y, x === 9 && y === 6 ? 'maestro' : 'esclavo');
     }
   }
+  mesh.addPixel(7, 4, 'usb');
   selected = { x: 9, y: 6 };
 }
 
 function invadersMeshIsSuitable() {
   const pixels = mesh.screenPixels();
-  if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
+  if (!pixels.some((p) => p.type === 'maestro')) return false;
   const xs = pixels.map((p) => p.x); const ys = pixels.map((p) => p.y);
   return pixels.length === 12
     && Math.max(...xs) - Math.min(...xs) === 2
@@ -267,7 +271,7 @@ function setApp(appId) {
   if (appId === 'mezclador' && !mezcladorMeshIsSuitable()) sceneMezclador();
   if (appId === 'invaders' && !invadersMeshIsSuitable()) sceneInvaders();
   if (appId === 'ambiente' &&
-      !mesh.screenPixels().some((p) => p.type === 'maestro' || p.type === 'usb')) {
+      !mesh.screenPixels().some((p) => p.type === 'maestro')) {
     sceneAmbiente();
   }
   currentApp = appId;
@@ -279,8 +283,8 @@ function setApp(appId) {
   li.textContent = entryPoints
     ? (coordinated
       ? `Aplicación «${appId}» ejecutada por el maestro/coordinador; los píxeles reciben órdenes de luz.`
-      : `Aplicación «${appId}» entregada a ${entryPoints} píxel(es) maestro/USB; se propaga por vecinos.`)
-    : `Aplicación «${appId}» no entregada: no hay ningún maestro/USB que alimente la malla.`;
+      : `Aplicación «${appId}» entregada a ${entryPoints} píxel(es) maestro; se propaga por vecinos.`)
+    : `Aplicación «${appId}» no entregada: no hay ningún maestro alimentado.`;
   logEl.appendChild(li);
   if (appId === 'mezclador') {
     helpEl.textContent = 'Mezclador: arrastra desde el centro (marcado en blanco) a la izquierda +rojo, a la derecha +azul, arriba +verde, abajo −luminosidad. El movimiento contrario disminuye; de abajo al centro sube la luminosidad.';
@@ -321,6 +325,7 @@ function sceneIntermitente() {
   mesh.addPixel(8, 4, 'maestro');
   mesh.addPixel(9, 4, 'esclavo');
   mesh.addPixel(10, 4, 'esclavo');
+  mesh.addPixel(7, 4, 'usb');
   selected = { x: 9, y: 4 };
   setApp('intermitente');
 }
@@ -332,6 +337,7 @@ function sceneOnda() {
       mesh.addPixel(x, y, x === 9 && y === 4 ? 'maestro' : 'esclavo');
     }
   }
+  mesh.addPixel(6, 4, 'usb');
   selected = { x: 9, y: 4 };
   setApp('onda');
 }
@@ -340,9 +346,10 @@ function sceneLetras() {
   clearMesh();
   for (let y = 2; y < 7; y += 1) {
     for (let x = 2; x < 18; x += 1) {
-      mesh.addPixel(x, y, x === 2 && y === 2 ? 'maestro' : (x === 17 && y === 6 ? 'usb' : 'esclavo'));
+      mesh.addPixel(x, y, x === 2 && y === 2 ? 'maestro' : 'esclavo');
     }
   }
+  mesh.addPixel(1, 4, 'usb');
   selected = { x: 2, y: 2 };
   setApp('letras');
 }
@@ -354,6 +361,7 @@ function sceneTresEnRaya() {
       mesh.addPixel(x, y, x === 9 && y === 4 ? 'maestro' : 'esclavo');
     }
   }
+  mesh.addPixel(7, 4, 'usb');
   selected = { x: 9, y: 4 };
   setApp('tres-en-raya');
 }
@@ -361,6 +369,7 @@ function sceneTresEnRaya() {
 function sceneUnPixel() {
   clearMesh();
   mesh.addPixel(9, 4, 'maestro');
+  mesh.addPixel(8, 4, 'usb');
   selected = { x: 9, y: 4 };
   setApp('un-pixel');
 }

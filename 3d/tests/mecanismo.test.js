@@ -68,9 +68,9 @@ test('extracción y acople muestran la compresión y el estado del contacto', ()
   assert.match(find('#cut').innerHTML, /0,35 mm/);
 });
 
-test('en las cuatro escenas solo la perspectiva amplía el borde cercano', () => {
+test('en las cinco escenas solo la perspectiva amplía el borde cercano', () => {
   const { find, read } = viewer();
-  assert.equal(find('nav').children.length, 4);
+  assert.equal(find('nav').children.length, 5);
   // Dos bordes de 20 mm paralelos a la pantalla a distintas profundidades.
   const width = read(`depth => {
     const [left, right] = [-10, 10].map(x =>
@@ -116,4 +116,22 @@ test('las mallas, las cotas del corte y las alturas de los imanes coinciden', ()
   }
   find('nav').children[0].onclick();
   assert.doesNotMatch(find('#cut').innerHTML, /Norte/);
+});
+
+test('USB-C reversible en los cuatro bordes y en el perímetro 3×3', () => {
+  const { find, read } = viewer();
+  find('nav').children[4].onclick();
+  assert.equal(find('#edges').children.length, 4);
+  for (const full of [true, false]) {
+    find('#usbGrid').checked = full;
+    find('#usbGrid').onchange();
+    find('#edges').children.forEach((button, side) => {
+      button.onclick();
+      assert.equal(read('usbSide'), side);
+      assert.match(find('#orientation').textContent, side === 0 ? /abajo.*este/ : /arriba.*sur/);
+      find('#usbOpen').checked = !find('#usbOpen').checked;
+      find('#usbOpen').onchange();
+      assert.ok(read('data.usb_plug.length') > 0);
+    });
+  }
 });

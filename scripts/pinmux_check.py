@@ -111,6 +111,7 @@ CH32_FUNCTIONS = {
         (f"ADC_IN{ch}", {"ADC": pin})
         for pin, ch in sorted(CH32_ADC.items(), key=lambda kv: kv[1])
     ],
+    "USBFS": [("pasarela CDC", {"D-": "PB6", "D+": "PB7"})],
     "USB": [("dedicado", {"D-": "PA11", "D+": "PA12"})],
     "debug": [("dedicado", {"SWDIO": "PA13", "SWCLK": "PA14"})],
 }
@@ -136,7 +137,7 @@ RP_BOARD_WARN = {
 RP_PIO_PINS = set(RP_PACKAGE)
 
 
-def parse_slave(path=SLAVE_CFG):
+def parse_slave(path=SLAVE_CFG, gateway=False):
     """Extrae la asignación de board_config.h (cadenas TACMAG_PIN_*)."""
     text = path.read_text()
     defines = dict(re.findall(r'#define\s+(TACMAG_PIN_\w+)\s+"([^"]*)"', text))
@@ -152,7 +153,7 @@ def parse_slave(path=SLAVE_CFG):
     n, e, s, w = (pins(f"TACMAG_PIN_NEIGHBOR_{d}", 2)
                   for d in ("NORTH", "EAST", "SOUTH", "WEST"))
     usb, dbg = pins("TACMAG_PIN_USB", 2), pins("TACMAG_PIN_DEBUG", 2)
-    return {
+    result = {
         "vecino norte (USART1)": {"TX": n[0], "RX": n[1]},
         "vecino este (USART2)": {"TX": e[0], "RX": e[1]},
         "vecino sur (USART3)": {"TX": s[0], "RX": s[1]},
@@ -163,6 +164,12 @@ def parse_slave(path=SLAVE_CFG):
         "USB": {"D-": usb[0], "D+": usb[1]},
         "debug": {"SWDIO": dbg[0], "SWCLK": dbg[1]},
     }
+    if gateway:
+        for name in ("vecino sur (USART3)", "tacto (TouchKey)", "LED (WS2812B)", "USB"):
+            del result[name]
+        dm, dp = pins("TACMAG_PIN_GATEWAY_USBFS", 2)
+        result["USBFS"] = {"D-": dm, "D+": dp}
+    return result
 
 
 def parse_master(path=MASTER_CFG):
@@ -370,7 +377,15 @@ def main():
                     help="inyecta un conflicto concreto (debe salir con error)")
     args = ap.parse_args()
     slave, master = parse_slave(), parse_master()
+    gateway = parse_slave(gateway=True)
+    gateway_errors = check_slave(gateway)[0]
+    if gateway_errors:
+        print("Pasarela USBFS", gateway_errors)
+        return 1
+    print("Pasarela USBFS OK", gateway["USBFS"])
     cases = injections(slave, master)
+    gateway["vecino norte (USART1)"] = {"TX": "PB6", "RX": "PB7"}
+    cases["usbfs"] = (gateway, master)
 
     if args.self_test:
         base = run(slave, master, verbose=False)

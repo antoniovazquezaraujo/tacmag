@@ -20,7 +20,7 @@ cat cad/actual/render/analisis-mecanica.txt
 if ! command -v xvfb-run >/dev/null; then
     echo "Sin xvfb-run, se omiten los PNG. Se mantienen los STL y el análisis."
 fi
-for v in esclavo maestro extraccion; do
+for v in esclavo maestro extraccion usb; do
     $SCAD -o "cad/actual/render/tacmag-$v.stl" "cad/actual/$v.scad"
     if command -v xvfb-run >/dev/null; then
         xvfb-run -a -s "-screen 0 1600x1200x24" env LIBGL_ALWAYS_SOFTWARE=1 \

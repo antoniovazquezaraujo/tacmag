@@ -74,7 +74,7 @@ static void ext_tick(void *ctx)
 {
     tacmag_lua_host_t *host = (tacmag_lua_host_t *)ctx;
     tacmag_master_tick(&host->master);
-    if (host->app)
+    if (host->app && tacmag_master_is_coordinator(&host->master))
         tacmag_lua_app_tick(host->app, host->sim.now_ms);
 }
 
@@ -113,8 +113,8 @@ bool tacmag_lua_host_add_master(tacmag_lua_host_t *host,
     hal.now_ms = host_now;
     hal.local_light = host_local_light;
     hal.log = host_log;
+    hal.bench_power = true;
     tacmag_master_init(&host->master, &hal, id);
-    tacmag_master_set_usb_powered(&host->master, true);
     tacmag_sim_set_external_master(&host->sim, id, host, ext_rx, ext_tick);
     return true;
 }

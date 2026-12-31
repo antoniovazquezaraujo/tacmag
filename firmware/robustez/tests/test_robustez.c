@@ -195,6 +195,77 @@ static void print_frame_sizes(void)
     }
 }
 
+/* Sin camino alternativo: ambos sentidos deben atravesar al secundario.
+ * El esclavo solo ve al secundario al oeste y no anuncia esa arista. */
+static void test_master_relay(void)
+{
+    const uint32_t mid = MASTER_ID + 1u, end = slave_id(2, 0);
+    rsim_node_t *winner, *relay;
+    const tacmag_master_node_t *pixel;
+
+    rsim_init(&sim, 12345);
+    rsim_add_master(&sim, 0, 0, MASTER_ID);
+    rsim_add_master(&sim, 1, 0, mid);
+    rsim_add_slave(&sim, 2, 0, end);
+    winner = rsim_find(&sim, MASTER_ID);
+    relay = rsim_find(&sim, mid);
+    rsim_step_ms(&sim, 5000);
+    CHECK(tacmag_master_is_coordinator(&winner->master));
+    CHECK(!tacmag_master_is_coordinator(&relay->master));
+    CHECK(all_coordinated(MASTER_ID));
+    CHECK(shape_count(MASTER_ID) == 3);
+    pixel = tacmag_master_find(&winner->master, end);
+    CHECK(pixel && pixel->has_coord && pixel->x == 2 && pixel->y == 0);
+
+    CHECK(rsim_master_light(&sim, MASTER_ID, mid, 12, 34, 56, 80));
+    rsim_step_ms(&sim, 500);
+    CHECK(relay->light_type == TACMAG_MSG_LIGHT && relay->light_len == 4 &&
+          !memcmp(relay->light_payload, (uint8_t[]){12, 34, 56, 80}, 4));
+    CHECK(rsim_master_light(&sim, MASTER_ID, end, 255, 0, 0, 96));
+    CHECK(wait_led(end, 96, 0, 0, 2000) >= 0);
+    CHECK(relay->light_type == TACMAG_MSG_LIGHT && relay->light_payload[0] == 12);
+    CHECK(!rsim_master_off(&sim, mid, end));
+    CHECK(rsim_master_off(&sim, MASTER_ID, mid));
+    rsim_step_ms(&sim, 500);
+    CHECK(relay->light_type == TACMAG_MSG_OFF && relay->light_len == 0);
+
+    rsim_touch(&sim, end, true);
+    rsim_step_ms(&sim, 700);
+    CHECK(winner->touches == 1 && winner->last_touch_src == end &&
+          winner->last_touch_pressed);
+    rsim_touch(&sim, end, false);
+    rsim_step_ms(&sim, 500);
+    CHECK(winner->touches == 2 && !winner->last_touch_pressed);
+    tacmag_master_local_touch(&relay->master, true, 0);
+    rsim_step_ms(&sim, 900);
+    CHECK(winner->touches == 3 && winner->last_touch_src == mid &&
+          winner->last_touch_pressed);
+    pixel = tacmag_master_find(&winner->master, mid);
+    CHECK(pixel && pixel->touch_pressed && pixel->last_touch_held_ms >= 600);
+    tacmag_master_local_touch(&relay->master, false, 900);
+    rsim_step_ms(&sim, 500);
+    CHECK(winner->touches == 4 && !winner->last_touch_pressed &&
+          winner->last_touch_src == mid && winner->last_touch_held_ms == 900);
+    CHECK(relay->touches == 0);
+
+    /* Una esquina más exige consumir el salto este antes de girar al sur. */
+    rsim_add_slave(&sim, 2, 1, slave_id(2, 1));
+    CHECK(wait_discovery(MASTER_ID, 4, 8000) >= 0);
+    CHECK(rsim_master_light(&sim, MASTER_ID, slave_id(2, 1), 0, 255, 0, 96));
+    CHECK(wait_led(slave_id(2, 1), 0, 96, 0, 2000) >= 0);
+    rsim_remove(&sim, end);
+    rsim_step_ms(&sim, 6000);
+    CHECK(shape_count(MASTER_ID) == 2);
+    rsim_remove(&sim, MASTER_ID);
+    rsim_step_ms(&sim, 6000);
+    CHECK(tacmag_master_is_coordinator(&relay->master));
+    tacmag_master_local_touch(&relay->master, true, 0);
+    CHECK(relay->touches == 1 && relay->last_touch_src == mid);
+    CHECK(rsim_master_light(&sim, mid, mid, 1, 2, 3, 80));
+    CHECK(relay->light_type == TACMAG_MSG_LIGHT && relay->light_payload[0] == 1);
+    rsim_free(&sim);
+}
+
 int main(void)
 {
     uint32_t far;
@@ -901,6 +972,7 @@ int main(void)
         rsim_free(&sim);
     }
 
+    test_master_relay();
     printf("%d checks, %d fallos\n", checks, failures);
     return failures ? 1 : 0;
 }

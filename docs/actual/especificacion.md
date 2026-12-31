@@ -63,9 +63,8 @@ avisador.
   (nivel/ritmo), sin grabar ni transmitir audio.
 - **Presencia**: solo idea futura anotada en [modulos.md](modulos.md);
   no implementada (ni API, ni app, ni módulo).
-- **Clip USB de borde**: inyector mínimo (no 2×2) para alimentar
-  paneles grandes/largos desde una regleta; varios repartidos,
-  ~1 A por clip. Detalle: [modulos.md](modulos.md).
+- **[Pasarela USB-C reversible](usb.md)** de 20 × 20 × 8 mm con tres
+  bordes magnéticos. El cuarto aloja el USB-C para energía y aplicaciones.
 
 ## Energía
 
@@ -98,10 +97,10 @@ avisador.
 - **Extracción vertical** de un píxel central: lengüeta/ranura a toda
   la altura y **huecos hembra** con detente (contacto solo asentado).
 - El [CAD vigente](../../cad/README.md) incluye `esclavo.scad`,
-  `maestro.scad` y `extraccion.scad`. Detalle en
+  `maestro.scad`, `usb.scad` y `extraccion.scad`. Detalle en
   [peso-y-mecanica.md](peso-y-mecanica.md).
-- Abierto: el USB-C del maestro solo cabe saliendo por una cara de
-  acople → maestro perimetral con cable o USB a clip/dock de datos.
+- El maestro tiene cuatro bordes magnéticos. El cable sale por el módulo
+  USB-C del perímetro.
 
 ## Protocolo
 
@@ -139,8 +138,8 @@ en el navegador, modo libre). Ejemplos:
 
 ## Abierto (no decidido)
 
-USB del maestro (perímetro vs clip de datos) · celda exacta de
-batería y CAD 2×1 · CAD del clip USB · radio Bluetooth/Wi-Fi/ambas ·
+Validación eléctrica de la pasarela USB-C · celda exacta de
+batería y CAD 2×1 · radio Bluetooth/Wi-Fi/ambas ·
 reloj de pared (`tacmag.time()`) y entropía en el binding C ·
 agarre para extracción central · bisagra bidireccional · velocidad
 de desplazamiento de letras · formato final de instalación de apps.

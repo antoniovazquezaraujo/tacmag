@@ -15,9 +15,9 @@
  *    todos los lados si aún no hay ruta conocida);
  *  - límite global de brillo según fuentes de energía conocidas.
  *
- * Limitaciones v0 heredadas del protocolo: HELLO/HEARTBEAT tienen
- * TTL 1, así que un nodo lejano solo entra en el grafo cuando algún
- * NEIGHBOR/TOUCH/POWER suyo llega reenviado. Ver README.md.
+ * El maestro secundario conserva el catálogo, recibe luz y reenvía
+ * tráfico como un píxel. Solo el ganador ejecuta la aplicación.
+ * Los HELLO de maestro y pasarela se propagan con TTL 128.
  */
 #ifndef TACMAG_MASTER_H
 #define TACMAG_MASTER_H
@@ -85,6 +85,9 @@ typedef struct {
     uint8_t fw_minor;
     uint8_t battery_pct;          /* 255 = desconocido */
     uint16_t rail_mv;
+    uint16_t usb_budget_ma;
+    uint32_t last_announcement_ms;
+    tacmag_side_t announcement_side;
     uint32_t neighbor_id[TACMAG_MASTER_SIDE_COUNT]; /* 0 = ninguno */
     uint32_t last_seen_ms;
     /* Dedo puesto y última señal de vida: el esclavo repite el
@@ -145,6 +148,7 @@ typedef struct {
                           uint32_t node_id);
     void (*on_power)(void *ctx, uint8_t brightness_limit);
     void (*log)(void *ctx, const char *message);
+    bool bench_power; /* alimentación de laboratorio al arrancar */
 } tacmag_master_hal_t;
 
 typedef struct {
@@ -162,6 +166,13 @@ struct tacmag_master {
     tacmag_dedup_t dedup;
     tacmag_master_node_t nodes[TACMAG_MASTER_MAX_NODES];
     uint32_t last_hello_ms;
+    /* Los maestros secundarios conservan el catálogo y relevan al ganador. */
+    uint32_t coordinator_id;
+    uint8_t uplink_mask;
+    uint8_t report_mask;
+    uint32_t last_report_ms, last_refresh_ms;
+    uint8_t touch_boot_epoch;
+    uint32_t touch_since_ms, last_touch_repeat_ms;
     uint32_t direct_id[TACMAG_MASTER_SIDE_COUNT];
     uint32_t direct_last_seen_ms[TACMAG_MASTER_SIDE_COUNT];
     /* Una orden pendiente de ACK de enlace, con reintentos como el
@@ -170,6 +181,7 @@ struct tacmag_master {
      * el ACK salto a salto de los esclavos cubre el resto). */
     bool ack_pending;
     uint16_t ack_seq;
+    uint32_t ack_origin;
     uint8_t ack_side_mask;
     uint8_t ack_retries_left;
     uint32_t ack_deadline_ms;
@@ -178,6 +190,9 @@ struct tacmag_master {
     tacmag_master_order_t order_queue[TACMAG_MASTER_ORDER_QUEUE];
     unsigned order_head, order_tail, order_count;
     uint32_t order_last_dispatch_ms[TACMAG_MASTER_SIDE_COUNT];
+    void *file_ctx;
+    uint8_t (*file_request)(void *, const tacmag_frame_t *, uint32_t, uint8_t *);
+    bool local_supply;
     bool usb_powered;
     uint8_t brightness_limit;     /* límite global vigente 0..255 */
     bool shape_dirty;
@@ -196,9 +211,8 @@ struct tacmag_master {
 
 void tacmag_master_init(tacmag_master_t *master,
                         const tacmag_master_hal_t *hal, uint32_t id);
-/* El maestro funciona por USB/corriente; sin USB necesita baterías
- * en la malla (docs/actual/modulos.md). Esto solo ajusta el límite de
- * brillo y la contabilidad de fuentes, no enciende/apaga la malla. */
+bool tacmag_master_is_coordinator(const tacmag_master_t *master);
+/* Solo para la fuente local del banco. En producto se usan los HELLO. */
 void tacmag_master_set_usb_powered(tacmag_master_t *master, bool powered);
 /* Byte recibido por un lado (ISR/PIO en el chip). */
 void tacmag_master_rx_byte(tacmag_master_t *master, tacmag_side_t side,

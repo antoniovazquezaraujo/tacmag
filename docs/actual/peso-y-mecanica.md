@@ -26,13 +26,10 @@ placa de huecos y 3 tornillos M1,6 avellanados desde abajo).
 ### Qué lleva de más el maestro
 
 En planta, casi nada: RP2354A QFN-60 de 7×7 mm frente a CH32V203
-LQFP-48 de 7×7 mm. De más lleva el **USB-C** (receptáculo
-mid-mount típico 8,94 de ancho × 3,26 de alto × ~7,4 de fondo),
-el **TTP223** de tacto (el RP2354A no trae TouchKey; el CH32 sí),
-cristal y protección ESD del USB. El esclavo lleva en ese hueco
-el supervisor/aislamiento de phantom power. Lo que manda en el
-grosor no es el chip: es el LED de 1,6 mm sobre la PCB de 1,6 mm
-con el MCU debajo, más la cámara de mezcla de luz.
+LQFP-48 de cuerpo 7×7 mm. El maestro reserva espacio para el TTP223
+y el cristal. El [módulo USB-C](usb.md) alberga el receptáculo de
+8,94 × 7,40 × 3,26 mm y la protección ESD. Las menciones a USB-C en
+la tabla de alturas se aplican solo a la pasarela.
 
 Hallazgo de layout: un MCU de 7×7 y el LED 5050 central **no
 caben en planta en la misma cara** de la PCB sin solaparse. El MCU
@@ -57,17 +54,11 @@ ronda 7,4 mm; **8,0 mm** deja tolerancias y mezcla de luz. Frente
 a la maqueta anterior: esclavo 7 → 8 mm, maestro 10 → 8 mm, y la
 plancha apoya plana por las dos caras.
 
-### El problema que destapa el detalle: el USB-C del maestro
+### Cuatro bordes en el maestro
 
-Un receptáculo USB-C solo cabe con el eje horizontal saliendo por
-una cara, y las cuatro caras son bordes de acople. En el modelo
-sale por el sur y **ese borde del maestro no acopla** (sin ranura,
-pads ni acero): el maestro queda obligado a vivir en el perímetro
-sur si se quiere cable, y en el interior solo funciona sin cable
-(baterías/clips). Alternativas a decidir con Antonio: aceptar el
-maestro perimetral, o sacar el USB del maestro y programar/
-alimentar por un clip/dock de datos, dejando el maestro con los
-cuatro bordes de acople como un esclavo más.
+La hembra sur vuelve a tener ranura, pads y acero. La [pasarela
+reversible](usb.md) lleva la salida del cable al perímetro. Puede
+acoplarse directamente al maestro cuando su borde está libre.
 
 ### Verificación con OpenSCAD
 
@@ -79,7 +70,7 @@ la lengüeta se evita con chaflanes de 0,15 × 0,15 mm en planta.
 
 Las [sondas de validación](../../cad/README.md#verificación) comprueban
 la óptica contra la mecánica y la electrónica de los dos píxeles.
-La distribución de componentes sigue pendiente de revisión. Faltan
+Las cajas nominales de componentes quedan separadas. Queda por revisar la PCB real. Faltan
 pruebas físicas de encaje, resistencia y uniformidad de la luz.
 
 ---

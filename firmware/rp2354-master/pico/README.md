@@ -7,13 +7,14 @@ RP2350 con flash en el encapsulado). Enlaza la lógica portable
 (`-DTACMAG_WITH_LUA`), el protocolo `../../common/tacmag_protocol.c`
 y Lua 5.4.7 de `tools/lua/src` (core + base/table/string/math;
 sin `os`/`io`/`debug`/`package`, sin `lua.c`/`luac.c`/`linit.c`).
-Al arrancar corre la app de fábrica IntelliLamp embebida
-(copia de `simulator/lua/intellilamp.lua`).
+El coordinador arranca con IntelliLamp de fábrica si no hay catálogo.
+Para probar aplicaciones persistentes, consulta [la reserva de flash y el
+cliente USB](../../../docs/actual/usb.md) antes de activar `TACMAG_APP_FLASH`.
 
 ## Qué hace el HAL (`main.c` + `tacmag.pio`)
 
 - **Consola USB CDC** (`stdio` por USB, sin UART): log de arranque
-  con id y pines, tacto, USB conectado/desconectado y estadísticas
+  con id y pines, tacto y estadísticas
   cada 10 s. Latido en el LED de la Pico 2 (GP25).
 - **4 enlaces a vecinos** (N=GP2, E=GP3, S=GP4, W=GP5, de
   `../board_config.h`): un hilo semidúplex open-drain por lado,
@@ -40,8 +41,8 @@ Al arrancar corre la app de fábrica IntelliLamp embebida
   en placa. Si no da la talla, TTP223 externo solo en el maestro.
 - **Id de nodo**: hash FNV-1a del `unique_id` de 8 bytes de la
   flash (nunca 0).
-- **USB**: `stdio_usb_connected()` alimenta
-  `tacmag_master_set_usb_powered()` (límite de brillo).
+- La consola USB es de desarrollo. El presupuesto de brillo llega por
+  la malla desde el módulo USB-C o la batería.
 - Lua sin `LUA_32BITS`: los id son u32 y con enteros Lua de
   32 bits un id > 2³¹ se vería negativo en las apps; el RP2350
   tiene coprocesador double y 520 KB de RAM.

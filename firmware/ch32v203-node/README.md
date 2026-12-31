@@ -42,7 +42,7 @@ firmware/ch32v203-node/
   `tacmag_node_set_rail_mv`). Ver `docs/historia/comunicacion-electrica.md`.
 - `HELLO` cada 5 s y `HEARTBEAT` cada 1 s (TTL 1); vecinos por lado con
   timeout de 3,5 s y aviso `NEIGHBOR` al coordinador.
-- Aprende el coordinador del `HELLO` de maestro/USB vecino; si no lo
+- Aprende el coordinador del `HELLO` de un maestro; si no lo
   conoce, los toques van en broadcast (limitación v0 a >1 salto).
 - Toques con ACK de enlace y reintentos (120 ms, máx. 3, un pendiente).
 - Reenvío salto a salto con deduplicación `(src, seq)` y TTL−1, sin
@@ -78,6 +78,8 @@ BluePill Plus CH32V203:
 | LED | PA8 (TIM1_CH1) | Libre y en cabecera WeAct |
 | Raíl ADC | PA4 | Libre |
 | USB / depuración | PA11/PA12, PA13/PA14 | Reservados, no robarlos |
+
+La [pasarela USB-C](../../docs/actual/usb.md) utiliza el otro controlador, USBFS en PB6/PB7, y omite el enlace sur.
 
 Sobre el papel, los 4 enlaces + toque + LED + USB + depuración caben
 a la vez en el C8T6 y salen por las cabeceras de la WeAct. Queda por

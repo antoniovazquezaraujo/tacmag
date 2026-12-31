@@ -43,16 +43,6 @@ extern "C" {
 #define TACMAG_HEARTBEAT_PERIOD_MS 1000u
 #define TACMAG_NEIGHBOR_TIMEOUT_MS 3500u
 #define TACMAG_ACK_TIMEOUT_MS 120u
-/* Señal de vida del dedo: el esclavo repite el TOUCH pulsado
- * cada 200 ms sin ACK durante el primer segundo. El maestro
- * exige refresco fresco (<350 ms) para derivar el toque largo
- * de 600 ms: retirar el píxel pulsado lo deja sin energía, corta
- * la repetición y no hay toque largo fantasma (p. ej. borrado
- * accidental), aunque tarde segundos en notar la desaparición
- * por timeout de vecino. Pasado ese segundo el toque largo ya
- * disparó o no va a disparar, y repetir solo congestionaría. */
-#define TACMAG_TOUCH_REPEAT_MS 200u
-#define TACMAG_TOUCH_REPEAT_WINDOW_MS 1000u
 /* 7 reintentos x 120 ms: ventana ~1 s, cubre microcortes y
  * rebotes de contacto largos; el coste solo se paga al fallar. */
 #define TACMAG_ACK_MAX_RETRIES 7u
@@ -103,10 +93,14 @@ typedef struct {
 typedef struct {
     tacmag_hal_t hal;
     uint32_t id;
+    bool usb_gateway, usb_connected;
+    uint16_t usb_budget_ma;
+    void *usb_ctx;
+    void (*usb_write)(void *, const uint8_t *, size_t);
     uint32_t coordinator_id; /* 0 = aún desconocido */
     int8_t coordinator_side; /* lado hacia el maestro (padre), -1 si no */
     uint8_t coordinator_ttl; /* TTL del anuncio: mayor = más cerca */
-    uint8_t coordinator_role; /* maestro o USB (elección entre dos) */
+    uint8_t coordinator_role; /* solo maestro */
     uint32_t coordinator_last_seen_ms;
     uint16_t coordinator_seq; /* época del anuncio: reparenta cada HELLO */
     bool coordinator_seq_valid;
@@ -195,6 +189,11 @@ void tacmag_node_rx_byte(tacmag_node_t *node, tacmag_side_t side, uint8_t byte);
 void tacmag_node_touch(tacmag_node_t *node, bool pressed, uint16_t held_ms);
 /* Avance de tiempo: latidos, timeouts, reintentos ACK, animación. */
 void tacmag_node_tick(tacmag_node_t *node);
+
+/* Configurar antes del arranque. El presupuesto ya incluye el límite de la ruta. */
+void tacmag_node_usb(tacmag_node_t *node, uint16_t budget_ma, bool connected,
+                     void *ctx, void (*write)(void *, const uint8_t *, size_t));
+bool tacmag_node_usb_request(tacmag_node_t *node, const tacmag_frame_t *request);
 uint8_t tacmag_node_neighbor_mask(const tacmag_node_t *node);
 
 #ifdef __cplusplus

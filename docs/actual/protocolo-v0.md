@@ -19,7 +19,7 @@ con tests en `firmware/tests/test_protocol.c`.
   sobra para toques y animaciones, que se ejecutan localmente.
 - **El maestro no envía fotogramas**: envía cambios y órdenes de animación
   temporizadas (parpadeo, respiración, patrón) que el esclavo ejecuta solo.
-- **Sin maestro/USB no hay energía ni programa**: un fragmento sin
+- **La energía depende de la pasarela o batería**: un fragmento sin
   alimentación está apagado y no participa. El protocolo no necesita
   estados "dormido sin coordinador" para esclavos sin energía; sí debe
   tolerar que un fragmento alimentado pierda al coordinador (deja de
@@ -56,7 +56,7 @@ origen, no el vecino físico por el que llega). `0x08` reservado.
 
 | Tipo | Nombre | Dirección | TTL típico | Payload |
 | ---: | --- | --- | ---: | --- |
-| `0x01` | `HELLO` | cualquiera → vecinos (maestro: anuncio reenviado) | 1 (maestro 128) | rol (0 esclavo, 1 maestro, 2 USB), versión FW mayor/menor, máscara de vecinos |
+| `0x01` | `HELLO` | cualquiera → vecinos (maestro y USB se reenvían) | 1 (maestro y USB 128) | rol (0 esclavo, 1 maestro, 2 USB), versión FW mayor/menor, máscara de vecinos |
 | `0x02` | `HEARTBEAT` | cualquiera → vecinos | 1 | uptime s (u32 LE), máscara de vecinos |
 | `0x03` | `ACK` | vecino → vecino | 1 | secuencia confirmada (u16 LE), origen confirmado (u32 LE) |
 | `0x04` | `NEIGHBOR` | esclavo → maestro | 16 | lado (0 N, 1 E, 2 S, 3 O), conectado 0/1, id del vecino (u32 LE) |
@@ -87,9 +87,8 @@ origen, no el vecino físico por el que llega). `0x08` reservado.
    maestro con `NEIGHBOR` de desconexión. El coordinador también expira
    si deja de anunciarse 3,5 s, sea vecino directo o remoto.
 4. El esclavo aprende quién es el coordinador del anuncio `HELLO` con
-   rol maestro o USB. Con dos maestros hay elección determinista: un
-   maestro gana a un USB, entre iguales gana el id menor y el vigente se
-   mantiene mientras anuncie; las órdenes de un maestro no coordinador
+   rol maestro. Entre maestros vigentes gana el id menor. Las pasarelas
+   USB quedan fuera de la elección. Las órdenes de los demás maestros
    se ignoran. El lado padre se reelige en cada época de anuncio (la
    primera copia en llegar marca el camino más corto) y si el padre cae
    el toque inunda hasta reparentar. Al aprender coordinador se reportan
@@ -101,6 +100,27 @@ origen, no el vecino físico por el que llega). `0x08` reservado.
    silencio (su heartbeat TTL 1 nunca llega); sale cuando los informes de
    desconexión borran sus aristas. Las aristas directas caducan a los
    3,5 s sin `HELLO`/`HEARTBEAT` del vecino físico.
+
+### Maestro secundario
+
+Un maestro que pierde la elección conserva su id y sigue anunciando su
+rol para poder recuperar la coordinación. Mientras tanto se comporta como
+píxel y relevo. Solo acepta órdenes de luz del ganador. Si son para él,
+entrega al LED el payload sin la ruta. Si son para otro píxel, consume un
+salto de la ruta y reenvía la trama. El límite de brillo difundido por el
+ganador se aplica también al LED local.
+
+Los toques locales y los de otros píxeles suben por el lado desde el que
+llegó el anuncio del ganador. Una pulsación local usa los mismos refrescos
+de duración que en el esclavo. Solo el coordinador notifica a Lua. El
+secundario anuncia sus vecinos al cambiar de coordinador, al detectar
+cambios físicos y cada 5 s. Así el ganador puede descubrir un esclavo
+situado detrás del secundario aunque el esclavo solo tenga vecino al oeste.
+
+Al cambiar el ganador se descartan las órdenes pendientes de la elección
+anterior y se apaga la escena local antes de aceptar la primera orden nueva.
+Cuando el secundario recupera la coordinación vuelve a usar su propio
+catálogo y presupuesto de brillo.
 
 ## Reenvío, deduplicación y TTL
 
@@ -191,3 +211,49 @@ Validación software de todo lo anterior, con números y límites:
   2×2 piezas.
 - Si 19200 se queda corto para letras desplazándose con muchas órdenes, o
   si basta porque las animaciones son locales.
+
+## Extensión de aplicaciones por USB-C
+
+La [pasarela](usb.md) anuncia cada 1,5 s un HELLO de 9 bytes con TTL 128.
+Tras los cuatro bytes básicos añade capacidades u16 (bit 3, fuente),
+porcentaje de batería 255 y presupuesto neto de ruta en mA u16. El maestro
+deja de contar el presupuesto tras 4,5 s sin anuncio. Solo los maestros
+compiten por coordinar, con preferencia por el identificador menor.
+El maestro deja de considerar a un candidato tras 4,5 s de silencio.
+
+El PC usa el mismo formato v0 sobre CDC. Un HELLO vacío a destino 0 se
+resuelve localmente. La respuesta conserva la secuencia, lleva como origen
+el id de la pasarela y como payload el id u32 del maestro elegido (0 si
+todavía no se conoce). Para los ficheros, el PC fija ese destino. La
+pasarela sustituye origen y secuencia, pone TTL 128 y pide ACK. Rechaza
+otros destinos y órdenes ajenas al servicio. Los relevos solo ven tramas.
+
+Los enteros del payload son little-endian. Cada operación empieza por una
+sesión u32 distinta de cero, incluida en los 48 bytes máximos. BEGIN, DATA,
+END y CANCEL de una instalación comparten sesión. Para consultas
+independientes el cliente elige una sesión nueva.
+
+| Tipo | Tras la sesión | Datos de éxito en RESULT |
+|---|---|---|
+| 60h BEGIN | tamaño u32 y SHA-256 binario del paquete completo | siguiente offset u32 |
+| 61h DATA | offset u32 y 1–40 bytes | siguiente offset u32 |
+| 62h END | vacío | vacío tras verificación y publicación |
+| 63h CANCEL | vacío | vacío |
+| 64h LIST | índice u8 desde 0 | activa u8, longitud u32, versión 3 × u16, id de 1–31 bytes |
+| 65h GET | índice u8 y offset u32 | offset u32 y hasta 38 bytes |
+| 66h ACTIVATE | id en ASCII | vacío |
+| 67h RESULT | tipo original u8, estado u8 y datos opcionales | — |
+
+GET con offset 0xffffffff devuelve longitud u32 y SHA-256 de los bytes
+almacenados. LIST termina con estado 8. Los estados 0–9 significan, en orden,
+éxito, petición incorrecta, ocupado, offset incorrecto, hash incorrecto,
+paquete o versión rechazados, catálogo lleno, fallo de flash, ausente y
+error de ejecución Lua.
+
+El PC espera RESULT antes del siguiente fragmento. Reintenta hasta cuatro
+envíos con nueva secuencia, manteniendo el origen, sesión, offset y datos.
+La espera por intento es de tres segundos. Los duplicados de DATA deben
+coincidir con lo recibido. El maestro recuerda la última operación final
+confirmada. El ACK de enlace solo confirma ese salto. Tras 15 s sin progreso
+o al perder la elección se libera la sesión. Otro origen recibe ocupado
+durante la escritura. Un corte antes de END descarta la copia temporal.

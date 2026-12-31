@@ -68,12 +68,20 @@ static void send_own(tacmag_node_t *node, uint8_t type, uint32_t dst,
 
 static void send_hello(tacmag_node_t *node)
 {
-    uint8_t payload[8];
-    size_t len = tacmag_payload_hello(payload, TACMAG_ROLE_SLAVE,
+    uint8_t payload[9];
+    size_t len = tacmag_payload_hello(payload,
+                                      node->usb_gateway ? TACMAG_ROLE_USB : TACMAG_ROLE_SLAVE,
                                       TACMAG_FW_MAJOR, TACMAG_FW_MINOR,
                                       tacmag_node_neighbor_mask(node));
+    if (node->usb_gateway) {
+        payload[len++] = 8; /* TACMAG_CAP_POWER_SOURCE */
+        payload[len++] = 0;
+        payload[len++] = 255;
+        payload[len++] = (uint8_t)node->usb_budget_ma;
+        payload[len++] = (uint8_t)(node->usb_budget_ma >> 8);
+    }
     send_own(node, TACMAG_MSG_HELLO, TACMAG_ID_BROADCAST,
-             TACMAG_TTL_LINK_LOCAL, 0, payload, (uint8_t)len,
+             node->usb_gateway ? TACMAG_TTL_DEFAULT : TACMAG_TTL_LINK_LOCAL, 0, payload, (uint8_t)len,
              TACMAG_ALL_SIDES_MASK);
     node->last_hello_ms = now_of(node);
     { int side;
@@ -301,11 +309,7 @@ static bool is_light_order(uint8_t type)
     return type >= TACMAG_MSG_LIGHT && type <= TACMAG_MSG_BRIGHTNESS_LIMIT;
 }
 
-/* Elección de coordinador entre anuncios maestro/USB: un maestro gana
- * a un USB (el USB solo alimenta), entre iguales gana el id menor, y
- * el vigente se mantiene mientras siga anunciándose. Así dos
- * maestros unidos convergen sin oscilar y al irse el ganador hay
- * relevo tras la expiración. */
+/* Solo los maestros participan en la elección. */
 static void learn_coordinator(tacmag_node_t *node, tacmag_side_t side,
                               const tacmag_frame_t *frame, uint32_t now)
 {
@@ -320,12 +324,6 @@ static void learn_coordinator(tacmag_node_t *node, tacmag_side_t side,
     if (!node->coordinator_id || frame->src == node->coordinator_id ||
         !alive)
         accept = true;
-    else if (role == TACMAG_ROLE_MASTER &&
-             node->coordinator_role == TACMAG_ROLE_USB)
-        accept = true;
-    else if (role == TACMAG_ROLE_USB &&
-             node->coordinator_role == TACMAG_ROLE_MASTER)
-        accept = false;
     else
         accept = frame->src < node->coordinator_id;
     if (!accept)
@@ -364,46 +362,6 @@ static void learn_coordinator(tacmag_node_t *node, tacmag_side_t side,
             if (node->neighbors[i].present)
                 queue_neighbor_report(node, (tacmag_side_t)i);
     }
-}
-
-/* Longitud base del payload de una orden de luz; tras ella puede ir
- * la ruta por origen [saltos][lados a 2 bits] que adjunta el maestro. */
-static int light_payload_base(uint8_t type)
-{
-    switch (type) {
-    case TACMAG_MSG_LIGHT: return 4;
-    case TACMAG_MSG_BLINK:
-    case TACMAG_MSG_BREATHE: return 8;
-    case TACMAG_MSG_PATTERN: return 2;
-    case TACMAG_MSG_OFF: return 0;
-    case TACMAG_MSG_BRIGHTNESS_LIMIT: return 1;
-    default: return -1;
-    }
-}
-
-/* Si la trama lleva ruta por origen válida, devuelve el siguiente
- * lado y consume el salto en la copia a reenviar; si no, -1. */
-static int consume_source_route(tacmag_frame_t *fwd)
-{
-    int base = light_payload_base(fwd->type);
-    int hops, packed, i, side;
-    if (base < 0 || fwd->payload_len <= base)
-        return -1;
-    hops = fwd->payload[base];
-    packed = (hops + 3) / 4;
-    if (hops <= 0 || hops > (int)TACMAG_TTL_DEFAULT ||
-        fwd->payload_len < base + 1 + packed)
-        return -1;
-    side = fwd->payload[base + 1] & 0x03u;
-    /* Desplazar los lados restantes 2 bits y decrementar saltos. */
-    for (i = 0; i < packed; i++) {
-        uint8_t next = i + 1 < packed ? fwd->payload[base + 2 + i] : 0;
-        fwd->payload[base + 1 + i] =
-            (uint8_t)((fwd->payload[base + 1 + i] >> 2) |
-                      ((next & 0x03u) << 6));
-    }
-    fwd->payload[base] = (uint8_t)(hops - 1);
-    return side;
 }
 
 static void handle_frame(tacmag_node_t *node, tacmag_side_t side,
@@ -466,13 +424,11 @@ static void handle_frame(tacmag_node_t *node, tacmag_side_t side,
     }
 
     if (frame->type == TACMAG_MSG_HELLO && frame->payload_len >= 1 &&
-        (frame->payload[0] == TACMAG_ROLE_MASTER ||
-         frame->payload[0] == TACMAG_ROLE_USB))
+        frame->payload[0] == TACMAG_ROLE_MASTER)
         learn_coordinator(node, side, frame, now);
 
     /* Órdenes de un maestro que no es el coordinador elegido: se
-     * ignoran sin ACK (dos maestros peleando por la luz). Si el
-     * coordinador es solo USB, las órdenes del maestro sí valen. */
+     * ignoran sin ACK (dos maestros peleando por la luz). */
     if (is_light_order(frame->type) && node->coordinator_id &&
         node->coordinator_role == TACMAG_ROLE_MASTER &&
         frame->src != node->coordinator_id) {
@@ -498,7 +454,14 @@ static void handle_frame(tacmag_node_t *node, tacmag_side_t side,
     if (frame->flags & TACMAG_FLAG_ACK_REQUESTED)
         send_ack(node, side, frame);
 
-    if (for_me || broadcast)
+    if (for_me && node->usb_gateway && node->usb_connected && node->usb_write &&
+        frame->src == node->coordinator_id && frame->type == TACMAG_MSG_FILE_RESULT) {
+        uint8_t wire[TACMAG_MAX_WIRE];
+        size_t len;
+        if (tacmag_encode(frame, wire, sizeof(wire), &len) == TACMAG_OK)
+            node->usb_write(node->usb_ctx, wire, len);
+    }
+    if (!node->usb_gateway && (for_me || broadcast))
         apply_light_order(node, frame);
 
     /* Reenvío salto a salto: no si es solo para mí o sin TTL. */
@@ -508,7 +471,7 @@ static void handle_frame(tacmag_node_t *node, tacmag_side_t side,
         int route = -1;
         {
             tacmag_frame_t routed = fwd;
-            int next = consume_source_route(&routed);
+            int next = tacmag_consume_source_route(&routed);
             if (next >= 0 && node->neighbors[next].present) {
                 fwd = routed;
                 mask = (uint8_t)(1u << next);
@@ -697,7 +660,7 @@ static void send_touch(tacmag_node_t *node, bool pressed,
 
 void tacmag_node_touch(tacmag_node_t *node, bool pressed, uint16_t held_ms)
 {
-    if (node->state != TACMAG_NODE_ACTIVE)
+    if (node->usb_gateway || node->state != TACMAG_NODE_ACTIVE)
         return;
     /* Pulsar ya pulsado solo puede ser un toque nuevo sin soltar
      * registrado (el HAL avisa en transiciones; la repetición de
@@ -744,7 +707,7 @@ void tacmag_node_tick(tacmag_node_t *node)
         return;
     now = now_of(node);
 
-    if (now - node->last_hello_ms >= TACMAG_HELLO_PERIOD_MS)
+    if (now - node->last_hello_ms >= (node->usb_gateway ? 1500u : TACMAG_HELLO_PERIOD_MS))
         send_hello(node);
     /* Señal de vida del dedo: repetir el pulsado mientras siga
      * puesto (ver TACMAG_TOUCH_REPEAT_MS). El maestro lo trata
@@ -867,4 +830,42 @@ uint8_t tacmag_node_neighbor_mask(const tacmag_node_t *node)
             mask |= (uint8_t)(1u << side);
     }
     return mask;
+}
+
+void tacmag_node_usb(tacmag_node_t *node, uint16_t budget_ma, bool connected,
+                     void *ctx, void (*write)(void *, const uint8_t *, size_t))
+{
+    node->usb_gateway = true;
+    node->usb_budget_ma = budget_ma;
+    node->usb_connected = connected;
+    node->usb_ctx = ctx;
+    node->usb_write = write;
+    if (node->state == TACMAG_NODE_ACTIVE)
+        send_hello(node);
+}
+
+bool tacmag_node_usb_request(tacmag_node_t *node, const tacmag_frame_t *request)
+{
+    if (!request || !node->usb_gateway || !node->usb_connected ||
+        node->state != TACMAG_NODE_ACTIVE || !node->usb_write) return false;
+    if (request->type == TACMAG_MSG_HELLO && !request->payload_len && !request->dst) {
+        /* Descubrimiento local. La respuesta identifica pasarela y maestro. */
+        tacmag_frame_t info = {.type=TACMAG_MSG_HELLO, .src=node->id, .ttl=1,
+                               .seq=request->seq, .payload_len=4};
+        uint8_t wire[TACMAG_MAX_WIRE];
+        size_t len;
+        for (unsigned i=0; i<4; i++)
+            info.payload[i] = (uint8_t)(node->coordinator_id >> (8*i));
+        if (tacmag_encode(&info,wire,sizeof(wire),&len) == TACMAG_OK)
+            node->usb_write(node->usb_ctx,wire,len);
+        return true;
+    }
+    if (!node->coordinator_id || request->dst != node->coordinator_id ||
+        request->type < TACMAG_MSG_FILE_BEGIN || request->type >= TACMAG_MSG_FILE_RESULT ||
+        request->payload_len < 4 || request->payload_len > TACMAG_MAX_PAYLOAD)
+        return false;
+    send_own(node, request->type, node->coordinator_id, TACMAG_TTL_DEFAULT,
+             TACMAG_FLAG_ACK_REQUESTED, request->payload, request->payload_len,
+             uplink_mask(node));
+    return true;
 }

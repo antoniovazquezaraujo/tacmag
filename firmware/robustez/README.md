@@ -29,6 +29,9 @@ make test-asan  # lo mismo con ASan/UBSan
   dos maestros, reinicios repetidos, inyección de duplicados/
   reordenación/tramas forjadas, límite TTL, cola TX pequeña, boot
   escalonado, toque bajo carga, wrap de reloj e id duplicado.
+  La prueba `test_master_relay` fuerza una cadena maestro–maestro–esclavo
+  sin caminos alternativos. Verifica descubrimiento, luz, toques en ambos
+  píxeles, un giro adicional, desconexión y relevo.
   Imprime líneas `MEDIDA` con los números del informe.
 
 ## Qué no modela

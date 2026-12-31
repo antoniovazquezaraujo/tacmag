@@ -8,7 +8,7 @@
  * su reloj local y la información que aprende por gossip de sus vecinos.
  *
  * La alimentación sí es física: una componente solo funciona si contiene
- * una fuente (maestro por USB, píxel USB o módulo batería encendido).
+ * una fuente (módulo USB o batería encendida).
  * Sin fuente de energía, los esclavos no se encienden, no responden a
  * toques y no envían mensajes. Batería/sonido/radio son módulos de
  * capacidad: ocupan sitio físico y relevan mensajes, pero no son
@@ -25,9 +25,9 @@
     oeste: { dx: -1, dy: 0, opposite: 'este' }
   };
   const DIRECTION_NAMES = Object.keys(DIRECTIONS);
-  const TYPE_RANK = { esclavo: 1, usb: 2, maestro: 3, bateria: 0, sonido: 0, radio: 0 };
-  const MODULE_TYPES = new Set(['bateria', 'sonido', 'radio']);
-  const POWER_SOURCE_TYPES = new Set(['maestro', 'usb', 'bateria']);
+  const TYPE_RANK = { esclavo: 1, usb: 0, maestro: 3, bateria: 0, sonido: 0, radio: 0 };
+  const MODULE_TYPES = new Set(['usb', 'bateria', 'sonido', 'radio']);
+  const POWER_SOURCE_TYPES = new Set(['usb', 'bateria']);
   function isModuleType(type) { return MODULE_TYPES.has(type); }
   function isScreenType(type) { return !isModuleType(type); }
   const framework = typeof module !== 'undefined' && module.exports
@@ -38,8 +38,8 @@
     : global.TacMagApps).apps;
   const TYPE_LABEL = {
     esclavo: 'Esclavo',
-    maestro: 'Maestro (USB, Lua)',
-    usb: 'Alimentado por USB',
+    maestro: 'Maestro (Lua)',
+    usb: 'Pasarela USB-C',
     bateria: 'Módulo batería (no pantalla)',
     sonido: 'Módulo sonido (no pantalla)',
     radio: 'Módulo radio (no pantalla)'
@@ -782,7 +782,8 @@
   }
 
   class Mesh {
-    constructor({ messageDelayMs = 30, onLog } = {}) {
+    constructor({ messageDelayMs = 30, benchPower = false, onLog } = {}) {
+      this.benchPower = benchPower; // Alimentación de laboratorio en los maestros
       this.nodes = new Map();       // id -> PixelNode (mundo físico)
       this.positions = new Map();   // id -> {x,y} solo para colocar/enlazar
       this.grid = new Map();        // "x,y" -> id solo para colocar/enlazar
@@ -823,7 +824,8 @@
             }
           }
         }
-        const powered = component.some((node) => POWER_SOURCE_TYPES.has(node.type));
+        const powered = component.some((node) => POWER_SOURCE_TYPES.has(node.type) ||
+          (this.benchPower && node.type === 'maestro'));
         for (const node of component) node.setPowered(powered);
       }
       this.queue = this.queue.filter((message) => {
@@ -908,17 +910,17 @@
       this.appVersion += 1;
       const nodes = Array.from(this.nodes.values());
       if (!nodes.length) return 0;
-      // La aplicación entra por los maestros/USB (como si llegara por Wi-Fi
+      // La aplicación entra por los maestros alimentados (como si llegara por Wi-Fi
       // o cable) y desde ahí se propaga de vecino en vecino. Sin una fuente
       // de alimentación no hay ningún píxel capaz de recibirla.
-      const entryPoints = nodes.filter((n) => n.type === 'maestro' || n.type === 'usb');
+      const entryPoints = nodes.filter((n) => n.type === 'maestro' && n.powered);
       for (const node of entryPoints) node.injectApp(appId, this.appVersion, texto);
       return entryPoints.length;
     }
 
     setText(text) {
       const nodes = Array.from(this.nodes.values());
-      const entryPoints = nodes.filter((n) => n.type === 'maestro' || n.type === 'usb');
+      const entryPoints = nodes.filter((n) => n.type === 'maestro' && n.powered);
       for (const node of entryPoints) node.setSharedText(text);
     }
 

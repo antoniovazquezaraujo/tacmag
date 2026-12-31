@@ -29,7 +29,7 @@
 #include <string.h>
 
 #include "pico/stdlib.h"
-#include "pico/stdio_usb.h"
+
 #include "pico/unique_id.h"
 #include "hardware/adc.h"
 #include "hardware/clocks.h"
@@ -37,6 +37,9 @@
 #include "hardware/irq.h"
 #include "hardware/pio.h"
 
+#include "hardware/flash.h"
+#include "hardware/sync.h"
+#include "tacmag_files.h"
 #include "board_config.h"
 #include "tacmag_lua.h"
 #include "tacmag_master.h"
@@ -368,7 +371,9 @@ static void led_render(uint32_t now)
     if (led.mode == LED_OFF && !led.dirty)
         return;
     scale = led_scale(now, &r, &g, &b);
-    k = (uint32_t)led.brightness * scale; /* 0..65025 */
+    uint8_t brightness = led.brightness < master.brightness_limit
+                             ? led.brightness : master.brightness_limit;
+    k = (uint32_t)brightness * scale; /* 0..65025 */
     ws2812_put((uint8_t)(r * k / 65025u), (uint8_t)(g * k / 65025u),
                (uint8_t)(b * k / 65025u));
 }
@@ -520,11 +525,86 @@ static const char APP_INTELLILAMP[] =
     "end)\n"
     "render()\n";
 
+static tm_files_t files;
+
+static bool load_script(const char *id, const char *code, size_t n, uint16_t caps)
+{
+    char err[160];
+    tacmag_lua_app_destroy(app);
+    app = tacmag_lua_app_create(&master);
+    if (!app) return false;
+    tacmag_lua_app_set_capabilities(app, caps);
+    if (tacmag_lua_app_load(app, id, code, n, err, sizeof(err))) return true;
+    printf("tacmag: %s\n", err);
+    tacmag_lua_app_destroy(app);
+    app = NULL;
+    return false;
+}
+
+#ifdef TACMAG_APP_FLASH
+#define STORE_OFFSET (PICO_FLASH_SIZE_BYTES - TM_STORAGE)
+static bool store_write(void *ctx, unsigned offset, const uint8_t *p, size_t n)
+{
+    (void)ctx;
+    if (offset >= TM_STORAGE || n > TM_STORAGE-offset || !n ||
+        offset % FLASH_SECTOR_SIZE) return false;
+    /* Un solo núcleo. Solo la operación de flash bloquea las interrupciones.
+     * El llamante suministra RAM y verifica la lectura de vuelta por XIP. */
+    for (size_t i=0; i<n; i+=FLASH_SECTOR_SIZE) {
+        uint32_t irq = save_and_disable_interrupts();
+        flash_range_erase(STORE_OFFSET+offset+i, FLASH_SECTOR_SIZE);
+        restore_interrupts(irq);
+    }
+    for (size_t i=0; i<n; i+=FLASH_PAGE_SIZE) {
+        uint8_t page[FLASH_PAGE_SIZE];
+        memset(page, 0xff, sizeof(page));
+        memcpy(page, p+i, n-i < sizeof(page) ? n-i : sizeof(page));
+        uint32_t irq = save_and_disable_interrupts();
+        flash_range_program(STORE_OFFSET+offset+i, page, sizeof(page));
+        restore_interrupts(irq);
+    }
+    return true;
+}
+
+static bool launch(void *ctx, const uint8_t *data, size_t n)
+{
+    (void)ctx;
+    tacmag_app_manifest_t m;
+    const uint8_t *code;
+    size_t len;
+    return tacmag_app_package_parse(data,n,&m,&code,&len) == TACMAG_PKG_OK &&
+           load_script(m.id,(const char *)code,len,m.capabilities);
+}
+#endif
+
+static void poll_app(uint32_t now)
+{
+    static bool running;
+    bool elected = tacmag_master_is_coordinator(&master);
+    tm_files_poll(&files,now,elected);
+    if (!elected) {
+        tacmag_lua_app_destroy(app);
+        app = NULL;
+        running = false;
+        return;
+    }
+    if (!running && now >= 2000u) {
+        running = true;
+        if (!app) {
+            if (files.generation)
+                tm_files_boot(&files);
+            else
+                load_script("intellilamp", APP_INTELLILAMP, sizeof(APP_INTELLILAMP)-1, 0);
+        }
+    }
+    if (app) tacmag_lua_app_tick(app,now);
+}
+
 int main(void)
 {
     tacmag_master_hal_t hal;
-    uint32_t id, last_usb_check_ms = 0, last_stats_ms = 0;
-    bool usb_powered = false;
+    uint32_t id, last_stats_ms = 0;
+
 
     stdio_init_all();
     /* Dar tiempo a que el host enumere el CDC para no perder el
@@ -553,28 +633,19 @@ int main(void)
            (unsigned)TACMAG_MASTER_PIN_LED,
            (unsigned)TACMAG_MASTER_PIN_TOUCH_ADC);
 
-    app = tacmag_lua_app_create(&master);
-    if (app) {
-        char err[160];
-        /* Carga con sandbox: presupuesto, solo texto fuente. */
-        if (!tacmag_lua_app_load(app, "intellilamp", APP_INTELLILAMP,
-                                 sizeof(APP_INTELLILAMP) - 1,
-                                 err, sizeof(err))) {
-            printf("tacmag: error en la app Lua: %s\n", err);
-        } else {
-            printf("tacmag: IntelliLamp en marcha\n");
-        }
-    } else {
-        printf("tacmag: sin memoria para Lua; maestro sin app\n");
-    }
+#ifdef TACMAG_APP_FLASH
+    const tm_files_hal_t storage = {
+        (const uint8_t *)(XIP_BASE + STORE_OFFSET), NULL, store_write, launch
+    };
+    tm_files_init(&files, &master, &storage);
+#endif
 
     for (;;) {
         uint32_t now = now_ms();
         rx_drain();
         tx_service();
         tacmag_master_tick(&master);
-        if (app)
-            tacmag_lua_app_tick(app, now);
+        poll_app(now);
         touch_poll(now);
         led_render(now);
 #ifdef PICO_DEFAULT_LED_PIN
@@ -582,17 +653,6 @@ int main(void)
          * WS2812 de GP6 no este conectado. */
         gpio_put(PICO_DEFAULT_LED_PIN, (now % 1000u) < 80u);
 #endif
-        if (now - last_usb_check_ms >= 500u) {
-            bool connected;
-            last_usb_check_ms = now;
-            connected = stdio_usb_connected();
-            if (connected != usb_powered) {
-                usb_powered = connected;
-                tacmag_master_set_usb_powered(&master, usb_powered);
-                printf("tacmag: USB %s\n",
-                       usb_powered ? "conectado" : "desconectado");
-            }
-        }
         if (now - last_stats_ms >= 10000u) {
             tacmag_shape_t shape;
             last_stats_ms = now;

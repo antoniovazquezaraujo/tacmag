@@ -1,6 +1,6 @@
 # TacMag en 3D
 
-## Mecanismo del píxel esclavo
+## Mecanismo y pasarela USB-C
 
 Abre [mecanismo.html](mecanismo.html) en un navegador con WebGL 2. Si estás
 en GitHub, descarga el archivo primero. El modelo está incluido en el HTML.
@@ -15,6 +15,12 @@ También hay una [lámina PDF](mecanismo.pdf) y una [vista previa](mecanismo.png
   placas de acero de los bordes opuestos. El alzado acotado conserva la
   referencia de la base al girar y separar las piezas.
 
+- **[USB-C](mecanismo.html?vista=4)**. Elige el borde y desliza la clavija.
+  Desmarca la malla para acoplar la pasarela directamente al maestro.
+  El PDF conserva las vistas del mecanismo del esclavo.
+
+![Pasarela al sur de la malla](usb.png)
+
 Arrastra para girar y usa la rueda o dos dedos para acercar la cámara.
 **Perspectiva** muestra las piezas cercanas más grandes. **Ortográfica**
 mantiene la escala a cualquier distancia. **Centrar** recupera el encuadre.
@@ -28,11 +34,10 @@ difusor. El maestro, el esclavo y la extracción comparten las cotas de
 móvil y los imanes.
 
 Tras cambiar el CAD, `python3 3d/actualizar_cotas.py` exporta con OpenSCAD
-las cotas y las mallas del difusor y la lengüeta al HTML. Añade `--check`
+las cotas y las mallas del difusor, la lengüeta y la pasarela al HTML. Añade `--check`
 para comprobar la sincronización sin escribir. Usar OpenSCAD 2021.01 para
 repetir la triangulación. Las demás mallas, dibujos, PDF y vista previa
-requieren revisión manual. La distribución electrónica presenta solapes
-conocidos. El movimiento es ilustrativo y falta la validación física.
+requieren revisión manual. Las cajas de componentes caben en el modelo nominal. El movimiento es ilustrativo y falta la validación física.
 
 ## Maqueta anterior
 

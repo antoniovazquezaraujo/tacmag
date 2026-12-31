@@ -1,5 +1,5 @@
 // ACTUAL — píxel maestro TacMag, detalle completo 8,0 mm.
-// OJO: USB-C sale por el sur y ese borde no acopla (ver comun.scad).
+// Cuatro bordes de acople. La pasarela externa está en usb.scad.
 // variant: "detalle" (defecto) | "explotada"
 include <comun.scad>
 variant = "detalle"; // [detalle, explotada]
