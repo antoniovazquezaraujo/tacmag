@@ -20,6 +20,7 @@ probarla tocando sin hardware.
 | `semaforo.lua` | 1×3 o 3×3 | Verde→ámbar→rojo en ciclo | Botón de peatón: acorta el verde |
 | `dibujo.lua` | cualquiera | Lienzo por celdas | Tocar cicla color/pincel, deslizar pinta, toque largo borra |
 | `simon.lua` | 2×2+ con los 4 cuadrantes ocupados | Memoria de secuencia por cuadrantes, como el juguete: reposo en negro, destellos de atracción y luz solo mientras se pulsa; no empieza si falta un cuadrante ni reinicia durante el rojo de fallo | Tocar para empezar y repetir la secuencia |
+| `invaders.lua` | 3×4 | El Invaders más pequeño: invaders verdes bajan por las 3 filas superiores; explosión blanca a plena intensidad al derribarlos, puntos/nivel en el registro, fin en rojo si llegan abajo | Fila inferior: izquierda, disparo, derecha (la nave cian va sobre su botón); toque tras el fin reinicia |
 | `metronomo.lua` | 7×5 | Péndulo, BPM y acento cada 4 | Izquierda −5 BPM, derecha +5 |
 
 Temporizador, Simon y metrónomo piden pitido con

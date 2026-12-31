@@ -414,8 +414,104 @@
     return { state: () => ({ bpm, beat }) };
   }
 
+  function invaders(tacmag) {
+    // Espejo de invaders.lua: 3x4, fila inferior botones/nave.
+    let ship = 1; let inv = []; let bullet = null; let booms = [];
+    let score = 0; let phase = 'play'; let tick = 0; let overAt = 0;
+    const level = () => Math.floor(score / 5) + 1;
+    const valid = () => {
+      const s = tacmag.shape();
+      return s.width === 3 && s.height === 4 && tacmag.pixels().length === 12;
+    };
+    const invAt = (x, y) => inv.findIndex((i) => i.x === x && i.y === y);
+    function spawn() {
+      let cols = [1, 0, 2];
+      if (score > 0 || inv.length > 0) {
+        const start = tacmag.random(0, 2);
+        cols = [start, (start + 1) % 3, (start + 2) % 3];
+      }
+      for (const x of cols) {
+        if (invAt(x, 0) < 0) { inv.push({ x, y: 0 }); return; }
+      }
+    }
+    function render() {
+      for (const pixel of tacmag.pixels()) {
+        const { x, y } = localXY(tacmag, pixel);
+        if (phase === 'over') tacmag.light(pixel, '#ef4444');
+        else if (y === 3) {
+          if (x === ship) tacmag.light(pixel, '#22d3ee');
+          else if (x === 1) tacmag.light(pixel, '#f59e0b', 0.35);
+          else tacmag.light(pixel, '#3b82f6', 0.35);
+        } else if (booms.some((e) => e.x === x && e.y === y)) {
+          tacmag.light(pixel, '#ffffff');
+        } else if (invAt(x, y) >= 0) tacmag.light(pixel, '#22c55e', 0.65);
+        else if (bullet && bullet.x === x && bullet.y === y) {
+          tacmag.light(pixel, '#fde68a');
+        } else tacmag.off(pixel);
+      }
+    }
+    function restart() {
+      ship = 1; inv = []; bullet = null; booms = [];
+      score = 0; phase = 'play'; tick = 0;
+      spawn(); render(); tacmag.log('invaders: nueva partida');
+    }
+    function hit() {
+      if (!bullet) return;
+      const i = invAt(bullet.x, bullet.y);
+      if (i < 0) return;
+      booms.push({ x: bullet.x, y: bullet.y, ttl: 3 });
+      inv.splice(i, 1); bullet = null; score += 1;
+      tacmag.sound.note(880, 120, 1);
+      tacmag.log(`invaders: derribado, puntos ${score} nivel ${level()}`);
+    }
+    tacmag.every(100, () => {
+      if (phase !== 'play' || !valid()) return;
+      tick += 1;
+      booms = booms.filter((e) => { e.ttl -= 1; return e.ttl > 0; });
+      if (bullet && tick % 2 === 0) {
+        bullet.y -= 1;
+        if (bullet.y < 0) bullet = null; else hit();
+      }
+      if (tick % Math.max(5, 14 - level()) === 0) {
+        for (const i of inv) i.y += 1;
+        if (inv.some((i) => i.y >= 3)) {
+          phase = 'over'; overAt = tacmag.now_ms(); bullet = null;
+          tacmag.sound.note(160, 500, 1);
+          tacmag.log(`invaders: fin, puntos ${score}. Toque para reiniciar`);
+          render(); return;
+        }
+        hit();
+      }
+      if (tick % 24 === 0 && inv.length < 3) spawn();
+      render();
+    });
+    tacmag.on_touch((pixel) => {
+      if (!valid()) return;
+      if (phase === 'over') {
+        if (tacmag.now_ms() - overAt >= 600) restart();
+        return;
+      }
+      const { x, y } = localXY(tacmag, pixel);
+      if (y !== 3) return;
+      if (x === 0) ship = Math.max(0, ship - 1);
+      else if (x === 2) ship = Math.min(2, ship + 1);
+      else if (!bullet) {
+        bullet = { x: ship, y: 2 };
+        tacmag.sound.note(1200, 60, 1);
+        hit();
+      }
+      render();
+    });
+    tacmag.on_shape(render);
+    spawn(); render();
+    return { state: () => ({ ship, score, level: level(), phase,
+      invaders: inv.map((i) => ({ ...i })),
+      bullet: bullet ? { ...bullet } : null, booms: booms.length }) };
+  }
+
+
   const api = { tresEnRaya, intelliLamp, letras,
-    reloj, temporizador, dado, semaforo, dibujo, simon, metronomo };
+    reloj, temporizador, dado, semaforo, dibujo, simon, metronomo, invaders };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.TacMagCoordinatedApps = api;
 })(typeof window !== 'undefined' ? window : globalThis);
