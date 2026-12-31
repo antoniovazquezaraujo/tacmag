@@ -446,7 +446,7 @@ module rigid_fixture(center, full, retract) {
                  [shell_alpha]))
     difference() {
         rounded_plate(pixel_size, pixel_size, pixel_h, rigid_corner_r);
-        orientation_mark();
+        if (center) orientation_mark();
         rigid_female_cut_east(full);                    // este hembra
         rotate([0, 0, -90]) rigid_female_cut_east(full); // sur hembra
         // Bolsillos rectangulares de imán (oeste bajo / norte alto)
@@ -566,7 +566,7 @@ module detail_shell(kind, center = false) {
                  [shell_alpha]))
     difference() {
         rounded_plate(pixel_size, pixel_size, pixel_h, rigid_corner_r);
-        if (kind != "usb") orientation_mark();
+        if (kind == "maestro") orientation_mark();
         // Cavidad interior hasta la cara inferior del difusor
         translate([0, 0, detail_floor_t])
             rounded_plate(pixel_size - 2*detail_wall,
