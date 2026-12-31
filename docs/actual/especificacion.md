@@ -90,12 +90,15 @@ avisador.
 - Contactos por borde **`+ GND D GND +`**, pogo con compresión
   nominal 0,35 mm.
 - Imanes solo en bordes macho: bloque 4×3×3 mm **escalonados en z**
-  por orientación (sin solape en esquinas); hembra con acero, sin
-  imán. Fuerza estimada 6,5–7,9 N/interfaz, sin medir.
+  por orientación. Desde la base, centros a 2,25 mm en oeste/este y
+  5,75 mm en norte/sur. Las hembras llevan acero a juego y los
+  contactos están a 4,00 mm. Fuerza estimada 6,5–7,9 N/interfaz, sin medir.
+- El difusor de 1 mm lleva dos rebajes inferiores de 0,40 mm sobre
+  los imanes norte. Quedan 0,15 mm de holgura nominal y 0,60 mm de espesor.
 - **Extracción vertical** de un píxel central: lengüeta/ranura a toda
   la altura y **huecos hembra** con detente (contacto solo asentado).
-- CAD vigente: `cad/actual/` (variantes `esclavo-detalle`,
-  `maestro-detalle`, `rigido-extraible-huecos`). Detalle:
+- El [CAD vigente](../../cad/README.md) incluye `esclavo.scad`,
+  `maestro.scad` y `extraccion.scad`. Detalle en
   [peso-y-mecanica.md](peso-y-mecanica.md).
 - Abierto: el USB-C del maestro solo cabe saliendo por una cara de
   acople → maestro perimetral con cable o USB a clip/dock de datos.

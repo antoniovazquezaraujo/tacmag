@@ -89,3 +89,31 @@ test('en las cuatro escenas solo la perspectiva amplía el borde cercano', () =>
     }
   }
 });
+
+test('las mallas, las cotas del corte y las alturas de los imanes coinciden', () => {
+  const { find, read, step } = viewer();
+  const levels = read(`name => {
+    const bytes = Uint8Array.from(atob(data[name]), x => x.charCodeAt(0));
+    const coords = new DataView(bytes.buffer);
+    const z = new Set();
+    for (let i = 4; i < bytes.length; i += 6) z.add(coords.getInt16(i, true) / 1000);
+    return [...z].sort((a, b) => a - b);
+  }`);
+  assert.deepEqual([...levels('top')], [7, 7.4, 8]);
+  assert.deepEqual([...levels('mag')], [.75, 3.75]);
+  assert.deepEqual([...levels('steel')], [.65, 3.85]);
+  assert.equal(read('highZ - lowZ'), 3.5);
+  assert.equal(read('highZ + lowZ'), read('height'));
+  assert.equal(read('height - remaining - highZ - 1.5').toFixed(2), '0.15');
+  find('nav').children[2].onclick();
+  for (const mm of ['0,40', '0,60', '0,15']) assert.ok(find('#cut').innerHTML.includes(mm));
+  find('nav').children[3].onclick();
+  for (const pos of ['Posición real', 'Separar 8 mm']) {
+    step(pos);
+    for (const mm of ['5,75', '4,00', '2,25']) assert.ok(find('#cut').innerHTML.includes(mm));
+    assert.match(find('#overlay').innerHTML, /Imán · 2,25 mm/);
+    assert.match(find('#overlay').innerHTML, /Acero · 5,75 mm/);
+  }
+  find('nav').children[0].onclick();
+  assert.doesNotMatch(find('#cut').innerHTML, /Norte/);
+});
