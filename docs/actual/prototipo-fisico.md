@@ -83,9 +83,12 @@ alimentado por la pasarela.
   WCH-LinkE, desconectarlo de la malla o acordar quién alimenta.
 - Protección mínima por esclavo: polyfuse ~500 mA en su entrada de 5 V,
   100 µF + 100 nF cerca del LED, 330 Ω en serie con DIN.
-- Datos de vecino: pull-up 4,7 kΩ a 3,3 V por lado y serie 100–220 Ω
-  entre pin y contacto (limita corriente ante cortos/ESD en contactos
-  expuestos que se tocan con los dedos).
+- En **cada extremo de cada línea `D`**, coloca un pull-up externo de
+  **10 kΩ** a los 3,3 V locales del lado del microcontrolador. Entre ese
+  nodo y el contacto intercala un interruptor bidireccional con aislamiento
+  al apagar y, del lado del contacto, una resistencia de **1 kΩ en serie**.
+  Comprueba que el interruptor especifica la fuga `Ioff` sin alimentación.
+  Véase la [guía del CH32](../../firmware/ch32v203-node/ch32/README.md).
 - **Realimentación por datos**: una pieza sin energía unida a otra
   encendida no debe encenderse «a medias» por los pull-ups/protecciones
   del pin. Es regla de producto: comprobarlo explícitamente.
@@ -106,7 +109,7 @@ contactos físicos en la fase 2):
 | Maestro | Esclavo | Notas |
 | --- | --- | --- |
 | 5 V (VBUS) | 5 V vía polyfuse | Alimentación del esclavo |
-| Pin vecino vía serie | Pin vecino vía serie | Datos `D`, pull-up 4,7 kΩ a 3,3 V en cada lado |
+| Contacto `D` | Contacto `D` | En ambos extremos, desde el pin hacia el cable, pull-up de 10 kΩ a 3,3 V local → aislamiento al apagar → serie de 1 kΩ → `D` |
 | GND | GND | Masa común imprescindible |
 
 Antes de alimentar: multímetro entre 5 V y GND en cada pieza (sin
@@ -116,9 +119,11 @@ corto), y revisar que ningún electrodo/LED está a 5 V por error.
 
 - `firmware/common/`: codec del protocolo v0 en C99 portable con tests
   (reutilizable en CH32 y RP2350).
-- Nodo esclavo CH32V203: a escribir (TouchKey, 4 USART, LED,
-  reenvío/deduplicación, animaciones primitivas). El sketch ESP32-C3
-  anterior queda como referencia histórica.
+- El [firmware del esclavo CH32V203](../../firmware/ch32v203-node/README.md)
+  implementa el reenvío, la deduplicación y las animaciones. La
+  [adaptación a la placa](../../firmware/ch32v203-node/ch32/README.md)
+  incluye TouchKey, cuatro enlaces serie y el LED. Queda medir en placa
+  la sensibilidad, los tiempos y las colisiones.
 - Maestro RP2350: Pico SDK + Lua sandbox + API `tacmag`; al principio,
   demo mínima (toque en esclavo → cambia su color) y luego las apps
   Lua de ejemplo (tres en raya, IntelliLamp, letras).
@@ -206,8 +211,10 @@ corto), y revisar que ningún electrodo/LED está a 5 V por error.
 - [ ] 1× WCH-LinkE.
 - [ ] 1–2× Raspberry Pi Pico 2 (sin W: la radio es módulo externo).
 - [ ] Tira/módulo WS2812B 5 V recortable.
-- [ ] Resistencias 330 Ω / 4,7 kΩ / 100–220 Ω / 1 MΩ, condensadores
+- [ ] Resistencias 330 Ω / 10 kΩ / 1 kΩ / 1 MΩ, condensadores
       100 µF y 100 nF, polyfuses ~500 mA.
+- [ ] Un canal de aislamiento bidireccional con `Ioff` especificada por cada
+      extremo de línea `D` utilizado.
 - [ ] Cables Dupont, placa perforada/protoboard, estaño.
 - [ ] Cinta/lámina de cobre + lámina translúcida 1–3 mm.
 - [ ] 2–3× TTP223 de respaldo (solo maestro).

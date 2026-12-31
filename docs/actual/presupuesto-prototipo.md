@@ -29,7 +29,8 @@ detecten el toque y enciendan el LED, sin carcasa ni imanes.
 | 1 | Programador/depurador **WCH-LinkE** | Olimex (UE) 6,95 €; LaskaKit 6,45 € | 7–10 € |
 | 1–2 | **Raspberry Pi Pico 2** (maestro + repuesto) | Lista 5 $; en España ~6–8 € (idealo desde 6,00 €, tiendas ~7,99 €) | 6–16 € |
 | 1 | Tira/módulo LED **WS2812B** recortable (30 LED/m) o LED RGB direccionables sueltos | Tiendas maker/AliExpress | 8–15 € |
-| 1 lote | Cables Dupont, placa perforada/protoboard, resistencias (330 Ω, 4,7 kΩ, 100–220 Ω, 1 MΩ para tacto por software), condensadores 100 µF/100 nF, polyfuses ~500 mA | Lote surtido | 15–30 € |
+| 1 canal por extremo de cada `D` | Aislamiento bidireccional al apagar | Verificar `Ioff` en la ficha del componente | Por cotizar |
+| 1 lote | Cables Dupont, placa perforada/protoboard, resistencias (330 Ω, 10 kΩ, 1 kΩ, 1 MΩ para tacto por software), condensadores 100 µF/100 nF, polyfuses ~500 mA | Lote surtido | 15–30 € |
 | 1 lote | Cinta/lámina de cobre, metacrilato o lámina translúcida fina (1–3 mm) | Electrodo TouchKey + difusor de prueba | 5–15 € |
 | 2–3 | Módulos TTP223 (solo como respaldo para el tacto del maestro) | Pack barato | 3–6 € |
 | 1 | Cargador/fuente 5 V ≥2 A (si no hay) | — | 0–15 € |
@@ -122,7 +123,7 @@ nada. Ojo: BricoGeek lista sin IVA (calculado +21% entre paréntesis).
 | Pico 2 (sin W) ×1–2 | Bixoto ES https://bixoto.com/es/p/raspberry-pi-raspberry-pi-pico-2-b15awycx9f | 8,50 €/ud | 3,99 € envío; 12,49 € ×1 / 20,99 € ×2 puesto en casa |
 | Tira WS2812B 30 LED/m 1 m | Electrónica Embajadores https://www.electronicaembajadores.com/es/Productos/Detalle/IITLZ30/iluminacion-y-senalizacion-general/retroiluminacion-led-monitores/ws2812b-tira-de-led-digital-autoadhesiva-rgb-30-leds-por-metro-equivalente-neopixel-1-m/ | 5,87 € IVA incl. | 6,75 € península, 48–72 h; pedido mínimo 12 € sin IVA |
 | Dupont M-H/M-M/H-H 40 uds c/u | BricoGeek https://tienda.bricogeek.com/cables/1362-cables-dupont-macho-hembra-20-cm-40-unidades.html | ≈5,81 € los 3 tipos | 4,95 € envío <60 €, 24 h |
-| Kit resistencias 1220 uds (330, 4,7k, 100–220, 1M) | BricoGeek https://tienda.bricogeek.com/varios/1341-mega-pack-resistencias-1220-unidades-14-w-5.html | ≈14,40 € | idem |
+| Kit de resistencias de 1220 unidades (comprobar que incluya 330 Ω, 1 kΩ, 10 kΩ y 1 MΩ) | BricoGeek https://tienda.bricogeek.com/varios/1341-mega-pack-resistencias-1220-unidades-14-w-5.html | ≈14,40 € | idem |
 | Kit condensadores (100 µF, 100 nF) | BricoGeek https://tienda.bricogeek.com/varios/1325-kit-de-condensadores-electroliticos-200-unidades.html | ≈5,45 € | idem; 100 nF electrolítico, no cerámico |
 | Cinta cobre 5 mm×15 m | BricoGeek https://tienda.bricogeek.com/accesorios-robotica/793-cinta-de-cobre-adhesiva-5mm-15-metros.html | ≈6,96 € | idem |
 | TTP223 ×3–10 respaldo maestro | BricoGeek https://tienda.bricogeek.com/pulsadores-y-teclados/2000-modulo-pulsador-tactil-ttp223.html | ≈0,30 €/ud | idem |

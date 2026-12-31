@@ -37,7 +37,15 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from dataclasses import dataclass, field
+
+
+AVISO_PISTAS = (
+    "La resistencia de las pistas se basa en trayectos de 20 mm. "
+    "Para el formato de 25 mm queda pendiente recalcular el lazo y el bus "
+    "de la barra según el trazado real de cobre."
+)
 
 
 # ---------------------------------------------------------------- supuestos
@@ -51,7 +59,7 @@ class Supuestos:
     i_led_max: float = 0.036      # A: WS2812B-V6 blanco máximo (3 x 12 mA, docs/actual/leds.md); antes 0,060
     brillo_tipico_frac: float = 96/255  # límite firmware por defecto
     i_tipico: float = 0.002 + (96/255)*0.036  # A: base dormida + LED V6 a 96/255 = 15,6 mA
-    # Contactos y pista
+    # Hipótesis anterior, pendiente de recalcular para el formato de 25 mm.
     r_pista_lazo: float = 0.020   # ohm por salto: 10 mohm por rail (pista
                                   # 20 mm x 1 mm x 35 um ~ 10 mohm)
     # Límites de diseño propuestos (a confirmar con el contacto real)
@@ -64,7 +72,7 @@ class Supuestos:
     bat_dod: float = 0.85         # profundidad de descarga útil
     boost_eff: float = 0.88       # eficiencia boost 3,7->5 V
     bat_i_max: dict = field(default_factory=lambda: {"1x1": 0.12, "2x1": 1.0, "barra": 2.5})  # A salida 5V; 1x1 manda celda 1C, 2x1 boost (celda sufre >1C), barra boost
-    # Barra bateria 1x9 propuesta (2x18 cm, en evaluacion 2026-12-30):
+    # Hipótesis histórica de barra 1x9 (2x18 cm), también pendiente de recalcular.
     # resistencia de lazo del bus interno entre segmentos vecinos de
     # 2 cm. Con vertidos de cobre de ~4 mm x 35 um por rail salen
     # ~2,4 mohm/rail y segmento -> ~5 mohm de lazo; vertido mas ancho
@@ -979,9 +987,11 @@ def main() -> None:
         selftest()
         return
     if args.json:
+        print(AVISO_PISTAS, file=sys.stderr)
         print(json.dumps(resultados_clave(), indent=2, ensure_ascii=False))
         return
     print("# Tablas del modelo de potencia TacMag (generado por sim/potencia.py)\n")
+    print(f"> {AVISO_PISTAS}\n")
     for tabla in (tabla_cadena, tabla_mallas, tabla_brillo, tabla_autonomia,
                   tabla_barra_1x9, tabla_clip_usb, tabla_termica, tabla_phantom,
                   tabla_cortos, extras):
