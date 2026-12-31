@@ -23,8 +23,9 @@ muestran los componentes a tamaño de encapsulado
 eFuse/protección, imanes de bloque escalonados, acero, pogo,
 placa de huecos y 3 tornillos M1,6 avellanados desde abajo).
 
-En ambos píxeles, una [«L» grabada en el marco](../../3d/orientacion.jpg)
-identifica la esquina noroeste, donde se unen los dos bordes macho.
+En el maestro, una [«L» grabada en el marco](../../3d/orientacion.jpg)
+identifica la esquina noroeste, donde se unen los dos bordes macho. Los
+esclavos conservan el marco liso.
 Cada brazo mide 2,2 mm entre centros. El surco tiene 0,50 mm de ancho
 en la superficie y 0,15 mm de profundidad. Quedan 0,45 mm nominales
 de material sobre el alojamiento del imán norte. Hay que comprobar

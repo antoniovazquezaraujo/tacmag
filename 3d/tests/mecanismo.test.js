@@ -121,28 +121,41 @@ test('las mallas, las cotas del corte y las alturas de los imanes coinciden', ()
 test('el maestro lleva marca de orientación y el esclavo conserva el marco liso', () => {
   const { read } = viewer();
   assert.equal(read("'dot' in data"), false);
-  const maestro = fs.readFileSync(path.join(__dirname, '..', '..', 'cad/actual/comun.scad'), 'utf8');
-  assert.match(maestro, /if \(kind == "maestro"\) orientation_mark\(\)/);
-  assert.match(maestro, /if \(center\) orientation_mark\(\)/);
-  const bytes = Buffer.from(read('data.body'), 'base64');
-  const x = [], y = [];
-  for (let i = 0; i < bytes.length; i += 6) {
-    if (bytes.readInt16LE(i + 4) !== 7850) continue;
-    x.push(bytes.readInt16LE(i)); y.push(bytes.readInt16LE(i + 2));
+  const floor = read(`name => {
+    const bytes = Uint8Array.from(atob(data[name]), x => x.charCodeAt(0));
+    const coords = new DataView(bytes.buffer);
+    const points = [];
+    for (let i = 0; i < bytes.length; i += 6)
+      if (coords.getInt16(i + 4, true) === 7850)
+        points.push([coords.getInt16(i, true), coords.getInt16(i + 2, true)]);
+    return points;
+  }`);
+  assert.equal(floor('body').length, 0);
+  const mark = floor('masterBody');
+  for (const [axis, min, max] of [[0, -9000, -6600], [1, 6600, 9000]]) {
+    const values = mark.map(point => point[axis]);
+    assert.deepEqual([Math.min(...values), Math.max(...values)], [min, max]);
   }
-  assert.equal(x.length, 0);
-  assert.equal(y.length, 0);
 });
 
 test('USB-C reversible en los cuatro bordes y en el perímetro 3×3', () => {
   const { find, read } = viewer();
+  read(`const frames = [], renderPart = part;
+    part = (name, x, y, ...args) => {
+      if (name === 'masterBody' || name === 'body') frames.push([name, x, y]);
+      renderPart(name, x, y, ...args);
+    };`);
   find('nav').children[4].onclick();
   assert.equal(find('#edges').children.length, 4);
   for (const full of [true, false]) {
     find('#usbGrid').checked = full;
     find('#usbGrid').onchange();
     find('#edges').children.forEach((button, side) => {
+      read('frames.length = 0');
       button.onclick();
+      assert.equal(read("frames.filter(([name]) => name === 'masterBody').length"), 1);
+      assert.equal(read("frames.some(([name,x,y]) => name === 'masterBody' && !x && !y)"), true);
+      assert.equal(read("frames.filter(([name]) => name === 'body').length"), full ? 8 : 0);
       assert.equal(read('usbSide'), side);
       assert.match(find('#orientation').textContent, side === 0 ? /abajo.*este/ : /arriba.*sur/);
       find('#usbOpen').checked = !find('#usbOpen').checked;
