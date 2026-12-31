@@ -69,6 +69,13 @@ Lo superado: [historia/](historia/).
   `docs/actual/`, este registro, y todo lo superado archivado en
   `docs/historia/` y `cad/historia/` sin borrar nada. Las rutas
   antiguas quedan como páginas de redirección.
+- **Apps mezclador y ambiente** (ideas de Antonio): mezclador RGB
+  3×3 por arrastres desde el centro; ambiente con fundido lento de
+  paletas para dar luz a una habitación.
+- **Micrófono en el módulo sonido: propuesta**, no decisión de
+  hardware. Si se hace, procesado local y solo nivel/ritmo a la app,
+  sin grabar ni transmitir audio; caso de uso: color al ritmo de la
+  música.
 - **Módulo presencia: propuesta** de Antonio (encender cuando pase
   alguien). PIR recomendado para la primera versión por consumo y
   privacidad; mmWave solo si se necesita presencia quieta. API

@@ -20,8 +20,16 @@ probarla tocando sin hardware.
 | `semaforo.lua` | 1×3 o 3×3 | Verde→ámbar→rojo en ciclo | Botón de peatón: acorta el verde |
 | `dibujo.lua` | cualquiera | Lienzo por celdas | Tocar cicla color/pincel, deslizar pinta, toque largo borra |
 | `simon.lua` | 2×2+ con los 4 cuadrantes ocupados | Memoria de secuencia por cuadrantes, como el juguete: reposo en negro, destellos de atracción y luz solo mientras se pulsa; no empieza si falta un cuadrante ni reinicia durante el rojo de fallo | Tocar para empezar y repetir la secuencia |
+| `mezclador.lua` | 3×3 | Mezclador RGB: panel con el color actual, centro marcado en blanco teñido | Arrastrar centro→izquierda +rojo, →derecha +azul, →arriba +verde, →abajo −luminosidad; contrario disminuye, abajo→centro +luminosidad |
 | `metronomo.lua` | 7×5 | Péndulo, BPM y acento cada 4 | Izquierda −5 BPM, derecha +5 |
+| `ambiente.lua` | cualquiera | Luz de habitación: fundido muy lento entre colores de una paleta (24 s por transición) con onda espacial suave | Toque corto cambia de paleta (atardecer/océano/bosque/noche), toque largo pausa/reanuda |
+| `invaders.lua` | 3×4 | El Invaders más pequeño: invaders verdes bajan por las 3 filas superiores; explosión blanca a plena intensidad al derribarlos, puntos/nivel en el registro, fin en rojo si llegan abajo | Fila inferior: izquierda, disparo, derecha (la nave cian va sobre su botón); toque tras el fin reinicia |
 | `presencia.lua` | cualquiera + módulo presencia | Apagado en reposo; al paso enciende ambiente 30 s y funde los últimos 5 s. Sin módulo degrada a ambiente tenue permanente | Toque enciende/renueva como mando manual; en el simulador, «Simular paso» |
+
+Una futura variante reactiva de `ambiente` movería el color al
+ritmo de la música si el módulo sonido lleva micrófono (propuesta,
+ver [modulos.md](modulos.md)): hoy no hay API de micrófono y la app
+funciona sin él.
 
 Temporizador, Simon y metrónomo piden pitido con
 `tacmag.sound.note(...)`: sin módulo sonido devuelve `false` y la
