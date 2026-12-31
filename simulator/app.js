@@ -48,7 +48,7 @@ function startCoordinator(appId) {
   coordinatedApp = null;
   coordinatedSignature = '';
   const COORDINATED = ['tres-en-raya', 'un-pixel', 'letras', 'reloj',
-    'temporizador', 'dado', 'semaforo', 'dibujo', 'simon', 'mezclador', 'metronomo', 'ambiente', 'presencia', 'invaders'];
+    'temporizador', 'dado', 'semaforo', 'dibujo', 'simon', 'mezclador', 'metronomo', 'ambiente', 'invaders'];
   if (!COORDINATED.includes(appId)) return false;
   const pixels = coordinatedPixels();
   if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
@@ -74,7 +74,6 @@ function startCoordinator(appId) {
     mezclador: coordinatedApps.mezclador,
     metronomo: coordinatedApps.metronomo,
     ambiente: coordinatedApps.ambiente,
-    presencia: coordinatedApps.presencia,
     invaders: coordinatedApps.invaders
   };
   if (appId === 'letras') {
@@ -173,7 +172,6 @@ const HELP = {
   bateria: 'Añade un módulo batería: alimenta la malla sin ocupar celda de pantalla. Pueden ponerse varias.',
   sonido: 'Añade un módulo sonido: capacidad anunciada al maestro, no ocupa celda de pantalla.',
   radio: 'Añade un módulo radio Bluetooth/Wi-Fi opcional: no ocupa celda de pantalla.',
-  presencia: 'Añade un módulo presencia: detecta paso/movimiento sin ocupar celda. Usa «Simular paso».',
   retirar: 'Pulsa un píxel para retirarlo en caliente y ver cómo se reorganiza la malla.'
 };
 
@@ -240,16 +238,6 @@ function sceneAmbiente() {
   selected = { x: 9, y: 4 };
 }
 
-function scenePresencia() {
-  clearMesh();
-  for (let y = 2; y < 7; y += 1) {
-    for (let x = 7; x < 12; x += 1) {
-      mesh.addPixel(x, y, x === 9 && y === 4 ? 'maestro' : 'esclavo');
-    }
-  }
-  mesh.addPixel(12, 4, 'presencia');
-  selected = { x: 12, y: 4 };
-}
 
 
 function sceneInvaders() {
@@ -282,11 +270,6 @@ function setApp(appId) {
       !mesh.screenPixels().some((p) => p.type === 'maestro' || p.type === 'usb')) {
     sceneAmbiente();
   }
-  if (appId === 'presencia' &&
-      (!mesh.screenPixels().some((p) => p.type === 'maestro' || p.type === 'usb') ||
-       !mesh.modules().some((m) => m.type === 'presencia'))) {
-    scenePresencia();
-  }
   currentApp = appId;
   document.querySelectorAll('.app-btn').forEach((b) =>
     b.classList.toggle('activa', b.dataset.app === appId));
@@ -304,9 +287,6 @@ function setApp(appId) {
   }
   if (appId === 'ambiente') {
     helpEl.textContent = 'Ambiente: el color cambia muy lentamente. Toque corto cambia de paleta; toque largo pausa o reanuda.';
-  }
-  if (appId === 'presencia') {
-    helpEl.textContent = 'Presencia: panel apagado en reposo. Pulsa «Simular paso» y se enciende 30 s; sin módulo degrada a ambiente tenue.';
   }
   if (appId === 'invaders') {
     helpEl.textContent = 'Invaders 3×4: la fila inferior es izquierda, disparo y derecha; la nave cian está sobre su botón. Derriba los verdes antes de que lleguen abajo.';
@@ -390,12 +370,6 @@ document.getElementById('escena-onda').addEventListener('click', sceneOnda);
 document.getElementById('escena-letras').addEventListener('click', sceneLetras);
 document.getElementById('escena-tres-en-raya').addEventListener('click', sceneTresEnRaya);
 document.getElementById('escena-un-pixel').addEventListener('click', sceneUnPixel);
-document.getElementById('simular-paso').addEventListener('click', () => {
-  if (!coordinator || !coordinator.motion(1)) {
-    mesh.log('Simular paso: no hay módulo presencia en la malla coordinada.');
-  }
-  render();
-});
 document.getElementById('limpiar').addEventListener('click', () => { clearMesh(); render(); });
 
 const pauseBtn = document.getElementById('pausa');
@@ -449,7 +423,7 @@ function render() {
       : (node.powered ? '#111827' : '#030712');
     cell.style.color = node.light.color;
     coordEl.textContent = !node.isModule && node.coord ? `${node.coord.x},${node.coord.y}` : '';
-    typeEl.textContent = { maestro: 'M', usb: '⏚', bateria: '🔋', sonido: '🔊', radio: '📶', presencia: '🚶' }[node.type] || '';
+    typeEl.textContent = { maestro: 'M', usb: '⏚', bateria: '🔋', sonido: '🔊', radio: '📶' }[node.type] || '';
     cell.title = `${node.id} · ${node.typeLabel}${node.powered ? '' : ' · sin alimentación'}`;
   }
 

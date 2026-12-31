@@ -22,7 +22,7 @@
  *   version=1.2.3          tres enteros 0..9999
  *   api=1                  versión de la API tacmag que espera
  *   entry=main.lua         v1: un solo fichero, siempre main.lua
- *   capabilities=sound,radio,battery,presence   subconjunto, puede faltar
+ *   capabilities=sound,radio,battery   subconjunto, puede faltar
  *
  * El SHA-256 da integridad (corrupción en tránsito/almacenamiento
  * se detecta siempre), NO autenticidad: cualquiera con acceso
@@ -53,8 +53,7 @@ extern "C" {
 enum {
     TACMAG_PKG_CAP_BATTERY = 1u << 0,
     TACMAG_PKG_CAP_SOUND   = 1u << 1,
-    TACMAG_PKG_CAP_RADIO   = 1u << 2,
-    TACMAG_PKG_CAP_PRESENCE = 1u << 3
+    TACMAG_PKG_CAP_RADIO   = 1u << 2
 };
 
 typedef struct {

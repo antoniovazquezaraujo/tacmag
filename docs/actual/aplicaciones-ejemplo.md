@@ -24,7 +24,6 @@ probarla tocando sin hardware.
 | `metronomo.lua` | 7×5 | Péndulo, BPM y acento cada 4 | Izquierda −5 BPM, derecha +5 |
 | `ambiente.lua` | cualquiera | Luz de habitación: fundido muy lento entre colores de una paleta (24 s por transición) con onda espacial suave | Toque corto cambia de paleta (atardecer/océano/bosque/noche), toque largo pausa/reanuda |
 | `invaders.lua` | 3×4 | El Invaders más pequeño: invaders verdes bajan por las 3 filas superiores; explosión blanca a plena intensidad al derribarlos, puntos/nivel en el registro, fin en rojo si llegan abajo | Fila inferior: izquierda, disparo, derecha (la nave cian va sobre su botón); toque tras el fin reinicia |
-| `presencia.lua` | cualquiera + módulo presencia | Apagado en reposo; al paso enciende ambiente 30 s y funde los últimos 5 s. Sin módulo degrada a ambiente tenue permanente | Toque enciende/renueva como mando manual; en el simulador, «Simular paso» |
 
 Una futura variante reactiva de `ambiente` movería el color al
 ritmo de la música si el módulo sonido lleva micrófono (propuesta,

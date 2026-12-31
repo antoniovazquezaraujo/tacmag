@@ -61,11 +61,8 @@ avisador.
   (2026-12-31): micrófono en el mismo módulo para apps reactivas a la
   música, con procesado local y solo magnitudes derivadas
   (nivel/ritmo), sin grabar ni transmitir audio.
-- **Presencia**: módulo sensor propuesto (2026-12-31) para
-  encender al paso; PIR recomendado primero por consumo/privacidad,
-  mmWave solo si hace falta presencia quieta. API
-  `presence.available()/level()/on_motion(level)`, solo magnitud
-  derivada; sin módulo la app degrada, no finge detectar.
+- **Presencia**: solo idea futura anotada en [modulos.md](modulos.md);
+  no implementada (ni API, ni app, ni módulo).
 - **Clip USB de borde**: inyector mínimo (no 2×2) para alimentar
   paneles grandes/largos desde una regleta; varios repartidos,
   ~1 A por clip. Detalle: [modulos.md](modulos.md).
@@ -117,7 +114,7 @@ identidad por UID de fábrica (identidad ≠ posición). Detalle:
 `on_long_touch` (600 ms, exige que el esclavo confirme 600 ms de
 pulsación: retirar la pieza no lo dispara), `on_shape`, temporizadores,
 luz/parpadeo/respiración/patrones, `text`,
-`power`/`sound`/`radio`/`presence`.
+`power`/`sound`/`radio`.
 Deslizar = pulsar el siguiente sin soltar el anterior. Tutorial:
 [tutorial-api.md](tutorial-api.md) y `tutorial/index.html` (Lua real
 en el navegador, modo libre). Ejemplos:
