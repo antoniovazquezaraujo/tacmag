@@ -48,7 +48,7 @@ function startCoordinator(appId) {
   coordinatedApp = null;
   coordinatedSignature = '';
   const COORDINATED = ['tres-en-raya', 'un-pixel', 'letras', 'reloj',
-    'temporizador', 'dado', 'semaforo', 'dibujo', 'simon', 'metronomo'];
+    'temporizador', 'dado', 'semaforo', 'dibujo', 'simon', 'mezclador', 'metronomo'];
   if (!COORDINATED.includes(appId)) return false;
   const pixels = coordinatedPixels();
   if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
@@ -71,6 +71,7 @@ function startCoordinator(appId) {
     semaforo: coordinatedApps.semaforo,
     dibujo: coordinatedApps.dibujo,
     simon: coordinatedApps.simon,
+    mezclador: coordinatedApps.mezclador,
     metronomo: coordinatedApps.metronomo
   };
   if (appId === 'letras') {
@@ -206,11 +207,31 @@ function simonMeshIsSuitable() {
   return [1, 2, 3, 4].every((q) => seen.has(q));
 }
 
+function sceneMezclador() {
+  clearMesh();
+  for (let y = 3; y < 6; y += 1) {
+    for (let x = 8; x < 11; x += 1) {
+      mesh.addPixel(x, y, x === 9 && y === 4 ? 'maestro' : 'esclavo');
+    }
+  }
+  selected = { x: 9, y: 4 };
+}
+
+function mezcladorMeshIsSuitable() {
+  const pixels = mesh.screenPixels();
+  if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
+  const xs = pixels.map((p) => p.x); const ys = pixels.map((p) => p.y);
+  return pixels.length === 9
+    && Math.max(...xs) - Math.min(...xs) === 2
+    && Math.max(...ys) - Math.min(...ys) === 2;
+}
+
 function setApp(appId) {
   // Simon necesita cuatro cuadrantes y un maestro. Si la escena actual
   // no sirve (p. ej. los tres píxeles iniciales en fila), preparar una
   // 4x4 en vez de abrir una app que parece muerta.
   if (appId === 'simon' && !simonMeshIsSuitable()) sceneSimon();
+  if (appId === 'mezclador' && !mezcladorMeshIsSuitable()) sceneMezclador();
   currentApp = appId;
   document.querySelectorAll('.app-btn').forEach((b) =>
     b.classList.toggle('activa', b.dataset.app === appId));
@@ -223,6 +244,9 @@ function setApp(appId) {
       : `Aplicación «${appId}» entregada a ${entryPoints} píxel(es) maestro/USB; se propaga por vecinos.`)
     : `Aplicación «${appId}» no entregada: no hay ningún maestro/USB que alimente la malla.`;
   logEl.appendChild(li);
+  if (appId === 'mezclador') {
+    helpEl.textContent = 'Mezclador: arrastra desde el centro (marcado en blanco) a la izquierda +rojo, a la derecha +azul, arriba +verde, abajo −luminosidad. El movimiento contrario disminuye; de abajo al centro sube la luminosidad.';
+  }
   if (appId === 'simon') {
     helpEl.textContent = 'Simon: los cuadrantes se encienden por turnos. Toca cualquier píxel para empezar, mira la secuencia y repítela tocando los cuadrantes.';
   }

@@ -1,6 +1,6 @@
 /*
  * Tests de las aplicaciones de ejemplo nuevas de simulator/lua:
- * reloj, temporizador, dado, semáforo, dibujo, Simon y metrónomo,
+ * reloj, temporizador, dado, semáforo, dibujo, Simon, mezclador y metrónomo,
  * ejecutadas contra esclavos virtuales por el protocolo real.
  * Ejecutar desde firmware/host-lua (make test).
  */
@@ -110,6 +110,19 @@ static void simon_wait_dim(tacmag_lua_host_t *host)
     int i;
     for (i = 0; i < 30 && simon_flash(host); i++)
         tacmag_lua_host_step(host, 100);
+}
+
+
+/* Arrastre en mezclador 3x3 con maestro en el centro. */
+static void drag3(tacmag_lua_host_t *host, int x1, int y1, int x2, int y2)
+{
+    touch_at(host, x1, y1, 1, 1);
+    tacmag_lua_host_step(host, 300);
+    touch_at(host, x2, y2, 1, 1);
+    tacmag_lua_host_step(host, 300);
+    tacmag_lua_host_release(host, (x1 == 1 && y1 == 1) ? MASTER : id_at(x1, y1));
+    tacmag_lua_host_release(host, (x2 == 1 && y2 == 1) ? MASTER : id_at(x2, y2));
+    tacmag_lua_host_step(host, 900);
 }
 
 int main(void)
@@ -392,6 +405,43 @@ int main(void)
         }
         for (q = 1; q <= 4; q++) distinct += seen[q];
         CHECK(distinct >= 3); /* sigue en atracción, sin partida */
+    }
+    tacmag_lua_host_destroy(&host);
+
+
+    /* --- Mezclador 3x3: gestos RGB/luminosidad en ambos sentidos --- */
+    grid(&host, 3, 3, 1, 1);
+    CHECK(tacmag_lua_host_load_file(&host,
+                                    "../../simulator/lua/mezclador.lua"));
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(r == g && g == b && r > 0); /* gris neutro en el panel */
+    {
+        uint8_t cr, cg, cb;
+        led_at(&host, 1, 1, 1, 1, &cr, &cg, &cb);
+        /* Centro marcado: más claro que una esquina. En el maestro
+         * el RGB local puede no llevar brillo; basta que difiera
+         * o que su brillo local sea mayor. */
+        CHECK(cr != r || host.local_brightness > r);
+    }
+    drag3(&host, 1, 1, 0, 1); /* centro->izquierda: +rojo */
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b); CHECK(r > g && g == b);
+    drag3(&host, 0, 1, 1, 1); /* contrario: -rojo */
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b); CHECK(r == g && g == b);
+    drag3(&host, 1, 1, 2, 1); /* +azul */
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b); CHECK(b > r && r == g);
+    drag3(&host, 2, 1, 1, 1); /* -azul */
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b); CHECK(r == g && g == b);
+    drag3(&host, 1, 1, 1, 0); /* +verde */
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b); CHECK(g > r && r == b);
+    drag3(&host, 1, 0, 1, 1); /* -verde */
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b); CHECK(r == g && g == b);
+    {
+        uint8_t before = r;
+        drag3(&host, 1, 1, 1, 2); /* centro->abajo: -luminosidad */
+        led_at(&host, 0, 0, 1, 1, &r, &g, &b); CHECK(r < before);
+        drag3(&host, 1, 2, 1, 1); /* abajo->centro: +luminosidad */
+        led_at(&host, 0, 0, 1, 1, &r, &g, &b); CHECK(r == before);
     }
     tacmag_lua_host_destroy(&host);
 

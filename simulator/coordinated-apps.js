@@ -378,6 +378,66 @@
       sequence: [...sequence], attract, held: held.size }) };
   }
 
+  function mezclador(tacmag) {
+    // Espejo de mezclador.lua: panel 3x3 con el color actual,
+    // centro marcado en blanco teñido. Centro->izquierda +rojo,
+    // ->derecha +azul, ->arriba +verde, ->abajo -luminosidad;
+    // el movimiento contrario disminuye (abajo->centro +lum).
+    let r = 96; let g = 96; let b = 96; let lum = 0.6;
+    const held = new Set();
+    let last = null; let lastReleaseMs = -1000;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const center = () => {
+      const s = tacmag.shape();
+      return { x: Math.floor(s.width / 2), y: Math.floor(s.height / 2) };
+    };
+    const hex = (rr, gg, bb) => '#' + [rr, gg, bb]
+      .map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+    function render() {
+      const c = center();
+      for (const pixel of tacmag.pixels()) {
+        const { x, y } = localXY(tacmag, pixel);
+        if (x === c.x && y === c.y) {
+          tacmag.light(pixel, hex((r + 255) / 2 * lum,
+            (g + 255) / 2 * lum, (b + 255) / 2 * lum));
+        } else tacmag.light(pixel, hex(r * lum, g * lum, b * lum));
+      }
+    }
+    function gesture(from, to) {
+      const c = center();
+      const fx = from.x - c.x; const fy = from.y - c.y;
+      const tx = to.x - c.x; const ty = to.y - c.y;
+      if (fx === 0 && fy === 0 && tx === -1 && ty === 0) r = clamp(r + 32, 0, 255);
+      else if (fx === -1 && fy === 0 && tx === 0 && ty === 0) r = clamp(r - 32, 0, 255);
+      else if (fx === 0 && fy === 0 && tx === 1 && ty === 0) b = clamp(b + 32, 0, 255);
+      else if (fx === 1 && fy === 0 && tx === 0 && ty === 0) b = clamp(b - 32, 0, 255);
+      else if (fx === 0 && fy === 0 && tx === 0 && ty === -1) g = clamp(g + 32, 0, 255);
+      else if (fx === 0 && fy === -1 && tx === 0 && ty === 0) g = clamp(g - 32, 0, 255);
+      else if (fx === 0 && fy === 0 && tx === 0 && ty === 1) lum = clamp(lum - 0.1, 0.1, 1);
+      else if (fx === 0 && fy === 1 && tx === 0 && ty === 0) lum = clamp(lum + 0.1, 0.1, 1);
+      else return;
+      tacmag.log(`mezclador RGB ${r} ${g} ${b} lum ${lum.toFixed(1)}`);
+      render();
+    }
+    tacmag.on_touch((pixel) => {
+      const cell = localXY(tacmag, pixel);
+      const sliding = held.size > 0
+        || (last && tacmag.now_ms() - lastReleaseMs <= 150);
+      if (sliding && last && (last.x !== cell.x || last.y !== cell.y)) {
+        gesture(last, cell);
+      }
+      held.add(pixel.id);
+      last = cell;
+    });
+    tacmag.on_release((pixel) => {
+      held.delete(pixel.id);
+      if (held.size === 0) lastReleaseMs = tacmag.now_ms();
+    });
+    tacmag.on_shape(render);
+    render();
+    return { state: () => ({ r, g, b, lum }) };
+  }
+
   function metronomo(tacmag) {
     let bpm = 60; let beat = 0; let nextBeat = null;
     const interval = () => Math.floor(60000 / bpm);
@@ -415,7 +475,7 @@
   }
 
   const api = { tresEnRaya, intelliLamp, letras,
-    reloj, temporizador, dado, semaforo, dibujo, simon, metronomo };
+    reloj, temporizador, dado, semaforo, dibujo, simon, mezclador, metronomo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.TacMagCoordinatedApps = api;
 })(typeof window !== 'undefined' ? window : globalThis);

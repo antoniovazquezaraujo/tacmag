@@ -469,3 +469,32 @@ test('Simon: forma sin cuatro cuadrantes no empieza; reinicio espera al rojo', (
   const lit = [...orders.values()].filter((o) => o.type === 'light');
   assert.equal(lit.length, 1);
 });
+
+test('Mezclador 3x3: gestos RGB y luminosidad en ambos sentidos', () => {
+  const apps = require('../coordinated-apps.js');
+  const orders = new Map();
+  const runtime = createCoordinator({
+    pixels: grid(3, 3),
+    sendLight: (id, order) => orders.set(id, order)
+  });
+  const app = apps.mezclador(runtime.tacmag);
+  assert.deepEqual(app.state(), { r: 96, g: 96, b: 96, lum: 0.6 });
+  // Panel con el color actual y centro marcado distinto.
+  assert.equal(orders.get('p-0-0').color, '#3a3a3a');
+  assert.notEqual(orders.get('p-1-1').color, orders.get('p-0-0').color);
+  const drag = (from, to) => {
+    runtime.touch(`p-${from[0]}-${from[1]}`);
+    runtime.touch(`p-${to[0]}-${to[1]}`);
+    runtime.release(`p-${from[0]}-${from[1]}`);
+    runtime.release(`p-${to[0]}-${to[1]}`);
+    runtime.tick(runtime.tacmag.now_ms() + 1000);
+  };
+  drag([1,1],[0,1]); assert.equal(app.state().r, 128); // +rojo
+  drag([0,1],[1,1]); assert.equal(app.state().r, 96);  // -rojo
+  drag([1,1],[2,1]); assert.equal(app.state().b, 128); // +azul
+  drag([2,1],[1,1]); assert.equal(app.state().b, 96);  // -azul
+  drag([1,1],[1,0]); assert.equal(app.state().g, 128); // +verde
+  drag([1,0],[1,1]); assert.equal(app.state().g, 96);  // -verde
+  drag([1,1],[1,2]); assert.ok(Math.abs(app.state().lum - 0.5) < 1e-9);
+  drag([1,2],[1,1]); assert.ok(Math.abs(app.state().lum - 0.6) < 1e-9);
+});
