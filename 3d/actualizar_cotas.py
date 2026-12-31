@@ -1,4 +1,4 @@
-"""Actualiza las cotas y las mallas del difusor y la lengüeta en el visor autónomo."""
+"""Actualiza las cotas y las mallas del marco, el difusor, los pasivos, la lengüeta y la pasarela en el visor autónomo."""
 import argparse
 import base64
 import json
@@ -39,6 +39,7 @@ def main():
         dims, = run_probe("cotas", root / "cotas.csg")
         parts = [
             ("const dimensions = ", ";", json.dumps(dims)),
+            ("  body:\n", ",\n", mesh(root, "marco")),
             ("  top:\n", ",\n", mesh(root, "difusor")),
             ("  cap:\n", ",\n", mesh(root, "pasivos-a")),
             ("  smd:\n", ",\n", mesh(root, "pasivos-b")),

@@ -118,6 +118,21 @@ test('las mallas, las cotas del corte y las alturas de los imanes coinciden', ()
   assert.doesNotMatch(find('#cut').innerHTML, /Norte/);
 });
 
+test('la marca de orientación está grabada en la esquina noroeste del marco', () => {
+  const { read } = viewer();
+  assert.equal(read("'dot' in data"), false);
+  const bytes = Buffer.from(read('data.body'), 'base64');
+  const x = [], y = [];
+  // Vértices del fondo del grabado a 8,00 − 0,15 mm, en micras.
+  for (let i = 0; i < bytes.length; i += 6) {
+    if (bytes.readInt16LE(i + 4) !== 7850) continue;
+    x.push(bytes.readInt16LE(i));
+    y.push(bytes.readInt16LE(i + 2));
+  }
+  assert.deepEqual([Math.min(...x), Math.max(...x)], [-9000, -6600]);
+  assert.deepEqual([Math.min(...y), Math.max(...y)], [6600, 9000]);
+});
+
 test('USB-C reversible en los cuatro bordes y en el perímetro 3×3', () => {
   const { find, read } = viewer();
   find('nav').children[4].onclick();

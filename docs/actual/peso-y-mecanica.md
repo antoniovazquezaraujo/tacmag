@@ -23,6 +23,13 @@ muestran los componentes a tamaño de encapsulado
 eFuse/protección, imanes de bloque escalonados, acero, pogo,
 placa de huecos y 3 tornillos M1,6 avellanados desde abajo).
 
+En ambos píxeles, una [«L» grabada en el marco](../../3d/orientacion.jpg)
+identifica la esquina noroeste, donde se unen los dos bordes macho.
+Cada brazo mide 2,2 mm entre centros. El surco tiene 0,50 mm de ancho
+en la superficie y 0,15 mm de profundidad. Quedan 0,45 mm nominales
+de material sobre el alojamiento del imán norte. Hay que comprobar
+la legibilidad y la resistencia del grabado en el prototipo.
+
 ### Qué lleva de más el maestro
 
 En planta, casi nada: RP2354A QFN-60 de 7×7 mm frente a CH32V203
