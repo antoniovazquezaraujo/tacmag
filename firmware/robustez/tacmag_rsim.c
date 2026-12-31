@@ -488,6 +488,7 @@ static void boot_master(rsim_node_t *n)
     n->mhal.local_light = master_local_light;
     n->mhal.on_touch = master_on_touch;
     n->mhal.on_shape = master_on_shape;
+    n->mhal.bench_power = true;
     tacmag_master_init(&n->master, &n->mhal, n->id);
 }
 

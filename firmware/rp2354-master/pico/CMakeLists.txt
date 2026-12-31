@@ -51,6 +51,7 @@ set(LUA_SOURCES
 
 add_executable(tacmag_master
     main.c
+    ../tacmag_files.c
     ../tacmag_master.c
     ../tacmag_lua.c
     ../tacmag_app_package.c
@@ -66,7 +67,7 @@ target_include_directories(tacmag_master PRIVATE
     ${LUA_SRC}
 )
 
-target_compile_definitions(tacmag_master PRIVATE TACMAG_WITH_LUA)
+target_compile_definitions(tacmag_master PRIVATE TACMAG_WITH_LUA PICO_STACK_SIZE=32768)
 # Velocidad de enlace: 19200 por defecto (docs/actual/protocolo-v0.md).
 # Probar 115200: ./build.sh -DTACMAG_LINK_BAUD=115200
 if(TACMAG_LINK_BAUD)
@@ -81,6 +82,8 @@ target_link_libraries(tacmag_master
     pico_unique_id
     hardware_adc
     hardware_clocks
+    hardware_flash
+    hardware_sync
     hardware_gpio
     hardware_irq
     hardware_pio
@@ -92,3 +95,18 @@ pico_enable_stdio_usb(tacmag_master 1)
 pico_enable_stdio_uart(tacmag_master 0)
 
 pico_add_extra_outputs(tacmag_master) # .uf2, .bin, .hex, .map
+
+# Un solo núcleo. Reservar 32 KiB para la pila de Lua y las ISR fuera del heap.
+file(READ "${PICO_SDK_PATH}/src/rp2_common/pico_crt0/rp2350/memmap_default.ld" layout)
+string(REPLACE "LENGTH = 512k" "LENGTH = 480k" layout "${layout}")
+string(REPLACE "0x20081000, LENGTH = 4k" "0x20078000, LENGTH = 32k" layout "${layout}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/master.ld" "${layout}
+ASSERT(LENGTH(SCRATCH_Y) == 32k && LENGTH(RAM) == 480k, \"Unexpected SDK memory layout\")
+")
+pico_set_linker_script(tacmag_master "${CMAKE_CURRENT_BINARY_DIR}/master.ld")
+option(TACMAG_APP_FLASH "Reservar los últimos 280 KiB de flash para aplicaciones" OFF)
+if(TACMAG_APP_FLASH)
+    target_compile_definitions(tacmag_master PRIVATE TACMAG_APP_FLASH=1)
+    file(APPEND "${CMAKE_CURRENT_BINARY_DIR}/master.ld" "ASSERT(__flash_binary_end <= ORIGIN(FLASH)+LENGTH(FLASH)-280k, \"Firmware overlaps app storage\")
+")
+endif()

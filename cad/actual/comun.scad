@@ -126,8 +126,9 @@ eps = 0.02;
 
 
 // ---------- utilidades ----------
+rigid_tracks = ["+", "GND", "D", "GND", "+"];
 function track_color(i) =
-    abs(i) == 1 ? [0.72, 0.55, 0.18] : [0.90, 0.70, 0.22]; // GND / + y D
+    rigid_tracks[i+2] == "GND" ? [0.72, 0.55, 0.18] : [0.90, 0.70, 0.22]; // GND / + y D
 
 module rounded_rect_2d(w, d, r) {
     hull() {
@@ -523,15 +524,7 @@ module rigid_3x3(full = false, center_lift = 0, holes = false) {
 // bajos centro z=2,25 y altos centro z=5,75 (sin cruces de esquina).
 // Contactos/pogo a z=4,00, centro del grosor. Mínimo teórico con
 // todo apretado ~7,4 mm; 8,0 deja tolerancias y mezcla de luz.
-// OJO USB-C del maestro: un receptáculo USB-C mide ~8,94 de ancho
-// x 3,26 de alto x ~7,4 de fondo. En un píxel de 20 mm solo cabe
-// con el eje horizontal saliendo por una cara, y esa cara es un
-// borde de acople: aquí sale por el sur y ese borde del maestro
-// NO acopla (sin ranura, pads ni acero al sur). El maestro queda
-// obligado a vivir en el perímetro sur de la malla si se quiere
-// cable; en el interior solo funciona sin cable (baterías/clips).
-// Alternativas a decidir: USB solo en un clip/dock de datos, o
-// aceptar el maestro perimetral. No se ha fingido que quepa gratis.
+// El receptáculo se monta únicamente en la pasarela USB reversible.
 detail_floor_t = 0.8;
 detail_wall = 1.0;
 detail_pcb_t = 1.6;
@@ -553,10 +546,10 @@ detail_touch_ic = [2.9, 2.8, 1.1];  // TTP223 SOT-23-6 (solo maestro)
 
 // Carcasa hueca de detalle: suelo, paredes, marco superior con
 // ventana de difusor, ranura(s) hembra a toda la altura, bolsillos
-// de imán/acero y, en el maestro, boca USB-C al sur.
+// de imán/acero y, en el módulo USB, boca USB-C al sur.
 module detail_shell(kind, center = false) {
     color(concat((center || kind == "maestro") ? shell_color("maestro")
-                                   : shell_color("esclavo"),
+                                   : shell_color(kind),
                  [shell_alpha]))
     difference() {
         rounded_plate(pixel_size, pixel_size, pixel_h, rigid_corner_r);
@@ -571,10 +564,9 @@ module detail_shell(kind, center = false) {
             rounded_plate(diffuser_size + 2*diffuser_clearance,
                           diffuser_size + 2*diffuser_clearance,
                           detail_diffuser_t + 2*eps, diffuser_radius);
-        // Este hembra siempre; sur hembra solo en el esclavo (en el
-        // maestro el sur lo ocupa el USB-C, ver cabecera)
+        // Este hembra siempre; sur hembra en los dos píxeles
         rigid_female_cut_east(full = true);
-        if (kind != "maestro")
+        if (kind != "usb")
             rotate([0, 0, -90])
                 rigid_female_cut_east(full = true);
         // Bolsillos imán oeste/norte y acero este/(sur)
@@ -582,11 +574,11 @@ module detail_shell(kind, center = false) {
         rotate([0, 0, -90])
             rigid_magnet_pockets_west(rigid_magnet_z_high);
         rigid_steel_pockets_east(rigid_magnet_z_low);
-        if (kind != "maestro")
+        if (kind != "usb")
             rotate([0, 0, -90])
                 rigid_steel_pockets_east(rigid_magnet_z_high);
-        // Boca USB-C sur del maestro (con holgura de montaje)
-        if (kind == "maestro")
+        // Boca USB-C sur del módulo (con holgura de montaje)
+        if (kind == "usb")
             translate([-(detail_usbc[0] + 0.3)/2, -pixel_size/2 - eps,
                        detail_pcb_z + detail_pcb_t - detail_usbc[2]/2 - 0.15])
                 cube([detail_usbc[0] + 0.3, detail_wall + 2*eps,
@@ -617,11 +609,11 @@ module detail_mechanics(kind, retract = 0) {
     rotate([0, 0, -90])
         rigid_male_west(full = true, retract = retract);
     rigid_female_lining_east(full = true, holes = true);
-    if (kind != "maestro")
+    if (kind != "usb")
         rotate([0, 0, -90])
             rigid_female_lining_east(full = true, holes = true);
     rigid_elements_low();
-    rigid_elements_high(kind != "maestro");
+    rigid_elements_high(kind != "usb");
     // Tornillos M1,6 avellanados desde abajo hasta la PCB
     color([0.60, 0.62, 0.65])
     // Tres, no cuatro: el cuarto caería sobre el MCU inferior
@@ -634,7 +626,7 @@ module detail_mechanics(kind, retract = 0) {
 }
 
 // PCB recortada: esquinas fuera (imanes/acero) y muescas este/sur
-// frente a los yugos; en el maestro, ventana sur para el USB-C
+// frente a los yugos; en el módulo, ventana sur para el USB-C
 // mid-mount. Sin estos recortes la PCB de 17,2 solaparía la
 // mecánica: es parte del diseño, no un detalle cosmético.
 module detail_pcb(kind) {
@@ -662,76 +654,83 @@ module detail_pcb(kind) {
         // Muesca este frente al yugo (x > 7,9 entre y -6..6)
         translate([7.9, -6, detail_pcb_z - eps])
             cube([1.0, 12, detail_pcb_t + 2*eps]);
-        if (kind != "maestro")
+        if (kind != "usb")
             translate([-6, -8.9, detail_pcb_z - eps])
                 cube([12, 1.0, detail_pcb_t + 2*eps]);
-        if (kind == "maestro")
+        if (kind == "usb")
             // Ventana del USB-C mid-mount (el cuerpo cruza la PCB)
-            translate([-detail_usbc[0]/2, -pixel_size/2,
+            translate([-detail_usbc[0]/2 - 0.15, -pixel_size/2,
                        detail_pcb_z - eps])
-                cube([detail_usbc[0], detail_usbc[1],
+                cube([detail_usbc[0]+0.3, detail_usbc[1]+0.15,
                       detail_pcb_t + 2*eps]);
     }
 }
 
 // Componentes sobre la PCB a tamaño de encapsulado. Posiciones
 // orientativas de layout. Pendiente resolver solapes entre encapsulados.
-module detail_components(kind, report = false) {
+module detail_components(kind, report = false, group = "all") {
     // Las sondas reciben las mismas cajas que se dibujan en el modelo.
     module package(name, pos, size) {
         if (report) echo([name, pos, size]);
-        translate(pos) cube(size);
+        if (group == "all" || name[0] == group) translate(pos) cube(size);
     }
 
     top = detail_pcb_z + detail_pcb_t; // 4,10
-    // LED WS2812B-V6 5050 en el centro, bajo el electrodo anular
-    color([1.0, 0.85, 0.45])
-        package("LED", [-detail_led[0]/2, -detail_led[1]/2, top], detail_led);
-    // MCU en la cara inferior de la PCB, noroeste (en la superior
-    // solaparía en planta con el LED central: 7x7 + 5x5 no caben)
-    mcu = kind == "maestro" ? detail_mcu_master : detail_mcu_slave;
-    color([0.08, 0.08, 0.10])
-        package("MCU", [-6.9, 0.1, detail_pcb_z - mcu[2]], mcu);
-    // Regulador 3,3 V SOT-223 al este, girado
-    color([0.15, 0.15, 0.18])
-        package("Regulador", [7.6 - detail_reg[1], -2.5, top], [detail_reg[1], detail_reg[0], detail_reg[2]]);
-    // Condensadores 1206/0805 y resistencias: desacoplo, CC del
-    // USB (maestro), guarda de datos y eFuse/protección de raíl
-    color([0.65, 0.45, 0.25])
-    for (p = [[-6.8, -3.8, "A1"], [-3.2, -3.8, "A2"], [0.4, -3.8, "A3"], [4.8, -3.8, "A4"]])
-        package(p[2], [p[0], p[1], top], [3.2, 1.6, 1.1]); // 1206
-    color([0.25, 0.25, 0.30])
-    for (p = [[-6.8, -5.6, "B1"], [-4.6, -5.6, "B2"], [0.2, 3.4, "B3"], [2.6, 3.4, "B4"]])
-        package(p[2], [p[0], p[1], top], [2.0, 1.25, 0.6]); // 0805
-    // Protección de raíl / eFuse (QFN orientativo) al sureste
-    color([0.12, 0.12, 0.16])
-        package("eFuse", [4.8, -7.6, top], [3.0, 3.0, 0.8]);
-    if (kind == "maestro") {
-        // USB-C mid-mount: cara a ras del sur, cuerpo cruzando la
-        // ventana de la PCB; centro a la altura de la cara superior
-        // de la PCB. Punta interior a 0,15 del LED central.
-        color([0.70, 0.72, 0.75])
-            package("USB", [-detail_usbc[0]/2, -pixel_size/2,
-                       top - detail_usbc[2]/2], detail_usbc);
-        // Lengüeta interna del conector (visible en la boca)
-        color([0.20, 0.20, 0.22])
-            translate([-3.4, -pixel_size/2, top - 0.35])
-                cube([6.8, 5.5, 0.7]);
-        // TTP223 de tacto (el RP2354A no trae TouchKey) al noreste
-        color([0.12, 0.12, 0.16])
-            package("Tacto", [4.0, 4.1, top], detail_touch_ic);
-        // Cristal 12 MHz 3,2x2,5 junto al MCU
-        color([0.75, 0.78, 0.82])
-            package("Cristal", [0.2, 5.0, top], [3.2, 2.5, 0.8]);
-        // Protección ESD del USB (SOT-23 orientativo)
-        color([0.15, 0.15, 0.18])
-            package("ESD", [-6.9, -7.6, top], [2.9, 1.6, 1.1]);
+    if (kind == "usb") {
+        // Envolventes de reserva. Revisar huellas, pasivos y pistas antes de fabricar.
+        color([0.1,0.12,0.17]) {
+            package("MCU", [-6.9,0.1,detail_pcb_z-detail_mcu_slave[2]], detail_mcu_slave);
+            package("eFuse", [3.8,0,top], [3,3,0.8]);
+            package("CC", [0.2,0,top], [3,3,1]);
+            package("ESD", [-3.3,-1.7,top], [2.9,1.6,1.1]);
+            package("Regulador", [-6.5,0,top], detail_reg);
+            package("Cristal", [0.2,4.2,top], [3.2,2.5,0.8]);
+        }
+        color([0.70,0.72,0.75])
+            difference() {
+                package("USB", [-detail_usbc[0]/2,-pixel_size/2,top-detail_usbc[2]/2],
+                        detail_usbc);
+                translate([-4.15,-pixel_size/2-eps,top-1.25]) cube([8.3,6.6,2.5]);
+            }
+        color([0.15,0.18,0.22])
+            translate([-3.2,-pixel_size/2+0.9,top-0.3]) cube([6.4,6,0.6]);
     } else {
-        // Esclavo: sin TTP223 (TouchKey integrado en el CH32) ni
-        // cristal/USB; queda sitio para guarda phantom-power
-        // (supervisor + aislamiento, ver validación eléctrica)
+        // LED WS2812B-V6 5050 en el centro, bajo el electrodo anular
+        color([1.0, 0.85, 0.45])
+            package("LED", [-detail_led[0]/2, -detail_led[1]/2, top], detail_led);
+        // MCU en la cara inferior de la PCB, noroeste (en la superior
+        // solaparía en planta con el LED central: 7x7 + 5x5 no caben)
+        mcu = kind == "maestro" ? detail_mcu_master : detail_mcu_slave;
+        color([0.08, 0.08, 0.10])
+            package("MCU", [-6.9, 0.1, detail_pcb_z - mcu[2]], mcu);
+        // Regulador 3,3 V SOT-223 al este, girado
+        color([0.15, 0.15, 0.18])
+            package("Regulador", [7.6 - detail_reg[1], -2.5, top], [detail_reg[1], detail_reg[0], detail_reg[2]]);
+        // Condensadores 1206/0805 y resistencias: desacoplo,
+        // guarda de datos y eFuse/protección de raíl
+        color([0.65, 0.45, 0.25])
+        for (p = [[-6.8, -4.45, "A1"], [-3.2, -4.45, "A2"], [0.4, -4.45, "A3"], [4.4, -4.45, "A4"]])
+            package(p[2], [p[0], p[1], top], [3.2, 1.6, 1.1]); // 1206
+        color([0.25, 0.25, 0.30])
+        for (p = [[-6.8, -6.1, "B1"], [-4.6, -6.1, "B2"], [0.2, 3.4, "B3"], [-3.1, 3.4, "B4"]])
+            package(p[2], [p[0], p[1], top], [2.0, 1.25, 0.6]); // 0805
+        // Protección de raíl / eFuse (QFN orientativo) al sureste
         color([0.12, 0.12, 0.16])
-            package("Guarda", [4.0, 4.1, top], [2.9, 2.8, 1.1]);
+            package("eFuse", [4.8, -7.6, top], [3.0, 3.0, 0.8]);
+        if (kind == "maestro") {
+            // TTP223 de tacto (el RP2354A no trae TouchKey) al noreste
+            color([0.12, 0.12, 0.16])
+                package("Tacto", [4.0, 4.1, top], detail_touch_ic);
+            // Cristal 12 MHz 3,2x2,5 junto al MCU
+            color([0.75, 0.78, 0.82])
+                package("Cristal", [0.2, 5.0, top], [3.2, 2.5, 0.8]);
+        } else {
+            // Esclavo: sin TTP223 (TouchKey integrado en el CH32) ni
+            // cristal/USB; queda sitio para guarda phantom-power
+            // (supervisor + aislamiento, ver validación eléctrica)
+            color([0.12, 0.12, 0.16])
+                package("Guarda", [4.0, 4.1, top], [2.9, 2.8, 1.1]);
+        }
     }
 }
 
@@ -763,16 +762,21 @@ module detail_optics() {
         translate([-6, 6, pixel_h - 0.3]) cylinder(h = 0.3, r = 1.1);
 }
 
+module detail_cover(kind) {
+    if (kind == "usb") color([0.04,0.62,0.58]) detail_diffuser();
+    else detail_optics();
+}
+
 module detail_pixel(kind) {
     detail_shell(kind);
     detail_mechanics(kind);
     detail_pcb(kind);
     detail_components(kind);
-    detail_optics();
+    detail_cover(kind);
     echo(str("Detalle ", kind, ": grosor=", pixel_h,
              " PCB ", detail_pcb_z, "-", detail_pcb_z + detail_pcb_t,
-             " LED techo=", detail_pcb_z + detail_pcb_t + detail_led[2],
-             " difusor ", diffuser_base_z, "-", pixel_h));
+             " tapa desde=", diffuser_base_z,
+             " hasta ", pixel_h));
 }
 
 // Explotada de detalle: carcasa+mecánica abajo, PCB con componentes,
@@ -781,7 +785,7 @@ module detail_exploded(kind) {
     detail_shell(kind);
     detail_mechanics(kind);
     translate([0, 0, 7]) { detail_pcb(kind); detail_components(kind); }
-    translate([0, 0, 14]) detail_optics();
+    translate([0, 0, 14]) detail_cover(kind);
 }
 
 

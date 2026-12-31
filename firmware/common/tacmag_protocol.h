@@ -78,7 +78,16 @@ typedef enum {
     TACMAG_MSG_BREATHE = 0x42,      /* respiración temporizada local */
     TACMAG_MSG_PATTERN = 0x43,      /* patrón con nombre (SOS, semáforo...) */
     TACMAG_MSG_OFF = 0x44,          /* apagar LED */
-    TACMAG_MSG_BRIGHTNESS_LIMIT = 0x45
+    TACMAG_MSG_BRIGHTNESS_LIMIT = 0x45,
+
+    TACMAG_MSG_FILE_BEGIN = 0x60,
+    TACMAG_MSG_FILE_DATA,
+    TACMAG_MSG_FILE_END,
+    TACMAG_MSG_FILE_CANCEL,
+    TACMAG_MSG_FILE_LIST,
+    TACMAG_MSG_FILE_GET,
+    TACMAG_MSG_FILE_ACTIVATE,
+    TACMAG_MSG_FILE_RESULT
 } tacmag_msg_type_t;
 
 /* Lados físicos. El orden importa: el lado opuesto es (side + 2) % 4. */

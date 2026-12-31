@@ -99,6 +99,7 @@ static void make_master(tacmag_master_t *master, fake_t *fake)
     hal.on_touch = fake_touch;
     hal.on_shape = fake_shape;
     hal.on_capability = fake_capability;
+    hal.bench_power = true;
     tacmag_master_init(master, &hal, 100);
 }
 

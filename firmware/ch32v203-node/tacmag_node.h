@@ -103,10 +103,14 @@ typedef struct {
 typedef struct {
     tacmag_hal_t hal;
     uint32_t id;
+    bool usb_gateway, usb_connected;
+    uint16_t usb_budget_ma;
+    void *usb_ctx;
+    void (*usb_write)(void *, const uint8_t *, size_t);
     uint32_t coordinator_id; /* 0 = aún desconocido */
     int8_t coordinator_side; /* lado hacia el maestro (padre), -1 si no */
     uint8_t coordinator_ttl; /* TTL del anuncio: mayor = más cerca */
-    uint8_t coordinator_role; /* maestro o USB (elección entre dos) */
+    uint8_t coordinator_role; /* solo maestro */
     uint32_t coordinator_last_seen_ms;
     uint16_t coordinator_seq; /* época del anuncio: reparenta cada HELLO */
     bool coordinator_seq_valid;
@@ -195,6 +199,11 @@ void tacmag_node_rx_byte(tacmag_node_t *node, tacmag_side_t side, uint8_t byte);
 void tacmag_node_touch(tacmag_node_t *node, bool pressed, uint16_t held_ms);
 /* Avance de tiempo: latidos, timeouts, reintentos ACK, animación. */
 void tacmag_node_tick(tacmag_node_t *node);
+
+/* Configurar antes del arranque. El presupuesto ya incluye el límite de la ruta. */
+void tacmag_node_usb(tacmag_node_t *node, uint16_t budget_ma, bool connected,
+                     void *ctx, void (*write)(void *, const uint8_t *, size_t));
+bool tacmag_node_usb_request(tacmag_node_t *node, const tacmag_frame_t *request);
 uint8_t tacmag_node_neighbor_mask(const tacmag_node_t *node);
 
 #ifdef __cplusplus

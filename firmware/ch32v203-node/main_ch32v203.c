@@ -16,10 +16,15 @@
 #include "ch32v20x.h"
 #endif
 
+#ifdef TACMAG_USB_GATEWAY
+void usb_init(tacmag_node_t *);
+void usb_poll(tacmag_node_t *);
+#endif
+
 int main(void)
 {
     tacmag_hal_t hal;
-    tacmag_node_t node;
+    static tacmag_node_t node;
 
 #ifdef TACMAG_TARGET_CH32V203
     NVIC_PriorityGroupConfig(NVIC_PriorityGroup_1);
@@ -27,6 +32,9 @@ int main(void)
 #endif
     tacmag_hal_ch32v203_init(&hal, &node);
     tacmag_node_init(&node, &hal, tacmag_hal_ch32v203_node_id());
+#ifdef TACMAG_USB_GATEWAY
+    usb_init(&node);
+#endif
 #if TACMAG_RAIL_GUARD_ENABLE
     /* Primer reporte antes de pedir boot: raíl no válido hasta
      * demostrar bus sano (phantom/acople parcial = silencio). */
@@ -40,6 +48,9 @@ int main(void)
         tacmag_node_set_rail_mv(&node, tacmag_hal_ch32v203_rail_mv());
 #endif
         tacmag_node_tick(&node);
+#ifdef TACMAG_USB_GATEWAY
+        usb_poll(&node);
+#endif
         /* Solo tras completar poll+tick: si algo se cuelga, el IWDG
          * (~2 s) resetea el píxel y vuelve con HELLO. */
         tacmag_hal_ch32v203_watchdog_feed();

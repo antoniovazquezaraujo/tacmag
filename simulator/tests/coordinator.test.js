@@ -77,7 +77,7 @@ test('runtime coordinado: temporizadores y forma', () => {
 
 test('adaptador: órdenes del coordinador llegan a píxeles de la malla', () => {
   const { Mesh } = require('../model.js');
-  const mesh = new Mesh();
+  const mesh = new Mesh({ benchPower: true });
   for (let y = 0; y < 3; y += 1) {
     for (let x = 0; x < 3; x += 1) {
       mesh.addPixel(x, y, x === 1 && y === 1 ? 'maestro' : 'esclavo', `p-${x}-${y}`);
@@ -103,7 +103,7 @@ test('runtime coordinado: capacidades y energía de módulos externos', () => {
   const events = [];
   const runtime = createCoordinator({
     pixels: grid(3, 3),
-    modules: [{ id: 'bat', type: 'bateria', level: 0.5 }]
+    modules: [{ id: 'port', type: 'usb' }, { id: 'bat', type: 'bateria', level: 0.5 }]
   });
   runtime.tacmag.on_capability((cap, present) => events.push([cap, present]));
   assert.equal(runtime.tacmag.sound.available(), false);

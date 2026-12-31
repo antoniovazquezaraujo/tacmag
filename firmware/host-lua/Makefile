@@ -38,12 +38,16 @@ test_lua_apps: tests/test_lua_apps.c $(COMMON_SRC) $(HEADERS) \
 	$(CC) $(CFLAGS) -DTACMAG_WITH_LUA $(INC) tests/test_lua_apps.c \
 	    $(COMMON_SRC) $(LUA_DIR)/src/liblua.a -lm -o $@
 
-test: test_lua_host test_lua_sandbox test_lua_apps
+test_usb_mesh: tests/test_usb_mesh.c ../rp2354-master/tacmag_files.c ../rp2354-master/tacmag_files.h $(COMMON_SRC) $(HEADERS) $(LUA_DIR)/src/liblua.a
+	$(CC) $(CFLAGS) -DTACMAG_WITH_LUA $(INC) $< ../rp2354-master/tacmag_files.c $(COMMON_SRC) $(LUA_DIR)/src/liblua.a -lm -o $@
+
+test: test_usb_mesh test_lua_host test_lua_sandbox test_lua_apps
 	./test_lua_host
 	./test_lua_sandbox
 	./test_lua_apps
+	./test_usb_mesh
 
 clean:
-	rm -f test_lua_host test_lua_sandbox test_lua_apps
+	rm -f test_usb_mesh test_lua_host test_lua_sandbox test_lua_apps
 
 .PHONY: test clean

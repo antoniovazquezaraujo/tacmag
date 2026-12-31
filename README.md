@@ -47,7 +47,7 @@ estimaciones de modelo, no mediciones.
 
 ## Arquitectura
 
-- **Maestro (RP2354):** se alimenta por USB, ejecuta la aplicación en
+- **Maestro (RP2354):** tiene cuatro bordes de acople, ejecuta la aplicación en
   **Lua** (con sandbox y límites de memoria e instrucciones) y mantiene el
   estado global: forma de la malla, turnos, puntuación, texto. Las
   aplicaciones se escriben contra la API `tacmag` — pensada para que las
@@ -57,6 +57,9 @@ estimaciones de modelo, no mediciones.
   (TouchKey integrado), encienden su LED RGB, hablan con sus cuatro vecinos
   y reenvían mensajes. Duermen entre eventos para ahorrar batería.
 - **Módulos externos** (no ocupan celda de pantalla):
+  - **[USB-C reversible](docs/actual/usb.md)**. Alimenta la malla y comunica el
+    PC con el maestro a través de cualquier píxel. Prueba los cuatro bordes
+    en la pestaña USB-C del [visor](3d/mecanismo.html?vista=4).
   - **Batería:** módulo solo-batería, desmontable; se pueden conectar varias
     a la vez y repartirlas por el perímetro. El formato estándar propuesto
     es **2×1** (650 mAh), con USB-C de carga y botón táctil de pulsación

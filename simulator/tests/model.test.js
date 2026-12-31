@@ -20,7 +20,7 @@ function lights(mesh) {
 }
 
 test('los píxeles descubren vecinos y coordenadas solo por mensajes', () => {
-  const mesh = new Mesh();
+  const mesh = new Mesh({ benchPower: true });
   mesh.addPixel(0, 0, 'maestro', 'A');
   mesh.addPixel(1, 0, 'esclavo', 'B');
   mesh.addPixel(2, 0, 'esclavo', 'C');
@@ -32,7 +32,7 @@ test('los píxeles descubren vecinos y coordenadas solo por mensajes', () => {
 });
 
 test('intermitente: tocar propaga el estado y sigue al pasar de tres a dos', () => {
-  const mesh = new Mesh();
+  const mesh = new Mesh({ benchPower: true });
   mesh.addPixel(0, 0, 'maestro', 'A');
   mesh.addPixel(1, 0, 'esclavo', 'B');
   mesh.addPixel(2, 0, 'esclavo', 'C');
@@ -67,7 +67,7 @@ test('intermitente: tocar propaga el estado y sigue al pasar de tres a dos', () 
 });
 
 test('intermitente con dos vecinos: se alternan y el toque llega al otro', () => {
-  const mesh = new Mesh();
+  const mesh = new Mesh({ benchPower: true });
   mesh.addPixel(0, 0, 'maestro', 'A');
   mesh.addPixel(1, 0, 'esclavo', 'B');
   mesh.addPixel(2, 0, 'esclavo', 'C');
@@ -89,7 +89,7 @@ test('intermitente con dos vecinos: se alternan y el toque llega al otro', () =>
 });
 
 test('onda táctil: se propaga de vecino en vecino con retardo', () => {
-  const mesh = new Mesh();
+  const mesh = new Mesh({ benchPower: true });
   for (let x = 0; x < 5; x += 1) mesh.addPixel(x, 0, x === 0 ? 'maestro' : 'esclavo', `P${x}`);
   mesh.loadApp('onda');
   advance(mesh, 900);
@@ -106,7 +106,7 @@ test('onda táctil: se propaga de vecino en vecino con retardo', () => {
 });
 
 test('letras: cada nodo calcula su parte y el patrón se desplaza', () => {
-  const mesh = new Mesh();
+  const mesh = new Mesh({ benchPower: true });
   for (let y = 0; y < 5; y += 1) {
     for (let x = 0; x < 16; x += 1) {
       mesh.addPixel(x, y, x === 0 && y === 0 ? 'maestro' : 'esclavo');
@@ -126,12 +126,12 @@ test('letras: cada nodo calcula su parte y el patrón se desplaza', () => {
 });
 
 test('añadir un píxel en caliente: aprende aplicación y coordenadas', () => {
-  const mesh = new Mesh();
+  const mesh = new Mesh({ benchPower: true });
   mesh.addPixel(0, 0, 'maestro', 'A');
   mesh.addPixel(1, 0, 'esclavo', 'B');
   mesh.loadApp('intermitente');
   advance(mesh, 700);
-  const added = mesh.addPixel(2, 0, 'usb', 'C');
+  const added = mesh.addPixel(2, 0, 'esclavo', 'C');
   advance(mesh, 900);
   assert.equal(added.app.id, 'intermitente');
   assert.equal(added.coord.x, 2);
@@ -139,7 +139,7 @@ test('añadir un píxel en caliente: aprende aplicación y coordenadas', () => {
 
 
 test('sin maestro ni USB: los esclavos no se encienden ni responden', () => {
-  const mesh = new Mesh();
+  const mesh = new Mesh({ benchPower: true });
   mesh.addPixel(0, 0, 'esclavo', 'A');
   mesh.addPixel(1, 0, 'esclavo', 'B');
   mesh.addPixel(2, 0, 'esclavo', 'C');
@@ -154,7 +154,7 @@ test('sin maestro ni USB: los esclavos no se encienden ni responden', () => {
   assert.deepEqual(lights(mesh), [false, false, false]);
   assert.equal(mesh.snapshot()[1].shared.activo.value, true, 'el toque no cambia el estado');
 
-  // Al conectar un maestro, la componente recibe energía y puede funcionar.
+  // Al conectar un maestro con alimentación de laboratorio, la componente recibe energía y puede funcionar.
   mesh.addPixel(3, 0, 'maestro', 'M');
   assert.equal(mesh.loadApp('intermitente'), 1);
   advance(mesh, 1000);
@@ -169,7 +169,7 @@ test('sin maestro ni USB: los esclavos no se encienden ni responden', () => {
 });
 
 test('tres en raya: turnos, victoria y reinicio por gossip', () => {
-  const mesh = new Mesh();
+  const mesh = new Mesh({ benchPower: true });
   for (let y = 0; y < 3; y += 1) {
     for (let x = 0; x < 3; x += 1) {
       mesh.addPixel(x, y, x === 1 && y === 1 ? 'maestro' : 'esclavo');
@@ -208,7 +208,7 @@ test('tres en raya: turnos, victoria y reinicio por gossip', () => {
 });
 
 test('un solo píxel maestro funciona como interruptor y señalizador', () => {
-  const mesh = new Mesh();
+  const mesh = new Mesh({ benchPower: true });
   mesh.addPixel(0, 0, 'maestro');
   mesh.loadApp('un-pixel');
   advance(mesh, 200);
@@ -239,7 +239,7 @@ test('un solo píxel maestro funciona como interruptor y señalizador', () => {
 });
 
 test('módulos externos: batería alimenta sin ocupar celda; sonido/radio no son pantalla', () => {
-  const mesh = new Mesh();
+  const mesh = new Mesh({ benchPower: true });
   mesh.addPixel(0, 0, 'maestro', 'M');
   mesh.addPixel(1, 0, 'esclavo', 'A');
   mesh.addPixel(2, 0, 'bateria', 'BAT');
@@ -263,4 +263,23 @@ test('módulos externos: batería alimenta sin ocupar celda; sonido/radio no son
   const slave = mesh.snapshot().find((n) => n.id === 'A');
   assert.equal(slave.powered, false);
   assert.equal(slave.light.on, false);
+});
+
+test('USB alimenta sin ser píxel ni coordinador, incluso al retirar otra fuente', () => {
+  const mesh = new Mesh();
+  const master = mesh.addPixel(0, 0, 'maestro');
+  assert.equal(master.powered, false);
+  mesh.addPixel(1, 0, 'esclavo');
+  mesh.addPixel(2, 0, 'usb');
+  mesh.addPixel(0, 1, 'usb');
+  assert.equal(mesh.loadApp('onda'), 1);
+  assert.equal(mesh.screenPixels().length, 2);
+  assert.equal(mesh.modules().length, 2);
+  mesh.removePixel(0, 1);
+  assert.equal(master.powered, true);
+  mesh.removePixel(0, 0);
+  assert.equal(mesh.loadApp('onda'), 0);
+  assert.equal(mesh.screenPixels().length, 1);
+  mesh.removePixel(2, 0);
+  assert.equal(mesh.screenPixels().length, 0);
 });

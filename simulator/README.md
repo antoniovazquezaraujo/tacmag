@@ -26,8 +26,8 @@ python3 -m http.server 8000
   ganadora parpadea y tocar después del final reinicia la partida. En Un
   píxel, un maestro solo funciona como interruptor/señalizador: cada toque
   recorre apagado, luz fija, respiración, SOS en morse y semáforo.
-- **Añadir píxeles en caliente:** esclavos, maestros (batería/Wi-Fi, marcados
-  con **M**) y alimentados por USB (marcados con **⏚**), pulsando o
+- **Añadir píxeles en caliente:** esclavos, maestros (marcados
+  con **M**) y módulos USB-C (marcados con **⏚**), pulsando o
   arrastrando sobre la rejilla.
 - **Retirar píxeles durante la ejecución:** prueba clave del proyecto. Con el
   intermitente de tres píxeles en marcha, retira el central: el maestro
@@ -48,9 +48,9 @@ python3 -m http.server 8000
 - Al conectarse, los vecinos se saludan (`hola`) e intercambian identidad,
   tipo y coordenadas. Las coordenadas relativas se derivan de vecino en
   vecino; si se unen dos mallas con orígenes distintos, gana el origen de
-  mayor rango (maestro > USB > esclavo) y las coordenadas se reasignan por
+  mayor rango (maestro > esclavo) y las coordenadas se reasignan por
   propagación.
-- La aplicación entra por los píxeles maestro/USB (como si llegara por Wi-Fi
+- La aplicación entra por los maestros alimentados (como si llegara por Wi-Fi
   o cable) y se propaga de vecino en vecino mediante gossip. Las variables
   compartidas (por ejemplo, si el intermitente está activo) llevan versión y
   se replican igual.
@@ -81,7 +81,7 @@ Cubren: descubrimiento de vecinos y coordenadas por mensajes, intermitente
 de tres a dos píxeles (retirando el central y retirando un extremo),
 propagación del toque, onda con retardo, letras que se desplazan y llegada
 de la aplicación al nodo más lejano, añadir un píxel en caliente, apagado
-de una componente sin maestro/USB, una partida completa de tres en raya y
+de una componente sin fuente externa, una partida completa de tres en raya y
   los modos de un solo píxel.
 
 ## Limitaciones conocidas
@@ -89,7 +89,7 @@ de una componente sin maestro/USB, una partida completa de tres en raya y
 - La rejilla es plana y ortogonal: aún no se simulan flexión, pliegues ni
   estructuras tridimensionales.
 - La alimentación se simula de forma binaria: una componente funciona solo
-  si contiene al menos un maestro o un píxel USB. Sin fuente de energía, los
+  si contiene al menos una batería o una pasarela USB-C. Sin fuente de energía, los
   esclavos no se encienden, no responden a toques y no envían mensajes.
   Todavía no se simulan caídas de tensión, corriente por contacto, límites
   de potencia ni descarga de batería.

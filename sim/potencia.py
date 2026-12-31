@@ -654,6 +654,25 @@ def tabla_barra_1x9() -> str:
     return "\n".join(out)
 
 
+def presupuesto_usb_ma(filas, cols, fuentes, rc=0.1):
+    """Presupuesto con una sola fuente activa. Entradas (fila, col, mA netos).
+    Se evalúa cada ruta sin reparto garantizado y con un contacto por raíl
+    en el acople de entrada. La salida de cada pasarela ya debe estar limitada.
+    """
+    n = filas * cols
+    mejor = 0
+    for fila, col, ma in fuentes:
+        if not (0 <= fila < filas and 0 <= col < cols and ma >= 0):
+            raise ValueError("fuente USB inválida")
+        red = red_grid(filas, cols, [(fila, col)], 1/n, rc)
+        # Ensayo a 1 A total. Añadir la resistencia de la entrada externa.
+        caida = S.v_bus - red.v_min + S.r_fuente_usb + 2*rc + S.r_pista_lazo
+        maximo = min(ma, 1000*S.i_contacto_diseno,
+                     1000*(S.v_bus-S.v_min_diseno)/caida)
+        mejor = max(mejor, math.floor(maximo))
+    return mejor
+
+
 def tabla_clip_usb() -> str:
     """Clip USB de borde (propuesta Antonio 2026-12-30): pieza mínima
     solo-USB-C que inyecta 5 V por UN borde libre, sin ocupar celda.
@@ -680,7 +699,7 @@ def tabla_clip_usb() -> str:
         ("1x100, 10 clips cada 10 px", 1, 100,
          [(0, 5 + 10 * k) for k in range(10)]),
     ]
-    out = ["### Clip USB de borde (propuesta, inyección por un borde, "
+    out = ["### Clip pasivo histórico (fuentes ideales, sin límite activo, "
            "Rc=100mΩ, techo de diseño 1 A/clip)",
            "",
            "| Escenario | I/pixel | I total | Vmin | I borde pixel-pixel "
@@ -933,7 +952,13 @@ def selftest() -> None:
     # no a 9 (9x650mAh exigiria ~1 Wh/cm3 de celda: no cabe).
     wh_barra = capacidad_celda_wh(165, 15, 8, 0.50) * S.bat_dod * S.boost_eff
     assert 3.5 < wh_barra / 1.80 < 4.5
-    # Clip USB de borde: 4 clips dan blanco pleno en 10x10 y 1x100
+    # Una fuente retirada reduce el límite. No sumar dos salidas.
+    fuentes = [(0, 0, 900), (2, 1, 150)]
+    assert presupuesto_usb_ma(3, 3, fuentes) == 500
+    assert presupuesto_usb_ma(3, 3, fuentes[1:]) == 150
+    assert presupuesto_usb_ma(3, 3, []) == 0
+    assert presupuesto_usb_ma(1, 100, [(0, 0, 900)]) < 150
+    # Comparativa idealizada histórica: 4 clips dan blanco pleno en 10x10 y 1x100
     # sin pasar de 1 A/clip; 1 clip colapsa la tira 1x100.
     for f, c, pos in ((10, 10, [(0, 4), (9, 5), (4, 0), (5, 9)]),
                       (1, 100, [(0, 12), (0, 38), (0, 62), (0, 88)])):
@@ -942,7 +967,7 @@ def selftest() -> None:
     assert red_con_barras(1, 100, [[[(0, 0)]]], S.i_tipico, 0.1).v_min < 0
     print("selftest OK: cadena analítica == nodal, brillo, simetría 180°, "
           "R_borde -29%, phantom con/sin solución, barra 1x9 KCL/simetría, "
-          "clip USB 4 clips blanco pleno 10x10/1x100")
+          "USB con retirada de fuente y caída de tensión")
 
 
 def main() -> None:

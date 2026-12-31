@@ -13,8 +13,10 @@ from pathlib import Path
 
 PROBES = Path(__file__).with_name("validacion-mecanica-probes.scad")
 OPENSCAD = shlex.split(os.environ.get("OPENSCAD", "openscad"))
-MODELS = ("esclavo", "maestro")
+MODELS = ("esclavo", "maestro", "usb")
 CHECKS = [
+    "inter-usb-perimetro", "inter-usb-placa", "inter-usb-clavija", "inter-maestro-centro",
+    "usb-norte", "usb-este", "usb-sur", "usb-oeste",
     "inter-detalle-bajos-altos", "inter-detalle-holgura-difusor",
     "inter-huecos-ew", "inter-huecos-ns",
     "inter-huecos-lift05", "inter-huecos-lift25",
@@ -25,16 +27,6 @@ CHECKS = [
 # Sin retracción o sin los rebajes, la prueba debe detectar un choque.
 CONTROLS = {"inter-huecos-lift05-sin-retraer", "control-sin-rebaje"}
 EPS = 1e-5  # mm³, las caras en contacto pueden generar triángulos coplanares
-
-
-# Cajas orientativas del layout previo. Una pareja nueva o un aumento
-# del volumen intersectado falla incluso sin --strict.
-COMMON = {"LED/A2": 0.825, "LED/A3": 0.693, "Regulador/A4": 0.924, "Regulador/B4": 0.18}
-KNOWN = {
-    "esclavo": {**COMMON, "B4/Guarda": 0.198},
-    "maestro": {**COMMON, "B4/Tacto": 0.198, "A1/USB": 1.1484, "A2/USB": 4.224,
-                "A3/USB": 4.224, "B2/USB": 1.4025, "USB/ESD": 0.8272},
-}
 
 
 def run_probe(name, output):
@@ -86,7 +78,7 @@ def packages(boxes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", type=Path)
-    parser.add_argument("--strict", action="store_true", help="fallar también por los solapes de la PCB")
+    parser.add_argument("--strict", action="store_true", help="compatibilidad, todos los solapes ya son errores")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
@@ -116,12 +108,7 @@ def main():
     if not all(p["ok"] for p in probes.values()):
         raise SystemExit("Fallo de geometría o del control positivo")
     if any(boards.values()):
-        print("ATENCIÓN: hay solapes de encapsulados. Pendiente revisar la distribución en PCB.")
-        if any(v > KNOWN[kind].get(pair, 0) + EPS
-               for kind, hits in boards.items() for pair, v in hits.items()):
-            raise SystemExit("Solape nuevo o mayor en la PCB")
-        if args.strict:
-            raise SystemExit(1)
+        raise SystemExit("Solapes entre encapsulados")
 
 
 if __name__ == "__main__":

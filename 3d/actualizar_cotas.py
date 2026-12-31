@@ -40,8 +40,12 @@ def main():
         parts = [
             ("const dimensions = ", ";", json.dumps(dims)),
             ("  top:\n", ",\n", mesh(root, "difusor")),
+            ("  cap:\n", ",\n", mesh(root, "pasivos-a")),
+            ("  smd:\n", ",\n", mesh(root, "pasivos-b")),
             ("  rib:\n", ",\n", mesh(root, "lengueta")),
         ]
+        for name in ("shell", "metal", "board", "parts", "plug"):
+            parts.append((f"  usb_{name}:\n", ",\n", mesh(root, "usb-" + name)))
     html = original
     for start, end, new in parts:
         begin = html.index(start) + len(start)

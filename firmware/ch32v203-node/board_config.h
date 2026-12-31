@@ -62,6 +62,8 @@
 /* Reservados: USB PA11/PA12 (actualización/depuración), SWD-like WCH
  * PA13/PA14 para WCH-LinkE. No robarlos para vecinos. */
 #define TACMAG_PIN_USB "PA11/PA12"
+/* La pasarela usa USBFS, incompatible con USART1 remapeado. */
+#define TACMAG_PIN_GATEWAY_USBFS "PB6/PB7"
 #define TACMAG_PIN_DEBUG "PA13/PA14 (WCH-LinkE)"
 
 /* Watchdog independiente (IWDG, LSI ~40 kHz nominal según el ejemplo

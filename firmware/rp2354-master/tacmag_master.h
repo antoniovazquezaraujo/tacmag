@@ -85,6 +85,8 @@ typedef struct {
     uint8_t fw_minor;
     uint8_t battery_pct;          /* 255 = desconocido */
     uint16_t rail_mv;
+    uint16_t usb_budget_ma;
+    uint32_t last_announcement_ms;
     uint32_t neighbor_id[TACMAG_MASTER_SIDE_COUNT]; /* 0 = ninguno */
     uint32_t last_seen_ms;
     /* Dedo puesto y última señal de vida: el esclavo repite el
@@ -145,6 +147,7 @@ typedef struct {
                           uint32_t node_id);
     void (*on_power)(void *ctx, uint8_t brightness_limit);
     void (*log)(void *ctx, const char *message);
+    bool bench_power; /* alimentación de laboratorio al arrancar */
 } tacmag_master_hal_t;
 
 typedef struct {
@@ -170,6 +173,7 @@ struct tacmag_master {
      * el ACK salto a salto de los esclavos cubre el resto). */
     bool ack_pending;
     uint16_t ack_seq;
+    uint32_t ack_origin;
     uint8_t ack_side_mask;
     uint8_t ack_retries_left;
     uint32_t ack_deadline_ms;
@@ -178,6 +182,9 @@ struct tacmag_master {
     tacmag_master_order_t order_queue[TACMAG_MASTER_ORDER_QUEUE];
     unsigned order_head, order_tail, order_count;
     uint32_t order_last_dispatch_ms[TACMAG_MASTER_SIDE_COUNT];
+    void *file_ctx;
+    uint8_t (*file_request)(void *, const tacmag_frame_t *, uint32_t, uint8_t *);
+    bool local_supply;
     bool usb_powered;
     uint8_t brightness_limit;     /* límite global vigente 0..255 */
     bool shape_dirty;
@@ -196,9 +203,8 @@ struct tacmag_master {
 
 void tacmag_master_init(tacmag_master_t *master,
                         const tacmag_master_hal_t *hal, uint32_t id);
-/* El maestro funciona por USB/corriente; sin USB necesita baterías
- * en la malla (docs/actual/modulos.md). Esto solo ajusta el límite de
- * brillo y la contabilidad de fuentes, no enciende/apaga la malla. */
+bool tacmag_master_is_coordinator(const tacmag_master_t *master);
+/* Solo para la fuente local del banco. En producto se usan los HELLO. */
 void tacmag_master_set_usb_powered(tacmag_master_t *master, bool powered);
 /* Byte recibido por un lado (ISR/PIO en el chip). */
 void tacmag_master_rx_byte(tacmag_master_t *master, tacmag_side_t side,

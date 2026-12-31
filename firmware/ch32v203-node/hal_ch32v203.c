@@ -155,6 +155,7 @@ static void ch32_tx(void *ctx, tacmag_side_t side, const uint8_t *bytes, size_t 
     (void)ctx;
     if ((unsigned)side >= TACMAG_SIDE_COUNT) return;
     l = &links[side];
+    if (!l->usart) return;
     /* Encolado atómico por trama: si no cabe entera se descarta
      * entera. Encolar media trama dejaba un fragmento sin delimitador
      * en el cable que además se fusionaba con la siguiente trama y
@@ -410,7 +411,9 @@ void tacmag_hal_ch32v203_init(tacmag_hal_t *hal, tacmag_node_t *node)
 
     link_init(TACMAG_SIDE_NORTH, USART1, GPIOA, GPIO_Pin_9, USART1_IRQn);
     link_init(TACMAG_SIDE_EAST, USART2, GPIOA, GPIO_Pin_2, USART2_IRQn);
+#ifndef TACMAG_USB_GATEWAY
     link_init(TACMAG_SIDE_SOUTH, USART3, GPIOB, GPIO_Pin_10, USART3_IRQn);
+#endif
     link_init(TACMAG_SIDE_WEST, UART4, GPIOB, GPIO_Pin_0, UART4_IRQn);
 
     adc_touch_init();
@@ -489,9 +492,9 @@ void tacmag_hal_ch32v203_poll(void)
             l->rx_tail = (uint16_t)((l->rx_tail + 1u) & RING_MASK);
             tacmag_node_rx_byte(g_node, (tacmag_side_t)side, b);
         }
-        link_poll_tx(l);
+        if (l->usart) link_poll_tx(l);
     }
-    touch_poll();
+    if (!g_node->usb_gateway) touch_poll();
     /* Raíl adaptativo: 5 ms si la guarda está en transición,
      * 25 ms eco / 100 ms deep con bus estable (la caída se
      * detecta entonces en <=100 ms; el supervisor hardware de
