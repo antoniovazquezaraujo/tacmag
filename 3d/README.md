@@ -2,8 +2,10 @@
 
 ## Mecanismo y pasarela USB-C
 
-Abre [mecanismo.html](mecanismo.html) en un navegador con WebGL 2. Si estás
-en GitHub, descarga el archivo primero. El modelo está incluido en el HTML.
+Abre [index.html](index.html) desde la carpeta del proyecto para ver el modelo
+de **25 × 25 × 10 mm**. Si descargas un único archivo desde GitHub, elige
+[mecanismo.html](mecanismo.html). Incluye las mallas y funciona sin conexión
+en un navegador con WebGL 2.
 También hay una [lámina PDF](mecanismo.pdf) y una [vista previa](mecanismo.png).
 
 - **Extracción**. Levanta el centro de una malla de 3 × 3. El corte lateral
@@ -43,7 +45,7 @@ requieren revisión manual. Las cajas de componentes caben en el modelo nominal.
 
 ## Maqueta anterior
 
-[La vista original](index.html) conserva las escenas de bisagra y módulos.
+[La vista original](../docs/historia/maqueta-3d.html) conserva las escenas de bisagra y módulos.
 Algunas dimensiones y encajes corresponden a propuestas anteriores.
 
 ## Comprobaciones
