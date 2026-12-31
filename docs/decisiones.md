@@ -76,9 +76,7 @@ Lo superado: [historia/](historia/).
   hardware. Si se hace, procesado local y solo nivel/ritmo a la app,
   sin grabar ni transmitir audio; caso de uso: color al ritmo de la
   música.
-- **Módulo presencia: propuesta** de Antonio (encender cuando pase
-  alguien). PIR recomendado para la primera versión por consumo y
-  privacidad; mmWave solo si se necesita presencia quieta. API
-  `presence.on_motion/level`, solo magnitud derivada; sin módulo la
-  app degrada a ambiente tenue. App `presencia.lua` con sensor
-  simulado en el simulador («Simular paso»).
+- **Módulo presencia: solo idea futura anotada** (encender cuando
+  pase alguien). Antonio aclaró que no se implemente todavía: sin
+  API, sin app y sin simulador; la nota vive en
+  `docs/actual/modulos.md` y en preguntas abiertas.

@@ -1,6 +1,6 @@
 /*
  * Tests de las aplicaciones de ejemplo nuevas de simulator/lua:
- * reloj, temporizador, dado, semáforo, dibujo, Simon, mezclador, metrónomo, ambiente, presencia e invaders,
+ * reloj, temporizador, dado, semáforo, dibujo, Simon, mezclador, metrónomo, ambiente e invaders,
  * ejecutadas contra esclavos virtuales por el protocolo real.
  * Ejecutar desde firmware/host-lua (make test).
  */
@@ -493,41 +493,6 @@ int main(void)
         led_at(&host, 0, 0, 1, 1, &r, &g, &b);
         CHECK(r == r0 && g == g0);
     }
-    tacmag_lua_host_destroy(&host);
-
-
-    /* --- Presencia 3x3: apagado, paso enciende, inactividad apaga --- */
-    grid(&host, 3, 3, 1, 1);
-    CHECK(tacmag_lua_host_load_file(&host,
-                                    "../../simulator/lua/presencia.lua"));
-    CHECK(tacmag_lua_host_inject_module(&host, 9001,
-                                        TACMAG_NODE_ROLE_PRESENCE, 255));
-    tacmag_lua_host_step(&host, 600);
-    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
-    CHECK(r == 0 && g == 0 && b == 0); /* reposo apagado */
-    CHECK(tacmag_lua_host_inject_motion(&host, 9001, 204));
-    tacmag_lua_host_step(&host, 600);
-    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
-    CHECK(r > 40); /* paso: encendido cálido */
-    /* 31 s sin paso, con latido del módulo para que no expire. */
-    {
-        int i;
-        for (i = 0; i < 32; i++) {
-            tacmag_lua_host_step(&host, 1000);
-            CHECK(tacmag_lua_host_inject_heartbeat(&host, 9001));
-        }
-    }
-    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
-    CHECK(r == 0 && g == 0 && b == 0); /* inactividad: apagado */
-    tacmag_lua_host_destroy(&host);
-
-    /* Sin módulo presencia degrada a ambiente tenue permanente. */
-    grid(&host, 3, 3, 1, 1);
-    CHECK(tacmag_lua_host_load_file(&host,
-                                    "../../simulator/lua/presencia.lua"));
-    tacmag_lua_host_step(&host, 600);
-    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
-    CHECK(r > 20);
     tacmag_lua_host_destroy(&host);
 
 

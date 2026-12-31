@@ -24,6 +24,12 @@
 - ¿Cómo se protege la superficie táctil del desgaste y la suciedad?
 - ¿Debe cada píxel esclavo tener radio, o basta la comunicación por las aristas?
 
+## Ideas futuras (solo anotadas, no implementadas)
+
+- Módulo presencia: encender al pasar alguien y apagar tras
+  inactividad. ¿PIR o mmWave? ¿Consumo, privacidad, orientación?
+  Nota en [modulos.md](modulos.md). No implementar hasta decidirlo.
+
 ## Producto y prototipo
 
 - ¿Cuál es el prototipo mínimo que demuestra la idea: tres píxeles, nueve o una rejilla mayor?
