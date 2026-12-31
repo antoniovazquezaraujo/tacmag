@@ -21,6 +21,12 @@ probarla tocando sin hardware.
 | `dibujo.lua` | cualquiera | Lienzo por celdas | Tocar cicla color/pincel, deslizar pinta, toque largo borra |
 | `simon.lua` | 2×2+ con los 4 cuadrantes ocupados | Memoria de secuencia por cuadrantes, como el juguete: reposo en negro, destellos de atracción y luz solo mientras se pulsa; no empieza si falta un cuadrante ni reinicia durante el rojo de fallo | Tocar para empezar y repetir la secuencia |
 | `metronomo.lua` | 7×5 | Péndulo, BPM y acento cada 4 | Izquierda −5 BPM, derecha +5 |
+| `ambiente.lua` | cualquiera | Luz de habitación: fundido muy lento entre colores de una paleta (24 s por transición) con onda espacial suave | Toque corto cambia de paleta (atardecer/océano/bosque/noche), toque largo pausa/reanuda |
+
+Una futura variante reactiva de `ambiente` movería el color al
+ritmo de la música si el módulo sonido lleva micrófono (propuesta,
+ver [modulos.md](modulos.md)): hoy no hay API de micrófono y la app
+funciona sin él.
 
 Temporizador, Simon y metrónomo piden pitido con
 `tacmag.sound.note(...)`: sin módulo sonido devuelve `false` y la

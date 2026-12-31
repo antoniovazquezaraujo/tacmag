@@ -48,7 +48,7 @@ function startCoordinator(appId) {
   coordinatedApp = null;
   coordinatedSignature = '';
   const COORDINATED = ['tres-en-raya', 'un-pixel', 'letras', 'reloj',
-    'temporizador', 'dado', 'semaforo', 'dibujo', 'simon', 'metronomo'];
+    'temporizador', 'dado', 'semaforo', 'dibujo', 'simon', 'metronomo', 'ambiente'];
   if (!COORDINATED.includes(appId)) return false;
   const pixels = coordinatedPixels();
   if (!pixels.some((p) => p.type === 'maestro' || p.type === 'usb')) return false;
@@ -71,7 +71,8 @@ function startCoordinator(appId) {
     semaforo: coordinatedApps.semaforo,
     dibujo: coordinatedApps.dibujo,
     simon: coordinatedApps.simon,
-    metronomo: coordinatedApps.metronomo
+    metronomo: coordinatedApps.metronomo,
+    ambiente: coordinatedApps.ambiente
   };
   if (appId === 'letras') {
     coordinatedApp = coordinatedApps.letras(
@@ -206,11 +207,25 @@ function simonMeshIsSuitable() {
   return [1, 2, 3, 4].every((q) => seen.has(q));
 }
 
+function sceneAmbiente() {
+  clearMesh();
+  for (let y = 2; y < 7; y += 1) {
+    for (let x = 7; x < 12; x += 1) {
+      mesh.addPixel(x, y, x === 9 && y === 4 ? 'maestro' : 'esclavo');
+    }
+  }
+  selected = { x: 9, y: 4 };
+}
+
 function setApp(appId) {
   // Simon necesita cuatro cuadrantes y un maestro. Si la escena actual
   // no sirve (p. ej. los tres píxeles iniciales en fila), preparar una
   // 4x4 en vez de abrir una app que parece muerta.
   if (appId === 'simon' && !simonMeshIsSuitable()) sceneSimon();
+  if (appId === 'ambiente' &&
+      !mesh.screenPixels().some((p) => p.type === 'maestro' || p.type === 'usb')) {
+    sceneAmbiente();
+  }
   currentApp = appId;
   document.querySelectorAll('.app-btn').forEach((b) =>
     b.classList.toggle('activa', b.dataset.app === appId));
@@ -223,6 +238,9 @@ function setApp(appId) {
       : `Aplicación «${appId}» entregada a ${entryPoints} píxel(es) maestro/USB; se propaga por vecinos.`)
     : `Aplicación «${appId}» no entregada: no hay ningún maestro/USB que alimente la malla.`;
   logEl.appendChild(li);
+  if (appId === 'ambiente') {
+    helpEl.textContent = 'Ambiente: el color cambia muy lentamente. Toque corto cambia de paleta; toque largo pausa o reanuda.';
+  }
   if (appId === 'simon') {
     helpEl.textContent = 'Simon: los cuadrantes se encienden por turnos. Toca cualquier píxel para empezar, mira la secuencia y repítela tocando los cuadrantes.';
   }

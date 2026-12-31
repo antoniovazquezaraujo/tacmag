@@ -13,7 +13,7 @@ Todas las piezas comparten la misma unión: contactos laterales simétricos
 acoplarse en cualquier giro de 90° sin pensar en la polaridad. Ver
 `docs/historia/comunicacion-electrica.md`. La forma física inicial de todas
 es cuadrada, de unos 2×2 cm; cambia el grosor según lo que lleven dentro
-(ver `cad/actual/tacmag.scad`).
+(ver `cad/actual/ (esclavo.scad, maestro.scad, extraccion.scad, comun.scad)`).
 
 ## Tipos de módulo
 
@@ -187,6 +187,22 @@ Lecturas:
 - Pensado para avisos, notas, instrumentos y juegos; no para música de
   alta fidelidad. Varios módulos podrían dar estéreo o más volumen en el
   futuro.
+- **Micrófono (propuesta de Antonio, 2026-12-31)**: el módulo podría
+  incluir también un micrófono MEMS para que las aplicaciones reaccionen
+  al sonido ambiente; caso de uso: una variante de la app `ambiente`
+  que mueva el color al ritmo de la música de la habitación. No es
+  decisión de hardware todavía: coste, consumo y hueco en la carcasa
+  (orificio acústico junto a la rejilla) están por evaluar.
+  - **Privacidad por diseño**: el micrófono no graba ni transmite
+    audio. El procesado es local, en el propio módulo o en el maestro,
+    y a la aplicación solo llegan magnitudes derivadas: nivel
+    (0..1), energía por bandas graves/medias/agudas y eventos de
+    ritmo (golpe/beat). Sin módulo radio no hay ni por dónde sacar
+    audio; con radio, el manifiesto de la app tendría que declarar
+    el uso del micrófono y el sistema mostraría un indicador visible
+    mientras esté activo, como el indicador mínimo del módulo.
+  - Sin micrófono (o sin módulo sonido), la app reactiva degrada a
+    la versión lenta de `ambiente`: nunca es requisito.
 
 ### Módulo radio (no-pantalla, opcional)
 
@@ -899,6 +915,11 @@ tacmag.sound.tone(name)     -- "ok", "error", "alarm", "click"...
 tacmag.sound.stop()
 tacmag.on_capability(function(cap, present) end) -- p. ej. "sound" aparece/desaparece
 
+-- Micrófono (propuesta; solo magnitudes derivadas, nunca audio)
+tacmag.sound.mic_available() --> true/false
+tacmag.sound.mic_level()     --> 0..1 o nil si no hay micrófono
+tacmag.on_beat(function(strength) end) -- golpe de ritmo detectado en local
+
 -- Radio (solo si hay módulo radio; si no, available() es false)
 tacmag.radio.available()    --> true/false
 tacmag.radio.send(message)  --> true/false, con permiso en el manifiesto
@@ -956,6 +977,9 @@ Principios:
 - ¿Radio Bluetooth, Wi-Fi o ambas en el mismo módulo? ¿Un solo módulo
   radio por conjunto o repetidores?
 - ¿Sonido solo notas/tonos o también voz/muestras?
+- ¿Micrófono en el módulo sonido (propuesta 2026-12-31)? Solo con
+  procesado local y magnitudes derivadas; indicador visible y
+  permiso en el manifiesto si hay radio.
 - ¿Cómo se distinguen al tacto los módulos no-pantalla? Textura, relieve
   o forma de la cara superior, para no confundirlos con píxeles.
 

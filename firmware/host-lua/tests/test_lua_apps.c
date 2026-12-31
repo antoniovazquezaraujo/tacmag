@@ -1,6 +1,6 @@
 /*
  * Tests de las aplicaciones de ejemplo nuevas de simulator/lua:
- * reloj, temporizador, dado, semáforo, dibujo, Simon y metrónomo,
+ * reloj, temporizador, dado, semáforo, dibujo, Simon, metrónomo y ambiente,
  * ejecutadas contra esclavos virtuales por el protocolo real.
  * Ejecutar desde firmware/host-lua (make test).
  */
@@ -410,6 +410,38 @@ int main(void)
     tacmag_lua_host_step(&host, 600);
     snapshot(&host, 7, 5, 0, 2, c);
     CHECK(snap_diff(a, c, 35) >= 2);
+    tacmag_lua_host_destroy(&host);
+
+    /* --- Ambiente 3x3: fundido lento, paleta al tocar, pausa largo --- */
+    grid(&host, 3, 3, 1, 1);
+    CHECK(tacmag_lua_host_load_file(&host,
+                                    "../../simulator/lua/ambiente.lua"));
+    tacmag_lua_host_step(&host, 600);
+    led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+    CHECK(r > g && g > b); /* atardecer: naranja */
+    {
+        uint8_t r0 = r, g0 = g;
+        tacmag_lua_host_step(&host, 12000); /* media transición */
+        led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+        CHECK(r != r0 || g != g0); /* el color se ha movido */
+        /* Toque corto: paleta océano (azul dominante). */
+        touch_at(&host, 0, 0, 1, 1);
+        tacmag_lua_host_step(&host, 200);
+        tacmag_lua_host_release(&host, id_at(0, 0));
+        tacmag_lua_host_step(&host, 600);
+        led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+        CHECK(b > r);
+        /* Toque largo: pausa, color congelado 10 s. */
+        touch_at(&host, 0, 0, 1, 1);
+        tacmag_lua_host_step(&host, 900);
+        tacmag_lua_host_release(&host, id_at(0, 0));
+        tacmag_lua_host_step(&host, 600);
+        led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+        r0 = r; g0 = g;
+        tacmag_lua_host_step(&host, 10000);
+        led_at(&host, 0, 0, 1, 1, &r, &g, &b);
+        CHECK(r == r0 && g == g0);
+    }
     tacmag_lua_host_destroy(&host);
 
     printf("test_lua_apps: %d checks, %d fallos\n", checks, failures);

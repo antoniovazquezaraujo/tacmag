@@ -57,7 +57,10 @@ avisador.
   ni maestro. Avisador entre dos TacMag: versión limpia = dos
   maestros con batería y radio cada uno.
 - **Sonido**: módulo desmontable que anuncia su capacidad; sin él la
-  app sigue en silencio (`sound.note` devuelve `false`).
+  app sigue en silencio (`sound.note` devuelve `false`). Propuesta
+  (2026-12-31): micrófono en el mismo módulo para apps reactivas a la
+  música, con procesado local y solo magnitudes derivadas
+  (nivel/ritmo), sin grabar ni transmitir audio.
 - **Clip USB de borde**: inyector mínimo (no 2×2) para alimentar
   paneles grandes/largos desde una regleta; varios repartidos,
   ~1 A por clip. Detalle: [modulos.md](modulos.md).

@@ -414,8 +414,62 @@
     return { state: () => ({ bpm, beat }) };
   }
 
+  function ambiente(tacmag) {
+    // Espejo de ambiente.lua: fundido muy lento entre colores de
+    // una paleta (24 s por transición) con onda espacial suave.
+    // Toque corto: siguiente paleta. Toque largo: pausa/reanuda.
+    const palettes = [
+      { name: 'atardecer', colors: [[255,120,60],[220,60,90],[120,60,160],[255,180,90]] },
+      { name: 'oceano', colors: [[30,120,200],[30,200,190],[40,80,180],[90,220,160]] },
+      { name: 'bosque', colors: [[60,180,90],[160,220,80],[30,140,120],[220,200,90]] },
+      { name: 'noche', colors: [[70,60,180],[160,60,200],[50,90,220],[200,90,160]] }
+    ];
+    let palette = 0; let phase = 0; let paused = false; let longFired = false; let lastMs = null;
+    const hex = (rgb) => '#' + rgb
+      .map((v) => Math.round(v * 0.55).toString(16).padStart(2, '0')).join('');
+    function colorAt(p) {
+      const colors = palettes[palette].colors;
+      const n = colors.length;
+      const i = ((Math.floor(p) % n) + n) % n;
+      const f = p - Math.floor(p);
+      const t = f * f * (3 - 2 * f);
+      const a = colors[i]; const b = colors[(i + 1) % n];
+      return a.map((v, k) => v + (b[k] - v) * t);
+    }
+    function render() {
+      for (const pixel of tacmag.pixels()) {
+        const { x, y } = localXY(tacmag, pixel);
+        tacmag.light(pixel, hex(colorAt(phase + (x * 0.7 + y) * 0.015)));
+      }
+    }
+    tacmag.every(250, () => {
+      const now = tacmag.now_ms();
+      if (lastMs != null && !paused) {
+        phase += ((now - lastMs) / 1000) / 24;
+        render();
+      }
+      lastMs = now;
+    });
+    tacmag.on_touch(() => { longFired = false; });
+    tacmag.on_long_touch(() => {
+      longFired = true;
+      paused = !paused;
+      tacmag.log(`ambiente ${paused ? 'pausa' : 'sigue'}`);
+      render();
+    });
+    tacmag.on_release((pixel, ms) => {
+      if (longFired || ms >= 600) return;
+      palette = (palette + 1) % palettes.length;
+      tacmag.log(`ambiente paleta ${palettes[palette].name}`);
+      render();
+    });
+    tacmag.on_shape(render);
+    render();
+    return { state: () => ({ palette: palettes[palette].name, phase, paused }) };
+  }
+
   const api = { tresEnRaya, intelliLamp, letras,
-    reloj, temporizador, dado, semaforo, dibujo, simon, metronomo };
+    reloj, temporizador, dado, semaforo, dibujo, simon, metronomo, ambiente };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.TacMagCoordinatedApps = api;
 })(typeof window !== 'undefined' ? window : globalThis);
