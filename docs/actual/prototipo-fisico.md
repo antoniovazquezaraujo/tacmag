@@ -7,6 +7,8 @@ cables, antes de carcasa e imanes, que las piezas elegidas hacen lo que
 el diseño promete. Prototipo feo y grande; la miniaturización a 25 × 25 mm
 viene después con PCB a medida.
 
+Para el primer montaje, consultar la [guía visual y el plano eléctrico de banco B0](../../hardware/banco/README.md). Son una propuesta de interconexión de las placas de desarrollo, pendiente de revisión y ensayo físico.
+
 Decisiones que esto respeta:
 
 - **Esclavo CH32V203C8T6**: TouchKey capacitivo integrado, 4 USART,

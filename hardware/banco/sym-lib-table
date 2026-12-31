@@ -1,0 +1,1 @@
+(sym_lib_table (version 7) (lib (name "TacMag") (type "KiCad") (uri "${KIPRJMOD}/TacMag.kicad_sym") (options "") (descr "Símbolos de interconexión de banco TacMag")))
