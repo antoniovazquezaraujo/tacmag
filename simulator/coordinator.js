@@ -19,6 +19,8 @@
     // de pantalla; se anuncian aparte (docs/actual/modulos.md).
     let modules = (opts.modules || []).map((mod) => ({ ...mod }));
     let power = { level: null, charging: true, ...(opts.power || {}) };
+    let presenceLevel = 0;
+    const motionHandlers = [];
     const handlers = { touch: [], release: [], longTouch: [], shape: [], neighbor: [], capability: [] };
     const LONG_TOUCH_MS = 600; // mismo umbral que el binding C
     // Señal de vida del dedo, como en el maestro real: el esclavo
@@ -93,6 +95,11 @@
       radio: {
         available() { return modules.some((mod) => mod.type === 'radio'); },
         send() { return false; }
+      },
+      presence: {
+        available() { return modules.some((mod) => mod.type === 'presencia'); },
+        level() { return tacmag.presence.available() ? presenceLevel : 0; },
+        on_motion(fn) { motionHandlers.push(fn); }
       },
       every(ms, fn) {
         timers.push({ id: ++timerSeq, every: ms, next: nowMs + ms, fn });
@@ -236,12 +243,19 @@
         const before = new Set(modules.map((mod) => mod.type));
         modules = (nextModules || []).map((mod) => ({ ...mod }));
         const after = new Set(modules.map((mod) => mod.type));
-        const names = { bateria: 'battery', sonido: 'sound', radio: 'radio' };
+        const names = { bateria: 'battery', sonido: 'sound', radio: 'radio', presencia: 'presence' };
+        if (!after.has('presencia')) presenceLevel = 0;
         for (const type of Object.keys(names)) {
           if (before.has(type) !== after.has(type)) {
             for (const fn of handlers.capability) fn(names[type], after.has(type));
           }
         }
+      },
+      motion(level) {
+        if (!modules.some((mod) => mod.type === 'presencia')) return false;
+        presenceLevel = Math.max(0, Math.min(1, level == null ? 1 : level));
+        for (const fn of motionHandlers) fn(presenceLevel);
+        return true;
       },
       setPower(nextPower) {
         power = { ...power, ...(nextPower || {}) };

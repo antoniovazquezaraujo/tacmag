@@ -378,6 +378,66 @@
       sequence: [...sequence], attract, held: held.size }) };
   }
 
+  function mezclador(tacmag) {
+    // Espejo de mezclador.lua: panel 3x3 con el color actual,
+    // centro marcado en blanco teñido. Centro->izquierda +rojo,
+    // ->derecha +azul, ->arriba +verde, ->abajo -luminosidad;
+    // el movimiento contrario disminuye (abajo->centro +lum).
+    let r = 96; let g = 96; let b = 96; let lum = 0.6;
+    const held = new Set();
+    let last = null; let lastReleaseMs = -1000;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const center = () => {
+      const s = tacmag.shape();
+      return { x: Math.floor(s.width / 2), y: Math.floor(s.height / 2) };
+    };
+    const hex = (rr, gg, bb) => '#' + [rr, gg, bb]
+      .map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+    function render() {
+      const c = center();
+      for (const pixel of tacmag.pixels()) {
+        const { x, y } = localXY(tacmag, pixel);
+        if (x === c.x && y === c.y) {
+          tacmag.light(pixel, hex((r + 255) / 2 * lum,
+            (g + 255) / 2 * lum, (b + 255) / 2 * lum));
+        } else tacmag.light(pixel, hex(r * lum, g * lum, b * lum));
+      }
+    }
+    function gesture(from, to) {
+      const c = center();
+      const fx = from.x - c.x; const fy = from.y - c.y;
+      const tx = to.x - c.x; const ty = to.y - c.y;
+      if (fx === 0 && fy === 0 && tx === -1 && ty === 0) r = clamp(r + 32, 0, 255);
+      else if (fx === -1 && fy === 0 && tx === 0 && ty === 0) r = clamp(r - 32, 0, 255);
+      else if (fx === 0 && fy === 0 && tx === 1 && ty === 0) b = clamp(b + 32, 0, 255);
+      else if (fx === 1 && fy === 0 && tx === 0 && ty === 0) b = clamp(b - 32, 0, 255);
+      else if (fx === 0 && fy === 0 && tx === 0 && ty === -1) g = clamp(g + 32, 0, 255);
+      else if (fx === 0 && fy === -1 && tx === 0 && ty === 0) g = clamp(g - 32, 0, 255);
+      else if (fx === 0 && fy === 0 && tx === 0 && ty === 1) lum = clamp(lum - 0.1, 0.1, 1);
+      else if (fx === 0 && fy === 1 && tx === 0 && ty === 0) lum = clamp(lum + 0.1, 0.1, 1);
+      else return;
+      tacmag.log(`mezclador RGB ${r} ${g} ${b} lum ${lum.toFixed(1)}`);
+      render();
+    }
+    tacmag.on_touch((pixel) => {
+      const cell = localXY(tacmag, pixel);
+      const sliding = held.size > 0
+        || (last && tacmag.now_ms() - lastReleaseMs <= 150);
+      if (sliding && last && (last.x !== cell.x || last.y !== cell.y)) {
+        gesture(last, cell);
+      }
+      held.add(pixel.id);
+      last = cell;
+    });
+    tacmag.on_release((pixel) => {
+      held.delete(pixel.id);
+      if (held.size === 0) lastReleaseMs = tacmag.now_ms();
+    });
+    tacmag.on_shape(render);
+    render();
+    return { state: () => ({ r, g, b, lum }) };
+  }
+
   function metronomo(tacmag) {
     let bpm = 60; let beat = 0; let nextBeat = null;
     const interval = () => Math.floor(60000 / bpm);
@@ -468,8 +528,162 @@
     return { state: () => ({ palette: palettes[palette].name, phase, paused }) };
   }
 
+  function presencia(tacmag) {
+    // Espejo de presencia.lua: apagado en reposo con módulo;
+    // movimiento enciende 30 s y funde los últimos 5 s. Sin
+    // módulo degrada a ambiente tenue permanente.
+    const colors = [[255,150,80],[240,100,110],[150,110,220],[90,190,210],[140,220,140]];
+    let phase = 0; let lastMs = null; let offAt = null;
+    let hasPresence = tacmag.presence.available();
+    function colorAt(p) {
+      const n = colors.length;
+      const i = ((Math.floor(p) % n) + n) % n;
+      const f = p - Math.floor(p); const t = f * f * (3 - 2 * f);
+      const a = colors[i]; const b = colors[(i + 1) % n];
+      return a.map((v, k) => v + (b[k] - v) * t);
+    }
+    function envelope(now) {
+      if (!hasPresence) return 0.35;
+      if (offAt == null || now >= offAt) return 0;
+      const left = offAt - now;
+      return left >= 5000 ? 0.65 : 0.65 * left / 5000;
+    }
+    function render() {
+      const level = envelope(tacmag.now_ms());
+      for (const pixel of tacmag.pixels()) {
+        if (level <= 0) { tacmag.off(pixel); continue; }
+        const { x, y } = localXY(tacmag, pixel);
+        const rgb = colorAt(phase + (x * 0.7 + y) * 0.015);
+        tacmag.light(pixel, '#' + rgb.map((v) =>
+          Math.round(v * level).toString(16).padStart(2, '0')).join(''));
+      }
+    }
+    function wake(source, level) {
+      offAt = tacmag.now_ms() + 30000;
+      tacmag.log(`presencia ${source} ${(level == null ? 1 : level).toFixed(2)}`);
+      render();
+    }
+    tacmag.every(250, () => {
+      const now = tacmag.now_ms();
+      if (lastMs != null) phase += ((now - lastMs) / 1000) / 24;
+      lastMs = now;
+      render();
+    });
+    tacmag.presence.on_motion((level) => wake('movimiento', level));
+    tacmag.on_capability((cap, present) => {
+      if (cap !== 'presence') return;
+      hasPresence = present; offAt = null;
+      tacmag.log(`presencia modulo ${present ? 'si' : 'no'}`);
+      render();
+    });
+    tacmag.on_touch(() => { if (hasPresence) wake('toque', 1); });
+    tacmag.on_shape(render);
+    if (!hasPresence) tacmag.log('presencia sin modulo: ambiente tenue permanente');
+    render();
+    return { state: () => ({ hasPresence,
+      on: envelope(tacmag.now_ms()) > 0,
+      level: envelope(tacmag.now_ms()), offAt }) };
+  }
+
+
+  function invaders(tacmag) {
+    // Espejo de invaders.lua: 3x4, fila inferior botones/nave.
+    let ship = 1; let inv = []; let bullet = null; let booms = [];
+    let score = 0; let phase = 'play'; let tick = 0; let overAt = 0;
+    const level = () => Math.floor(score / 5) + 1;
+    const valid = () => {
+      const s = tacmag.shape();
+      return s.width === 3 && s.height === 4 && tacmag.pixels().length === 12;
+    };
+    const invAt = (x, y) => inv.findIndex((i) => i.x === x && i.y === y);
+    function spawn() {
+      let cols = [1, 0, 2];
+      if (score > 0 || inv.length > 0) {
+        const start = tacmag.random(0, 2);
+        cols = [start, (start + 1) % 3, (start + 2) % 3];
+      }
+      for (const x of cols) {
+        if (invAt(x, 0) < 0) { inv.push({ x, y: 0 }); return; }
+      }
+    }
+    function render() {
+      for (const pixel of tacmag.pixels()) {
+        const { x, y } = localXY(tacmag, pixel);
+        if (phase === 'over') tacmag.light(pixel, '#ef4444');
+        else if (y === 3) {
+          if (x === ship) tacmag.light(pixel, '#22d3ee');
+          else if (x === 1) tacmag.light(pixel, '#f59e0b', 0.35);
+          else tacmag.light(pixel, '#3b82f6', 0.35);
+        } else if (booms.some((e) => e.x === x && e.y === y)) {
+          tacmag.light(pixel, '#ffffff');
+        } else if (invAt(x, y) >= 0) tacmag.light(pixel, '#22c55e', 0.65);
+        else if (bullet && bullet.x === x && bullet.y === y) {
+          tacmag.light(pixel, '#fde68a');
+        } else tacmag.off(pixel);
+      }
+    }
+    function restart() {
+      ship = 1; inv = []; bullet = null; booms = [];
+      score = 0; phase = 'play'; tick = 0;
+      spawn(); render(); tacmag.log('invaders: nueva partida');
+    }
+    function hit() {
+      if (!bullet) return;
+      const i = invAt(bullet.x, bullet.y);
+      if (i < 0) return;
+      booms.push({ x: bullet.x, y: bullet.y, ttl: 3 });
+      inv.splice(i, 1); bullet = null; score += 1;
+      tacmag.sound.note(880, 120, 1);
+      tacmag.log(`invaders: derribado, puntos ${score} nivel ${level()}`);
+    }
+    tacmag.every(100, () => {
+      if (phase !== 'play' || !valid()) return;
+      tick += 1;
+      booms = booms.filter((e) => { e.ttl -= 1; return e.ttl > 0; });
+      if (bullet && tick % 2 === 0) {
+        bullet.y -= 1;
+        if (bullet.y < 0) bullet = null; else hit();
+      }
+      if (tick % Math.max(5, 14 - level()) === 0) {
+        for (const i of inv) i.y += 1;
+        if (inv.some((i) => i.y >= 3)) {
+          phase = 'over'; overAt = tacmag.now_ms(); bullet = null;
+          tacmag.sound.note(160, 500, 1);
+          tacmag.log(`invaders: fin, puntos ${score}. Toque para reiniciar`);
+          render(); return;
+        }
+        hit();
+      }
+      if (tick % 24 === 0 && inv.length < 3) spawn();
+      render();
+    });
+    tacmag.on_touch((pixel) => {
+      if (!valid()) return;
+      if (phase === 'over') {
+        if (tacmag.now_ms() - overAt >= 600) restart();
+        return;
+      }
+      const { x, y } = localXY(tacmag, pixel);
+      if (y !== 3) return;
+      if (x === 0) ship = Math.max(0, ship - 1);
+      else if (x === 2) ship = Math.min(2, ship + 1);
+      else if (!bullet) {
+        bullet = { x: ship, y: 2 };
+        tacmag.sound.note(1200, 60, 1);
+        hit();
+      }
+      render();
+    });
+    tacmag.on_shape(render);
+    spawn(); render();
+    return { state: () => ({ ship, score, level: level(), phase,
+      invaders: inv.map((i) => ({ ...i })),
+      bullet: bullet ? { ...bullet } : null, booms: booms.length }) };
+  }
+
+
   const api = { tresEnRaya, intelliLamp, letras,
-    reloj, temporizador, dado, semaforo, dibujo, simon, metronomo, ambiente };
+    reloj, temporizador, dado, semaforo, dibujo, simon, mezclador, metronomo, ambiente, presencia, invaders };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.TacMagCoordinatedApps = api;
 })(typeof window !== 'undefined' ? window : globalThis);

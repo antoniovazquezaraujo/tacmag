@@ -114,6 +114,8 @@ void tacmag_lua_host_remove(tacmag_lua_host_t *host, uint32_t id);
  * módulo = dejar de anunciar y esperar la expiración (6 s). */
 bool tacmag_lua_host_inject_module(tacmag_lua_host_t *host, uint32_t id,
                                    uint8_t role, uint8_t battery_pct);
+bool tacmag_lua_host_inject_motion(tacmag_lua_host_t *host, uint32_t id,
+                                   uint8_t level);
 bool tacmag_lua_host_inject_power(tacmag_lua_host_t *host, uint32_t id,
                                   uint16_t rail_mv, uint8_t battery_pct);
 bool tacmag_lua_host_inject_heartbeat(tacmag_lua_host_t *host,

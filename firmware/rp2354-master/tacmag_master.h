@@ -64,7 +64,8 @@ typedef enum {
     TACMAG_NODE_ROLE_USB = 2,
     TACMAG_NODE_ROLE_BATTERY = 3,
     TACMAG_NODE_ROLE_SOUND = 4,
-    TACMAG_NODE_ROLE_RADIO = 5
+    TACMAG_NODE_ROLE_RADIO = 5,
+    TACMAG_NODE_ROLE_PRESENCE = 6
 } tacmag_node_role_t;
 
 enum {
@@ -73,7 +74,8 @@ enum {
     TACMAG_CAP_COORDINATOR = 1u << 2,
     TACMAG_CAP_POWER_SOURCE = 1u << 3,
     TACMAG_CAP_SOUND = 1u << 4,
-    TACMAG_CAP_RADIO = 1u << 5
+    TACMAG_CAP_RADIO = 1u << 5,
+    TACMAG_CAP_PRESENCE = 1u << 6
 };
 
 typedef struct {
@@ -125,6 +127,7 @@ typedef struct {
     uint16_t batteries;
     uint16_t sound_modules;
     uint16_t radio_modules;
+    uint16_t presence_modules;
 } tacmag_shape_t;
 
 typedef struct tacmag_master tacmag_master_t;
@@ -143,6 +146,9 @@ typedef struct {
     void (*on_shape)(void *ctx, const tacmag_shape_t *shape);
     void (*on_capability)(void *ctx, const char *capability, bool present,
                           uint32_t node_id);
+    /* Movimiento del módulo presencia: nivel 0..255. Solo magnitud
+     * derivada, nunca imagen ni trayectoria. */
+    void (*on_motion)(void *ctx, uint8_t level, uint32_t node_id);
     void (*on_power)(void *ctx, uint8_t brightness_limit);
     void (*log)(void *ctx, const char *message);
 } tacmag_master_hal_t;
@@ -179,6 +185,7 @@ struct tacmag_master {
     unsigned order_head, order_tail, order_count;
     uint32_t order_last_dispatch_ms[TACMAG_MASTER_SIDE_COUNT];
     bool usb_powered;
+    uint8_t presence_level; /* último nivel 0..255 */
     uint8_t brightness_limit;     /* límite global vigente 0..255 */
     bool shape_dirty;
     /* Diagnóstico */
@@ -221,6 +228,11 @@ int tacmag_master_region_index(const tacmag_master_t *master,
 int tacmag_master_power_level(const tacmag_master_t *master);
 bool tacmag_master_has_capability(const tacmag_master_t *master,
                                   uint16_t capability);
+/* Evento del módulo presencia (futuro mensaje de protocolo o
+ * simulación host): guarda nivel y avisa a la app. Sin módulo
+ * anunciado se ignora: no fingir detección. */
+void tacmag_master_presence_motion(tacmag_master_t *master, uint8_t level,
+                                   uint32_t node_id);
 
 /* Órdenes de luz. Devuelven false si el destino no es un píxel
  * conocido (salvo el propio maestro). El brillo pedido se recorta

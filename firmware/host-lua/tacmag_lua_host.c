@@ -400,6 +400,7 @@ bool tacmag_lua_host_inject_module(tacmag_lua_host_t *host, uint32_t id,
     if (role == TACMAG_NODE_ROLE_BATTERY) caps = TACMAG_CAP_POWER_SOURCE;
     else if (role == TACMAG_NODE_ROLE_SOUND) caps = TACMAG_CAP_SOUND;
     else if (role == TACMAG_NODE_ROLE_RADIO) caps = TACMAG_CAP_RADIO;
+    else if (role == TACMAG_NODE_ROLE_PRESENCE) caps = TACMAG_CAP_PRESENCE;
     payload[0] = role;
     payload[1] = 1; /* fw mayor */
     payload[2] = 0; /* fw menor */
@@ -408,6 +409,13 @@ bool tacmag_lua_host_inject_module(tacmag_lua_host_t *host, uint32_t id,
     payload[5] = (uint8_t)(caps >> 8);
     payload[6] = battery_pct;
     return inject_frame(host, TACMAG_MSG_HELLO, id, payload, 7);
+}
+
+bool tacmag_lua_host_inject_motion(tacmag_lua_host_t *host, uint32_t id,
+                                   uint8_t level)
+{
+    tacmag_master_presence_motion(&host->master, level, id);
+    return true;
 }
 
 bool tacmag_lua_host_inject_power(tacmag_lua_host_t *host, uint32_t id,
