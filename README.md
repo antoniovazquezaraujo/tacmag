@@ -1,4 +1,4 @@
-# TacMag
+# <img src="assets/tacmag.svg" width="32" height="32" alt=""> TacMag
 
 > *Tactile + magnetic*: píxeles magnéticos táctiles y programables.
 
@@ -14,6 +14,17 @@ that snap together into any shape and form a programmable network. A master
 pixel runs Lua applications; slave pixels report touches and show light;
 battery, radio and sound are detachable modules. Software prototype
 validated, hardware not built yet.*
+
+## Cómo encajan los píxeles
+
+[![Extracción, acople, capas internas e imanes del píxel esclavo](3d/mecanismo.png)](3d/mecanismo.pdf)
+
+Abre [el visor 3D del mecanismo](3d/mecanismo.html) en tu navegador con WebGL 2.
+Desde GitHub, descarga el HTML y ábrelo localmente. Las piezas van incluidas
+en el archivo y funciona sin conexión. Prueba **Extracción → 0,50 mm** para
+ver cómo se retrae el pin al levantar el píxel central.
+
+También puedes [ver o imprimir la lámina en PDF](3d/mecanismo.pdf).
 
 ## Estado
 
@@ -78,8 +89,8 @@ ejecución, probar las escenas preparadas (tres píxeles, rejilla 5×5, panel
 de letras, tres en raya 3×3, un solo píxel) y ver qué sabe cada píxel. Una
 componente sin energía permanece apagada, como en el diseño real.
 
-También hay una vista 3D interactiva en `3d/index.html` y el CAD paramétrico
-en `cad/actual/tacmag.scad` (OpenSCAD; historia en `cad/historia/`).
+La [maqueta 3D anterior](3d/index.html) conserva las escenas de módulos y
+bisagra. Los modelos vigentes de OpenSCAD están en [cad/actual/](cad/README.md).
 
 Para aprender a programarlo, abre el
 [tutorial visual](tutorial/index.html): seis lecciones tocables y un modo
@@ -104,7 +115,8 @@ docs/decisiones.md  Registro fechado de decisiones
 docs/historia/      Propuestas superadas e informes fechados
 cad/actual/  Modelo OpenSCAD vigente y sondas
 cad/historia/       Monolito CAD archivado
-3d/          Vista 3D web interactiva
+3d/          Visor del mecanismo, lámina PDF y maqueta interactiva anterior
+assets/      Logotipo y símbolo de TacMag en SVG
 sim/         Modelo eléctrico/de potencia ejecutable
 scripts/     Verificadores (p. ej. pinmux)
 ```
@@ -124,6 +136,9 @@ Documentos para empezar:
 - [Peso y mecánica](docs/actual/peso-y-mecanica.md)
 - [Presupuesto del prototipo físico](docs/actual/presupuesto-prototipo.md)
 - [Historia (incl. antecedente Boxes 2014)](docs/historia/)
+
+El [logotipo](assets/tacmag-logo.svg) y el [símbolo](assets/tacmag.svg)
+están disponibles en SVG con fondo transparente.
 
 ## Desarrollo
 
