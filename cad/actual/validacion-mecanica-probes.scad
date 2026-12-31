@@ -112,6 +112,7 @@ else if (probe == "cotas")
           rigid_magnet_z_high, relief_depth, pixel_h - relief_top_z,
           rigid_magnet_pocket_clear]);
 else if (probe == "marco") detail_shell("esclavo");
+else if (probe == "marco-maestro") detail_shell("maestro");
 else if (probe == "difusor") detail_diffuser();
 else if (probe == "lengueta") rigid_tongue(full = true);
 else if (probe == str("componentes-", kind)) detail_components(kind, report = true);
