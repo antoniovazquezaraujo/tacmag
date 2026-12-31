@@ -17,3 +17,6 @@ firmware/**/lua_binding.o
 firmware/ch32v203-node/ch32/build/
 tools/openscad/
 cad/render/probes/
+
+cad/actual/render/
+__pycache__/

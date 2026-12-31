@@ -10,9 +10,10 @@ También hay una [lámina PDF](mecanismo.pdf) y una [vista previa](mecanismo.png
   amplía los primeros 0,50 mm y se queda en esa posición al seguir subiendo.
 - **Acople**. Acerca dos piezas. Usa **Ver ranura** para observar la cara
   opuesta y **Primer contacto** para localizar el inicio de la compresión.
-- **Interior**. Separa el difusor, el electrodo y la placa con sus componentes.
+- **Interior**. Separa las capas y consulta el corte por los dos rebajes del difusor.
 - **Imanes**. Oculta la carcasa para ver los bloques a dos alturas y las
-  placas de acero de los bordes opuestos.
+  placas de acero de los bordes opuestos. El alzado acotado conserva la
+  referencia de la base al girar y separar las piezas.
 
 Arrastra para girar y usa la rueda o dos dedos para acercar la cámara.
 **Perspectiva** muestra las piezas cercanas más grandes. **Ortográfica**
@@ -20,17 +21,18 @@ mantiene la escala a cualquier distancia. **Centrar** recupera el encuadre.
 
 ### Procedencia y límites
 
-El visor y la lámina usan el modelo de detalle del esclavo de 8 mm de
-[`cad/actual/comun.scad`](../cad/actual/comun.scad) en la revisión `8b897a1`.
-Las escenas de unión y extracción repiten ese mismo píxel. La maqueta de
-[`extraccion.scad`](../cad/actual/extraccion.scad) usa un cuerpo simplificado
-de 7 mm. El color turquesa identifica la pieza móvil y los imanes.
+El visor y las dos páginas del PDF representan el píxel de detalle de
+20 × 20 × 8 mm. La segunda página muestra las alturas y un corte del
+difusor. El maestro, el esclavo y la extracción comparten las cotas de
+[`comun.scad`](../cad/actual/comun.scad). El turquesa identifica la pieza
+móvil y los imanes.
 
-Las mallas están guardadas en `data` dentro del HTML. Al cambiar el CAD hay
-que revisar las mallas, las cotas del corte, la lámina y la vista previa.
-Las posiciones de los componentes y los movimientos son ilustrativos.
-La [especificación](../docs/actual/especificacion.md) recoge las decisiones
-vigentes. Las fuerzas y tolerancias siguen pendientes de validación física.
+Tras cambiar el CAD, `python3 3d/actualizar_cotas.py` exporta con OpenSCAD
+las cotas y las mallas del difusor y la lengüeta al HTML. Añade `--check`
+para comprobar la sincronización sin escribir. Usar OpenSCAD 2021.01 para
+repetir la triangulación. Las demás mallas, dibujos, PDF y vista previa
+requieren revisión manual. La distribución electrónica presenta solapes
+conocidos. El movimiento es ilustrativo y falta la validación física.
 
 ## Maqueta anterior
 

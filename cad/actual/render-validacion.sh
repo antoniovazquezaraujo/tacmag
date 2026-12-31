@@ -9,21 +9,24 @@ if [ -x tools/openscad/OpenSCAD-2021.01-x86_64.AppImage ]; then
 else
     SCAD="openscad"
 fi
-mkdir -p cad/actual/render/probes
+export OPENSCAD="$SCAD"
+mkdir -p cad/actual/render
+python3 cad/actual/analisis_mecanica.py --json cad/actual/render/analisis-mecanica.json \
+    > cad/actual/render/analisis-mecanica.txt || {
+    cat cad/actual/render/analisis-mecanica.txt
+    exit 1
+}
+cat cad/actual/render/analisis-mecanica.txt
+if ! command -v xvfb-run >/dev/null; then
+    echo "Sin xvfb-run, se omiten los PNG. Se mantienen los STL y el análisis."
+fi
 for v in esclavo maestro extraccion; do
     $SCAD -o "cad/actual/render/tacmag-$v.stl" "cad/actual/$v.scad"
-    xvfb-run -a -s "-screen 0 1600x1200x24" env LIBGL_ALWAYS_SOFTWARE=1 \
-        $SCAD --imgsize=1400,1000 \
-        --camera=0,0,0,55,0,35,140 --autocenter --viewall --render \
-        -o "cad/actual/render/tacmag-$v.png" "cad/actual/$v.scad"
+    if command -v xvfb-run >/dev/null; then
+        xvfb-run -a -s "-screen 0 1600x1200x24" env LIBGL_ALWAYS_SOFTWARE=1 \
+            $SCAD --imgsize=1400,1000 \
+            --camera=0,0,0,55,0,35,140 --autocenter --viewall --render \
+            -o "cad/actual/render/tacmag-$v.png" "cad/actual/$v.scad"
+    fi
 done
-for p in pixel-rigido inter-ew inter-ns inter-diag \
-         inter-ew-gap001 inter-ew-gap010 inter-ew-gap050 \
-         inter-macho-macho inter-hembra-hembra; do
-    rm -f "cad/actual/render/probes/$p.stl"  # sonda vacía = sin fichero, no STL viejo
-    $SCAD -D "probe=\"$p\"" -o "cad/actual/render/probes/$p.stl" \
-        cad/actual/validacion-mecanica-probes.scad || \
-        echo "sonda $p vacía (sin intersección)"
-done
-python3 cad/actual/analisis_mecanica.py > cad/actual/render/analisis-mecanica.txt
-echo "OK: cad/actual/render/ (STL, PNG, probes/, analisis-mecanica.json/.txt)"
+echo "OK: cad/actual/render/"
