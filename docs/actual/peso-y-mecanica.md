@@ -6,7 +6,7 @@ Estimaciones orientativas para discutir diseño antes del prototipo.
 No son datos de componentes reales: cada cifra lleva sus supuestos y
 habrá que pesar piezas y medir imanes/contactos de verdad.
 
-Modelo de referencia: `cad/actual/tacmag.scad` (píxel 20×20 mm; esclavo 7 mm
+Modelo de referencia: `cad/actual/ (esclavo.scad, maestro.scad, extraccion.scad, comun.scad)` (píxel 20×20 mm; esclavo 7 mm
 de grosor, maestro 10 mm, batería 12 mm, sonido 10 mm; 2 imanes de
 Ø4×2 mm y 5 contactos por lado).
 
@@ -175,7 +175,7 @@ cilindros tangentes.
 
 ### Modelo CAD de la bisagra (2026-12-29)
 
-Implementado en `cad/actual/tacmag.scad` sin tocar las variantes anteriores:
+Implementado en `cad/actual/ (esclavo.scad, maestro.scad, extraccion.scad, comun.scad)` sin tocar las variantes anteriores:
 `variant = "bisagra"` (ángulo en `hinge_angle`), `"bisagra-0"`,
 `"bisagra-45"` y `"bisagra-90"`. Dos píxeles esclavo unidos por el borde
 este(hembra)–oeste(macho); cada píxel lleva macho en norte/oeste, hembra
@@ -259,7 +259,7 @@ huecos visibles.
 
 ### Modelo CAD rígido sin giro (2026-12-29)
 
-Implementado en `cad/actual/tacmag.scad` sin tocar las variantes anteriores ni
+Implementado en `cad/actual/ (esclavo.scad, maestro.scad, extraccion.scad, comun.scad)` sin tocar las variantes anteriores ni
 la bisagra: `variant = "rigido"` (dos píxeles pegados) y
 `variant = "rigido-3x3"` (malla 3×3 sin huecos, centro tintado como
 maestro con el mismo grosor). Macho norte/oeste, hembra este/sur, punto
@@ -312,7 +312,7 @@ paso del nervio de 14 mm (±7,0): solape 0,67 mm³/interfaz y choque
 cuando aún quedaban 1,3 mm entre caras, sin contacto eléctrico y con
 la fuerza magnética al ~11 %. Además los pads planos tenían compresión
 nominal cero y la fuerza estimada (2,1–3,7 N/interfaz) quedaba bajo el
-objetivo de 5–10 N. La corrección aplicada en `cad/actual/tacmag.scad`
+objetivo de 5–10 N. La corrección aplicada en `cad/actual/ (esclavo.scad, maestro.scad, extraccion.scad, comun.scad)`
 (parámetros `rigid_*`, tabla de arriba) reparte de nuevo el borde:
 nervio de 11,6 mm y contactos a paso 2,3 en el centro; imán y acero
 fuera del paso del nervio (entonces Ø4×3 contra acero en D
@@ -441,7 +441,7 @@ porque los propios bolsillos se cruzaban.
 
 ### Corrección: bloque escalonado en z
 
-Implementado en `cad/actual/tacmag.scad` (módulos `rigid_magnets_west(z)`,
+Implementado en `cad/actual/ (esclavo.scad, maestro.scad, extraccion.scad, comun.scad)` (módulos `rigid_magnets_west(z)`,
 `rigid_steel_east(z)` y sus bolsillos, agrupados en
 `rigid_elements_low()` / `rigid_elements_high()`):
 
@@ -563,7 +563,7 @@ La lengüeta macho y la ranura hembra pasan a ocupar **toda la altura**
 de la pieza (7 mm en el esclavo), como una cola de milano vista en
 planta: el encaje sigue alineando y guiando en el plano, pero ya no
 hay labio en z, así que el píxel central **desliza en vertical** y
-sale sin tocar a sus vecinos. Implementado en `cad/actual/tacmag.scad` como
+sale sin tocar a sus vecinos. Implementado en `cad/actual/ (esclavo.scad, maestro.scad, extraccion.scad, comun.scad)` como
 variantes `rigido-extraible` (pareja) y `extraccion-central` (3×3 con
 el centro levantado `extract_lift` mm, validación visual); las
 variantes rígidas anteriores quedan intactas para comparar.
@@ -707,7 +707,7 @@ es el material que el chaflán convierte en fuerza de retracción.
 Antonio señaló que si el maestro es más grueso que los esclavos, al
 poner la plancha sobre una mesa sobresale y se pierde el tacto
 plano: **todos deben tener el mismo grosor**. Variantes nuevas en
-`cad/actual/tacmag.scad`: `esclavo-detalle`, `maestro-detalle` y sus
+`cad/actual/ (esclavo.scad, maestro.scad, extraccion.scad, comun.scad)`: `esclavo-detalle`, `maestro-detalle` y sus
 explotadas, con el interior completo a tamaño de encapsulado
 (carcasa hueca, difusor, electrodo, LED WS2812B-V6 5050, PCB de
 1,6 mm recortada, MCU, regulador SOT-223, pasivos 1206/0805,

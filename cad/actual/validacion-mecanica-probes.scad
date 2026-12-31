@@ -1,16 +1,15 @@
 // Sondas de validación mecánica TacMag (2026-12-30).
-// No modifica tacmag.scad: importa sus módulos con `use` y mide
+// No modifica comun.scad: importa sus módulos con `use` y mide
 // intersecciones (volumen > 0 = solape real, no simple contacto).
 // Uso:
 //   openscad -D probe='"inter-ew"' -o /tmp/inter-ew.stl \
 //       cad/actual/validacion-mecanica-probes.scad
 // El volumen del STL resultante se calcula con cad/actual/analisis_mecanica.py.
-use <tacmag.scad>
+use <comun.scad>
 
 probe = "pixel-rigido";
 
 if (probe == "pixel-rigido") rigid_pixel();
-else if (probe == "carcasa-esclavo") shell("esclavo");
 else if (probe == "inter-ew")
     intersection() { rigid_pixel(); translate([20, 0, 0]) rigid_pixel(); }
 else if (probe == "inter-ns")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Análisis numérico de validación mecánica TacMag (frente 5, 2026-12-30).
 
-Lee los STL exportados de cad/actual/tacmag.scad (cad/actual/render/) y las sondas de
+Lee los STL exportados de cad/actual/comun.scad (cad/actual/render/) y las sondas de
 intersección (cad/actual/render/probes/), y calcula holguras, tolerancias,
 fuerza magnética estimada, pelado, cizalla y peso del diseño rígido
 macho norte/oeste - hembra este/sur.
@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RENDER = ROOT / "cad" / "render"
 PROBES = RENDER / "probes"
 
-# --- parámetros del CAD (cad/actual/tacmag.scad, bloque rigid_*) ---
+# --- parámetros del CAD (cad/actual/comun.scad, bloque rigid_*) ---
 PIXEL = 20.0
 SLAVE_H = 7.0
 CORNER_R = 2.2
