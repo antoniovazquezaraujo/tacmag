@@ -10,7 +10,7 @@
  * La alimentación sí es física: una componente solo funciona si contiene
  * una fuente (maestro por USB, píxel USB o módulo batería encendido).
  * Sin fuente de energía, los esclavos no se encienden, no responden a
- * toques y no envían mensajes. Batería/sonido/radio/presencia son módulos de
+ * toques y no envían mensajes. Batería/sonido/radio son módulos de
  * capacidad: ocupan sitio físico y relevan mensajes, pero no son
  * celdas de pantalla ni entran en la forma que ve la aplicación
  * (docs/actual/modulos.md).
@@ -25,8 +25,8 @@
     oeste: { dx: -1, dy: 0, opposite: 'este' }
   };
   const DIRECTION_NAMES = Object.keys(DIRECTIONS);
-  const TYPE_RANK = { esclavo: 1, usb: 2, maestro: 3, bateria: 0, sonido: 0, radio: 0, presencia: 0 };
-  const MODULE_TYPES = new Set(['bateria', 'sonido', 'radio', 'presencia']);
+  const TYPE_RANK = { esclavo: 1, usb: 2, maestro: 3, bateria: 0, sonido: 0, radio: 0 };
+  const MODULE_TYPES = new Set(['bateria', 'sonido', 'radio']);
   const POWER_SOURCE_TYPES = new Set(['maestro', 'usb', 'bateria']);
   function isModuleType(type) { return MODULE_TYPES.has(type); }
   function isScreenType(type) { return !isModuleType(type); }
@@ -42,8 +42,7 @@
     usb: 'Alimentado por USB',
     bateria: 'Módulo batería (no pantalla)',
     sonido: 'Módulo sonido (no pantalla)',
-    radio: 'Módulo radio (no pantalla)',
-    presencia: 'Módulo presencia (no pantalla)'
+    radio: 'Módulo radio (no pantalla)'
   };
 
   const FONT_3X5 = {

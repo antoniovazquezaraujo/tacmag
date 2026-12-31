@@ -1,6 +1,15 @@
 # CAD TacMag
 
-- **[actual/tacmag.scad](actual/tacmag.scad)** — modelo vigente (variantes de detalle 8,0 mm y extracción con huecos). Sondas y análisis en `actual/`.
-- **[historia/tacmag-monolito.scad](historia/tacmag-monolito.scad)** — monolito archivado íntegro, con variantes superadas (bisagra, rígido sin extracción, tiras).
+## Actual — un archivo por pieza vigente
 
-Las rutas antiguas `cad/tacmag.scad` etc. quedan como redirecciones. Especificación: [../docs/actual/especificacion.md](../docs/actual/especificacion.md).
+- **[actual/esclavo.scad](actual/esclavo.scad)** — píxel esclavo, detalle completo 8,0 mm (`variant`: detalle/explotada).
+- **[actual/maestro.scad](actual/maestro.scad)** — píxel maestro, detalle completo 8,0 mm, USB-C al sur.
+- **[actual/extraccion.scad](actual/extraccion.scad)** — pareja rígida extraíble con huecos y 3×3 con centro levantado.
+- **[actual/comun.scad](actual/comun.scad)** — parámetros y módulos compartidos; no se abre solo.
+- Sondas y análisis en `actual/validacion-mecanica-probes.scad` y `actual/analisis_mecanica.py`.
+
+## Historia
+
+- **[historia/tacmag-monolito.scad](historia/tacmag-monolito.scad)** — monolito archivado íntegro, con variantes superadas (bisagra, rígido sin extracción, tiras, maquetas de módulos). No normativo.
+
+Especificación: [../docs/actual/especificacion.md](../docs/actual/especificacion.md).

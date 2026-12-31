@@ -210,7 +210,7 @@ static bool manifest_sane(const tacmag_app_manifest_t *m)
     if (strcmp(m->entry, "main.lua") != 0)
         return false;
     if (m->capabilities & ~(TACMAG_PKG_CAP_BATTERY | TACMAG_PKG_CAP_SOUND |
-                            TACMAG_PKG_CAP_RADIO | TACMAG_PKG_CAP_PRESENCE))
+                            TACMAG_PKG_CAP_RADIO))
         return false;
     return true;
 }
@@ -218,7 +218,7 @@ static bool manifest_sane(const tacmag_app_manifest_t *m)
 static int format_manifest(const tacmag_app_manifest_t *m,
                            char *out, size_t cap)
 {
-    char caps[48];
+    char caps[40];
     int n;
     caps[0] = '\0';
     if (m->capabilities & TACMAG_PKG_CAP_BATTERY)
@@ -230,10 +230,6 @@ static int format_manifest(const tacmag_app_manifest_t *m,
     if (m->capabilities & TACMAG_PKG_CAP_RADIO) {
         if (caps[0]) strcat(caps, ",");
         strcat(caps, "radio");
-    }
-    if (m->capabilities & TACMAG_PKG_CAP_PRESENCE) {
-        if (caps[0]) strcat(caps, ",");
-        strcat(caps, "presence");
     }
     n = snprintf(out, cap,
                  "id=%s\nname=%s\nversion=%u.%u.%u\napi=%u\n"
@@ -365,8 +361,6 @@ static bool parse_capabilities(const char *text, uint16_t *out)
             bit = TACMAG_PKG_CAP_SOUND;
         else if (len == 5 && memcmp(text, "radio", 5) == 0)
             bit = TACMAG_PKG_CAP_RADIO;
-        else if (len == 8 && memcmp(text, "presence", 8) == 0)
-            bit = TACMAG_PKG_CAP_PRESENCE;
         else
             return false;
         if (*out & bit)

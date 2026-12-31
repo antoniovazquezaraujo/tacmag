@@ -32,8 +32,6 @@ static uint16_t default_capabilities(uint8_t role)
         return TACMAG_CAP_SOUND;
     case TACMAG_NODE_ROLE_RADIO:
         return TACMAG_CAP_RADIO;
-    case TACMAG_NODE_ROLE_PRESENCE:
-        return TACMAG_CAP_PRESENCE;
     default:
         return 0;
     }
@@ -175,8 +173,6 @@ void tacmag_master_shape(const tacmag_master_t *master, tacmag_shape_t *out)
             out->sound_modules++;
         else if (node->role == TACMAG_NODE_ROLE_RADIO)
             out->radio_modules++;
-        else if (node->role == TACMAG_NODE_ROLE_PRESENCE)
-            out->presence_modules++;
         if (!is_screen_role(node->role))
             continue;
         out->known_pixels++;
@@ -244,16 +240,6 @@ bool tacmag_master_has_capability(const tacmag_master_t *master,
             return true;
     }
     return false;
-}
-
-void tacmag_master_presence_motion(tacmag_master_t *master, uint8_t level,
-                                   uint32_t node_id)
-{
-    if (!tacmag_master_has_capability(master, TACMAG_CAP_PRESENCE))
-        return;
-    master->presence_level = level;
-    if (master->hal.on_motion)
-        master->hal.on_motion(master->hal.ctx, level, node_id);
 }
 
 /* Límite global: con USB, 255. Solo con baterías, una batería por
@@ -659,8 +645,6 @@ static void notify_capability(tacmag_master_t *master,
         name = "sound";
     else if (node->capabilities & TACMAG_CAP_RADIO)
         name = "radio";
-    else if (node->capabilities & TACMAG_CAP_PRESENCE)
-        name = "presence";
     else if (node->role == TACMAG_NODE_ROLE_BATTERY)
         name = "battery";
     if (name)
