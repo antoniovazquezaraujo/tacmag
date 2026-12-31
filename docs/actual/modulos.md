@@ -13,7 +13,7 @@ Todas las piezas comparten la misma unión: contactos laterales simétricos
 acoplarse en cualquier giro de 90° sin pensar en la polaridad. Ver
 `docs/historia/comunicacion-electrica.md`. La forma física inicial de todas
 es cuadrada, de unos 2×2 cm; cambia el grosor según lo que lleven dentro
-(ver `cad/actual/tacmag.scad`).
+(ver `cad/actual/ (esclavo.scad, maestro.scad, extraccion.scad, comun.scad)`).
 
 ## Tipos de módulo
 

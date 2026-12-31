@@ -10,14 +10,14 @@ else
     SCAD="openscad"
 fi
 mkdir -p cad/actual/render/probes
-for v in rigido rigido-3x3 explotada; do
-    $SCAD -D "variant=\"$v\"" -o "cad/actual/render/tacmag-$v.stl" cad/actual/tacmag.scad
+for v in esclavo maestro extraccion; do
+    $SCAD -o "cad/actual/render/tacmag-$v.stl" "cad/actual/$v.scad"
     xvfb-run -a -s "-screen 0 1600x1200x24" env LIBGL_ALWAYS_SOFTWARE=1 \
-        $SCAD -D "variant=\"$v\"" --imgsize=1400,1000 \
+        $SCAD --imgsize=1400,1000 \
         --camera=0,0,0,55,0,35,140 --autocenter --viewall --render \
-        -o "cad/actual/render/tacmag-$v.png" cad/actual/tacmag.scad
+        -o "cad/actual/render/tacmag-$v.png" "cad/actual/$v.scad"
 done
-for p in pixel-rigido carcasa-esclavo inter-ew inter-ns inter-diag \
+for p in pixel-rigido inter-ew inter-ns inter-diag \
          inter-ew-gap001 inter-ew-gap010 inter-ew-gap050 \
          inter-macho-macho inter-hembra-hembra; do
     rm -f "cad/actual/render/probes/$p.stl"  # sonda vacía = sin fichero, no STL viejo
