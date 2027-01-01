@@ -3,6 +3,22 @@
 
 #include <string.h>
 
+bool tacmag_accept_power(tacmag_power_order_t *order, const tacmag_frame_t *frame,
+                         uint32_t now)
+{
+    /* Comparación circular de 16 bits. Un salto de media vuelta es
+     * ambiguo. Solo un mensaje aceptado prolonga la ventana, para que
+     * un reinicio con otra semilla no bloquee el flujo indefinidamente. */
+    uint16_t delta = (uint16_t)(frame->seq - order->seq);
+    if (frame->src == order->src && now - order->accepted_ms < TACMAG_POWER_WINDOW_MS &&
+        (!delta || delta >= 0x8000u))
+        return false;
+    order->src = frame->src;
+    order->seq = frame->seq;
+    order->accepted_ms = now;
+    return true;
+}
+
 uint16_t tacmag_crc16(const uint8_t *data, size_t len)
 {
     uint16_t crc = 0xFFFFu;

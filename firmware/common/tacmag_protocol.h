@@ -124,6 +124,17 @@ typedef struct {
     uint8_t payload[TACMAG_MAX_PAYLOAD];
 } tacmag_frame_t;
 
+/* Un estado por flujo de potencia. src == 0 indica que aún está vacío.
+ * No compartir con otras órdenes ni con la caché de duplicados. */
+#define TACMAG_POWER_WINDOW_MS 4500u
+typedef struct {
+    uint32_t src, accepted_ms;
+    uint16_t seq;
+} tacmag_power_order_t;
+
+bool tacmag_accept_power(tacmag_power_order_t *order, const tacmag_frame_t *frame,
+                         uint32_t now);
+
 /* Longitud sin ruta, o -1 si no es una orden de luz. */
 int tacmag_light_payload_base(uint8_t type);
 /* Consume un salto de la ruta empaquetada. Sin ruta válida devuelve -1. */

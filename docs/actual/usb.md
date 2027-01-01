@@ -109,6 +109,8 @@ presupuesto estimado es de 299 mA. El maestro elige el mayor límite
 individual y reserva 2 mA base y hasta 36 mA de LED por píxel conocido.
 Recalcula al recibir un cambio de corriente, al procesar cambios del grafo
 y al caducar un anuncio tras 4,5 s. Un enlace directo puede caducar antes.
+Los anuncios tardíos y los límites de brillo se filtran según la
+[secuencia y ventana de reinicio](protocolo-v0.md#extensión-de-aplicaciones-por-usb-c).
 
 Son hipótesis de diseño. El firmware no mide la tensión ni garantiza que
 la corriente se reparta según el cálculo. Tampoco cubre la transición
@@ -136,7 +138,7 @@ a cero. La consola USB de la Pico 2 se usa para depuración.
 280 KiB de flash.** Está desactivada de inicio. Verificar la capacidad de
 la placa y que la región esté libre antes de usarla. El enlazador comprueba
 que la imagen termina antes de esa región. En Pico 2 con SDK 2.2.0 y GCC
-Arm 14.2 el binario de prueba con catálogo ocupa 244 264 bytes. Hay que
+Arm 14.2 el binario de prueba con catálogo ocupa 244 440 bytes. Hay que
 ajustar la definición de placa y confirmar el tamaño para el RP2354A final.
 
 El cliente usa Python 3 y pyserial. El nombre del fichero Lua determina

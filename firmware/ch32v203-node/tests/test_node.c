@@ -190,6 +190,15 @@ int main(void)
     tacmag_node_tick(&node);
     CHECK(f.led_r == 40);
 
+    /* Un límite anterior por otro borde no se aplica ni se reenvía. */
+    tx_clear(&f);
+    payload[0] = 255;
+    fr = mkframe(TACMAG_MSG_BRIGHTNESS_LIMIT, 0x1111, 0, 19, 16,
+                 TACMAG_FLAG_FORWARDED, payload, 1);
+    inject(&node, TACMAG_SIDE_NORTH, &fr);
+    CHECK(node.light.brightness_limit == 40);
+    CHECK(f.tx_len[TACMAG_SIDE_EAST] == 0);
+
     /* Parpadeo: encendido en la primera mitad, apagado en la segunda. */
     plen = tacmag_payload_timed(payload, 0, 255, 0, 255, 1000, 0);
     fr = mkframe(TACMAG_MSG_BLINK, 0x1111, node.id, 22, 16, 0, payload, (uint8_t)plen);
@@ -419,6 +428,37 @@ int main(void)
       inject(&node, TACMAG_SIDE_WEST, &fr);
       in.last_activity_ms = node.last_user_activity_ms;
       CHECK(tacmag_idle_plan(&in).level == TACMAG_IDLE_ECO); }
+
+    /* Wrap, reinicio del emisor con semilla anterior y nuevo coordinador. */
+    setup(&node, &f, &hal);
+    tacmag_node_set_power(&node, true);
+    plen = tacmag_payload_hello(payload, TACMAG_ROLE_MASTER, 0, 1, 0);
+    fr = mkframe(TACMAG_MSG_HELLO, 100, 0, 65534, 16, 0, payload, (uint8_t)plen);
+    inject(&node, TACMAG_SIDE_WEST, &fr);
+    CHECK(node.coordinator_id == 100);
+    fr = mkframe(TACMAG_MSG_BRIGHTNESS_LIMIT, 100, 0, 65535, 16, 0,
+                 (uint8_t[]){25}, 1);
+    inject(&node, TACMAG_SIDE_WEST, &fr);
+    fr.seq = 0;
+    fr.payload[0] = 15;
+    inject(&node, TACMAG_SIDE_WEST, &fr);
+    CHECK(node.light.brightness_limit == 15);
+    f.now += 4499;
+    fr.seq = 65000;
+    fr.payload[0] = 55;
+    inject(&node, TACMAG_SIDE_WEST, &fr);
+    CHECK(node.light.brightness_limit == 15);
+    f.now++;
+    fr.seq++;
+    inject(&node, TACMAG_SIDE_WEST, &fr);
+    CHECK(node.light.brightness_limit == 55);
+    fr = mkframe(TACMAG_MSG_HELLO, 50, 0, 63999, 16, 0, payload, (uint8_t)plen);
+    inject(&node, TACMAG_SIDE_WEST, &fr);
+    CHECK(node.coordinator_id == 50);
+    fr = mkframe(TACMAG_MSG_BRIGHTNESS_LIMIT, 50, 0, 64000, 16, 0,
+                 (uint8_t[]){33}, 1);
+    inject(&node, TACMAG_SIDE_WEST, &fr);
+    CHECK(node.light.brightness_limit == 33);
 
     printf("%d checks, %d fallos\n", checks, failures);
     return failures ? 1 : 0;

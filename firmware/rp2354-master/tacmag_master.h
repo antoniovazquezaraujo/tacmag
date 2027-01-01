@@ -86,6 +86,7 @@ typedef struct {
     uint8_t battery_pct;          /* 255 = desconocido */
     uint16_t rail_mv;
     uint16_t usb_budget_ma;
+    tacmag_power_order_t usb_order;
     uint32_t last_announcement_ms;
     tacmag_side_t announcement_side;
     uint32_t neighbor_id[TACMAG_MASTER_SIDE_COUNT]; /* 0 = ninguno */
@@ -167,6 +168,7 @@ struct tacmag_master {
     tacmag_master_node_t nodes[TACMAG_MASTER_MAX_NODES];
     uint32_t last_hello_ms;
     /* Los maestros secundarios conservan el catálogo y relevan al ganador. */
+    tacmag_power_order_t brightness_order;
     uint32_t coordinator_id;
     uint8_t uplink_mask;
     uint8_t report_mask;

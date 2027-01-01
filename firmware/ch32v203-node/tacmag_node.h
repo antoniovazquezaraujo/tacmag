@@ -97,6 +97,7 @@ typedef struct {
     uint16_t usb_budget_ma;
     void *usb_ctx;
     void (*usb_write)(void *, const uint8_t *, size_t);
+    tacmag_power_order_t brightness_order;
     uint32_t coordinator_id; /* 0 = aún desconocido */
     int8_t coordinator_side; /* lado hacia el maestro (padre), -1 si no */
     uint8_t coordinator_ttl; /* TTL del anuncio: mayor = más cerca */

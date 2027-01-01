@@ -454,6 +454,11 @@ static void handle_frame(tacmag_node_t *node, tacmag_side_t side,
     if (frame->flags & TACMAG_FLAG_ACK_REQUESTED)
         send_ack(node, side, frame);
 
+    if (frame->type == TACMAG_MSG_BRIGHTNESS_LIMIT && frame->payload_len &&
+        (for_me || broadcast) &&
+        !tacmag_accept_power(&node->brightness_order, frame, now))
+        return;
+
     if (for_me && node->usb_gateway && node->usb_connected && node->usb_write &&
         frame->src == node->coordinator_id && frame->type == TACMAG_MSG_FILE_RESULT) {
         uint8_t wire[TACMAG_MAX_WIRE];
@@ -575,6 +580,7 @@ static void node_boot(tacmag_node_t *node)
     for (side = 0; side < (int)TACMAG_SIDE_COUNT; side++)
         tacmag_parser_init(&node->parsers[side]);
     tacmag_dedup_init(&node->dedup);
+    node->brightness_order = (tacmag_power_order_t){0};
     tacmag_light_init(&node->light);
     /* Refresco de aristas desfasado por id para no sincronizar la
      * malla entera en el mismo segundo. */
