@@ -40,7 +40,7 @@ function render(rgb=null){
     const x=Number(b.dataset.x),y=Number(b.dataset.y);
     b.hidden=x<minX||x>maxX||y<minY||y>maxY;
     b.classList.toggle("occupied",!!c);b.classList.toggle("master",!!c?.master);
-    b.textContent=c?.master?"◆":c?"":"·";
+    b.textContent=c?"":"·";
     b.setAttribute("aria-label",`Fila ${Number(b.dataset.y)+1}, columna ${Number(b.dataset.x)+1}: ${c?.master?"maestro":c?"píxel":"vacía"}`);
     b.style.setProperty("--rgb",v!=null&&v>=0?"#"+v.toString(16).padStart(6,"0"):"#080b10");
   }
