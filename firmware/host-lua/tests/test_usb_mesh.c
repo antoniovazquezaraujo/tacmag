@@ -24,6 +24,13 @@ static bool write_flash(void *ctx, unsigned offset, const uint8_t *p, size_t n)
     return true;
 }
 
+static void stop_app(void *ctx)
+{
+    tacmag_lua_host_t *h = ctx;
+    tacmag_lua_app_destroy(h->app);
+    h->app = NULL;
+}
+
 static bool launch(void *ctx, const uint8_t *data, size_t n)
 {
     char err[128];
@@ -133,7 +140,7 @@ static void serve(void)
 
 int main(int argc, char **argv)
 {
-    const tm_files_hal_t hal = {flash, &host, write_flash, launch};
+    const tm_files_hal_t hal = {flash, &host, write_flash, launch, stop_app};
     const char code[] = "tacmag.log('por la malla')";
     tacmag_app_manifest_t app = {.id = "demo",
                                  .name = "Demo",
@@ -145,7 +152,11 @@ int main(int argc, char **argv)
     assert(tacmag_lua_host_add_master(&host, 0, 0, 100));
     tacmag_master_set_usb_powered(&host.master, false);
     assert(tm_files_init(&files, &host.master, &hal));
-    assert(!tm_files_boot(&files));
+    assert(!files.recovery && !tm_files_boot(&files));
+    /* Dos directorios dañados. La instalación posterior debe recuperarse. */
+    flash[0] = flash[TM_SECTOR] = 0;
+    assert(tm_files_init(&files, &host.master, &hal));
+    assert(files.recovery && !tm_files_boot(&files) && !host.app);
     for (int i = 1; i <= 3; i++)
         assert(tacmag_lua_host_add_slave(&host, i, 0, i));
     assert(tacmag_sim_add_master(&host.sim, 1, 1, 200) >= 0);
@@ -165,6 +176,19 @@ int main(int argc, char **argv)
            !tacmag_master_is_coordinator(&other));
     assert(shape.known_pixels == 4 && host.master.usb_powered);
     assert(host.master.brightness_limit < 255);
+    assert(host.master.usb_available_ma == 90);
+    tacmag_node_t *gateway = &tacmag_sim_find(&host.sim, 3)->node;
+    tacmag_node_usb(gateway, 0, false, NULL, receive);
+    tacmag_lua_host_step(&host, 200);
+    assert(host.master.usb_available_ma == 50 && host.master.brightness_limit == 74);
+    assert(other.brightness_limit == host.master.brightness_limit);
+    tacmag_node_usb(gateway, 90, false, NULL, receive);
+    tacmag_lua_host_step(&host, 200);
+    assert(host.master.usb_available_ma == 90 && host.master.brightness_limit == 145);
+    assert(!tacmag_node_usb_request(gateway, &req));
+    assert(tacmag_master_is_coordinator(&host.master) &&
+           !tacmag_master_is_coordinator(&other));
+    tacmag_node_usb(gateway, 90, true, NULL, receive);
     if (argc == 2 && !strcmp(argv[1], "--stdio")) {
         serve();
         tacmag_lua_app_destroy(host.app);
@@ -184,7 +208,13 @@ int main(int argc, char **argv)
     put(req.payload, 2);
     memcpy(req.payload + 4, "demo", 4);
     req.payload_len = 8;
-    assert(exchange_request(3, &req) == TM_OK);
+    assert(!files.recovery);
+    cut = 1;
+    assert(exchange_request(3, &req) == TM_IO);
+    assert(!host.app && files.active == TM_NONE);
+    assert(tm_files_init(&files, &host.master, &hal));
+    assert(files.generation == 1 && !tm_files_boot(&files));
+    assert(exchange_request(3, &req) == TM_OK && host.app);
     assert(strstr(host.log_history, "por la malla"));
     req.type = TACMAG_MSG_FILE_LIST;
     put(req.payload, 3);

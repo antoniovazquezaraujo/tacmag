@@ -566,6 +566,13 @@ static bool store_write(void *ctx, unsigned offset, const uint8_t *p, size_t n)
     return true;
 }
 
+static void stop_app(void *ctx)
+{
+    (void)ctx;
+    tacmag_lua_app_destroy(app);
+    app = NULL;
+}
+
 static bool launch(void *ctx, const uint8_t *data, size_t n)
 {
     (void)ctx;
@@ -591,7 +598,7 @@ static void poll_app(uint32_t now)
     if (!running && now >= 2000u) {
         running = true;
         if (!app) {
-            if (files.generation)
+            if (files.generation || files.recovery)
                 tm_files_boot(&files);
             else
                 load_script("intellilamp", APP_INTELLILAMP, sizeof(APP_INTELLILAMP)-1, 0);
@@ -635,7 +642,7 @@ int main(void)
 
 #ifdef TACMAG_APP_FLASH
     const tm_files_hal_t storage = {
-        (const uint8_t *)(XIP_BASE + STORE_OFFSET), NULL, store_write, launch
+        (const uint8_t *)(XIP_BASE + STORE_OFFSET), NULL, store_write, launch, stop_app
     };
     tm_files_init(&files, &master, &storage);
 #endif

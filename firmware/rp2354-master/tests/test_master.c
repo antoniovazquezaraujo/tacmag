@@ -309,6 +309,38 @@ int main(void)
         CHECK(tx_has(&fake, TACMAG_SIDE_EAST, TACMAG_MSG_BRIGHTNESS_LIMIT, 0));
     }
 
+    /* Entrada de 900 mA y diez esclavos en línea. */
+    make_master(&master, &fake);
+    tacmag_master_set_usb_powered(&master, false);
+    uint8_t usb[9] = {TACMAG_ROLE_USB, 0, 1, 0, 0, 0, 255, 0x84, 3};
+    inject(&master, TACMAG_SIDE_WEST, TACMAG_MSG_HELLO, 900, 0, usb, sizeof(usb));
+    CHECK(master.usb_available_ma == 500);
+    inject_hello(&master, TACMAG_SIDE_EAST, 101, TACMAG_ROLE_SLAVE);
+    for (unsigned id = 101; id < 110; id++)
+        inject_neighbor(&master, id, TACMAG_SIDE_EAST, true, id + 1);
+    tacmag_master_tick(&master);
+    CHECK(master.usb_available_ma == 299); /* 11 saltos */
+    usb[7] = 100;
+    usb[8] = 0;
+    inject(&master, TACMAG_SIDE_NORTH, TACMAG_MSG_HELLO, 901, 0, usb, sizeof(usb));
+    CHECK(master.usb_available_ma == 299);
+    usb[7] = 30;
+    clear_tx(&fake);
+    inject(&master, TACMAG_SIDE_WEST, TACMAG_MSG_HELLO, 900, 0, usb, sizeof(usb));
+    CHECK(master.usb_available_ma == 100 && master.brightness_limit == 50);
+    CHECK(tx_has(&fake, TACMAG_SIDE_EAST, TACMAG_MSG_BRIGHTNESS_LIMIT, 0));
+    /* Desaparece la mejor ruta antes de caducar su anuncio. */
+    usb[7] = 200;
+    inject(&master, TACMAG_SIDE_WEST, TACMAG_MSG_HELLO, 900, 0, usb, sizeof(usb));
+    CHECK(master.usb_available_ma == 200);
+    fake.now += 3501;
+    inject(&master, TACMAG_SIDE_NORTH, TACMAG_MSG_HEARTBEAT, 901, 0, NULL, 0);
+    tacmag_master_tick(&master);
+    CHECK(master.usb_available_ma == 100);
+    fake.now += 999;
+    tacmag_master_tick(&master);
+    CHECK(!master.usb_available_ma && !master.brightness_limit);
+
     printf("test_master: %d checks, %d fallos\n", checks, failures);
     return failures ? 1 : 0;
 }

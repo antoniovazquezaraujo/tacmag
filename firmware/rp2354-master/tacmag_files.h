@@ -31,11 +31,13 @@ typedef struct {
     /* Sustituye sectores completos. Los datos se leen después por base. */
     bool (*write)(void *, unsigned offset, const uint8_t *, size_t);
     bool (*launch)(void *, const uint8_t *, size_t);
+    void (*stop)(void *);
 } tm_files_hal_t;
 
 typedef struct {
     tm_files_hal_t hal;
     unsigned generation, count, active;
+    bool recovery; /* hay datos pero ningún directorio válido */
     unsigned slot[TM_APPS], length[TM_APPS];
     tacmag_app_manifest_t app[TM_APPS];
     uint32_t owner, session, last, expected, received;

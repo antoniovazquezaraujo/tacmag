@@ -85,10 +85,35 @@ Cada fuente es una terna (fila, columna, mA netos). Se resuelve la red
 con cada fuente por separado y se limita por caída de tensión y 0,5 A
 de diseño para un único contacto útil por raíl. Para dos rutas de 90 y
 50 mA se presupuestan 90 mA y quedan 50 si se retira la primera.
-El maestro usa el mayor presupuesto vigente, limitado a 500 mA, con
-2 mA base y hasta 36 mA de LED por píxel conocido. Son hipótesis de diseño.
-Este cálculo no modela la conmutación instantánea, ni sustituye al limitador
-físico de cada fuente. El firmware aún no calcula la caída de ruta en vivo.
+### Límite por ruta en el maestro
+
+Para cada pasarela con anuncio vigente, el maestro recorre los enlaces
+recíprocos entre píxeles. Cuenta el acoplamiento de entrada y busca la
+distancia mínima a cada píxel alcanzable. Si la ruta no llega al propio
+maestro, descarta esa fuente. Para la distancia más larga `h`, estima el
+límite suponiendo que toda la carga está en el extremo.
+
+```text
+I_ruta (mA) = min(mA anunciados, 500, floor(800000 / (200 + 225 × h)))
+```
+
+El margen de 800 mV parte de 5 V y un mínimo de diseño de 4,2 V.
+Se suponen 200 mΩ de fuente y cable, dos contactos de 100 mΩ por salto
+y 25 mΩ de pistas de ida y vuelta por salto. Esta última cifra extrapola
+linealmente la hipótesis de 20 mΩ para 20 mm. Hay que recalcularla con
+el trazado real de la PCB de 25 mm. El modelo nodal conserva su hipótesis
+histórica y aplica además esta cota para las entradas USB en rejilla.
+
+Con once píxeles en línea y una entrada de 900 mA en un extremo, el
+presupuesto estimado es de 299 mA. El maestro elige el mayor límite
+individual y reserva 2 mA base y hasta 36 mA de LED por píxel conocido.
+Recalcula al recibir un cambio de corriente, al procesar cambios del grafo
+y al caducar un anuncio tras 4,5 s. Un enlace directo puede caducar antes.
+
+Son hipótesis de diseño. El firmware no mide la tensión ni garantiza que
+la corriente se reparta según el cálculo. Tampoco cubre la transición
+eléctrica durante la detección de una desconexión. Siguen pendientes los
+limitadores físicos y la validación del reparto antes de sumar fuentes.
 
 ## Compilar y usar en banco
 
@@ -111,7 +136,7 @@ a cero. La consola USB de la Pico 2 se usa para depuración.
 280 KiB de flash.** Está desactivada de inicio. Verificar la capacidad de
 la placa y que la región esté libre antes de usarla. El enlazador comprueba
 que la imagen termina antes de esa región. En Pico 2 con SDK 2.2.0 y GCC
-Arm 14.2 el binario de prueba con catálogo ocupa 243 696 bytes. Hay que
+Arm 14.2 el binario de prueba con catálogo ocupa 244 264 bytes. Hay que
 ajustar la definición de placa y confirmar el tamaño para el RP2354A final.
 
 El cliente usa Python 3 y pyserial. El nombre del fichero Lua determina
@@ -130,8 +155,14 @@ manifiesto y escribe en una cuarta ranura libre. Las ranuras ocupan
 68 KiB cada una. Dos sectores de 4 KiB alternan como directorio y guardan
 la selección activa. Tras un reinicio se busca la generación válida más
 reciente y se verifican sus paquetes. Si falla la ejecución de la aplicación
-seleccionada, el servicio sigue disponible. El primer arranque sin catálogo
-usa IntelliLamp. Solo el coordinador ejecuta Lua. Al separarse los maestros,
+seleccionada, el servicio sigue disponible. Si falla el guardado de una
+activación, se recupera la selección anterior o se detiene Lua si no la hay.
+Esto no revierte acciones ya realizadas por el código de inicio.
+
+Con almacenamiento de aplicaciones habilitado, IntelliLamp arranca de
+fábrica solo si toda la región está borrada. Si contiene datos y ambos
+directorios son inválidos, el maestro espera en modo de recuperación sin
+ejecutar Lua y permite reinstalar por USB. Solo el coordinador ejecuta Lua. Al separarse los maestros,
 cada uno conserva su catálogo y reinicia su propia aplicación.
 
 La comprobación de integridad no autentica al remitente. El prototipo

@@ -194,6 +194,7 @@ struct tacmag_master {
     uint8_t (*file_request)(void *, const tacmag_frame_t *, uint32_t, uint8_t *);
     bool local_supply;
     bool usb_powered;
+    uint16_t usb_available_ma;    /* mejor ruta remota, sin sumar fuentes */
     uint8_t brightness_limit;     /* límite global vigente 0..255 */
     bool shape_dirty;
     /* Diagnóstico */
