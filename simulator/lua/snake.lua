@@ -1,10 +1,14 @@
 -- Snake táctil. Cabeza verde clara, cuerpo verde, comida naranja.
--- Toca hacia donde quieras girar con respecto a la cabeza;
--- la distancia no importa. Una diagonal exacta no indica una dirección.
--- El primer toque inicia la partida. Un choque acaba en rojo;
--- si llenas el tablero, ganas (verde claro). Otro toque reinicia.
+-- Controles fijos: las dos primeras celdas de la última fila son
+-- izquierda/derecha; las dos inferiores de la última columna son
+-- arriba/abajo. Destellan en azul dos veces al comenzar y luego
+-- quedan en azul tenue. Toca una dirección válida para iniciar.
+-- Solo las demás celdas son campo de juego. Choque: rojo; victoria:
+-- verde claro. Otro toque reinicia.
 local HEAD, BODY, FOOD = "#a3ff75", "#22c55e", "#ff6633"
 local field, width, height, shape_key = {}, 0, 0, ""
+local controls, capacity, intro_at = {}, 0, 0
+local CONTROL, FLASH = "#15344a", "#4ebfff"
 local body, food, painted = {}, nil, {}
 local dx, dy, pending, score = 1, 0, nil, 0
 local phase, clock, finished_at = "invalid", 0, 0
@@ -43,7 +47,7 @@ local function spawn()
   for y=0,height-1 do
     for x=0,width-1 do
       local p={x=x,y=y}
-      if not contains(p) then free[#free+1]=p end
+      if not controls[key(x,y)] and not contains(p) then free[#free+1]=p end
     end
   end
   food = #free>0 and free[math.random(1,#free)] or nil
@@ -59,6 +63,9 @@ local function render()
     for i,part in ipairs(body) do
       next_colors[key(part.x,part.y)] = i==1 and HEAD or BODY
     end
+    local t=elapsed(intro_at)
+    local flash=phase=="ready" and t<1200 and t%600<300
+    for k in pairs(controls) do next_colors[k]=flash and FLASH or CONTROL end
   end
   for k,col in pairs(painted) do
     if not next_colors[k] and field[k] then tacmag.off(field[k]) end
@@ -71,16 +78,25 @@ end
 local function restart()
   tacmag.all("#000000")
   painted, body, food, pending, score = {}, {}, nil, nil, 0
+  controls, capacity = {}, 0
   dx,dy=1,0
   if not valid() then
     phase="invalid"
     tacmag.log("Snake: monta un rectángulo de al menos 3 x 3.")
   else
-    local x,y=math.floor(width/2),math.floor(height/2)
+    controls = {
+      [key(0,height-1)]={x=-1,y=0},
+      [key(1,height-1)]={x=1,y=0},
+      [key(width-1,height-2)]={x=0,y=-1},
+      [key(width-1,height-1)]={x=0,y=1}
+    }
+    capacity=width*height-4
+    -- Incluso en 3×3, la posición inicial queda por encima de las teclas.
+    local x,y=math.floor(width/2),math.min(math.floor(height/2),height-3)
     body={{x=x,y=y},{x=x-1,y=y}}
     food={x=x+1,y=y} -- primera comida accesible y fácil de entender
-    phase="ready"
-    tacmag.log("Snake: toca en la dirección que quieras avanzar.")
+    phase,intro_at="ready",tacmag.now_ms()
+    tacmag.log("Snake: usa las cuatro teclas azules para girar.")
   end
   render()
 end
@@ -95,7 +111,7 @@ local function move()
   if pending then dx,dy=pending.x,pending.y;pending=nil end
   local h=body[1]
   local new={x=h.x+dx,y=h.y+dy}
-  if not field[key(new.x,new.y)] then finish(false);return end
+  if not field[key(new.x,new.y)] or controls[key(new.x,new.y)] then finish(false);return end
   local eat=same(new,food)
   -- Se puede entrar en la celda de la cola si esta se retira en este paso.
   for i=1,#body-(eat and 0 or 1) do
@@ -105,7 +121,7 @@ local function move()
   if eat then
     score=score+1
     tacmag.log("Snake: puntos "..score)
-    if #body==width*height then finish(true);return end
+    if #body==capacity then finish(true);return end
     spawn()
   else
     table.remove(body)
@@ -122,21 +138,20 @@ tacmag.on_touch(function(p)
     if elapsed(finished_at)>=600 then restart() end
     return
   end
-  local h=body[1]
-  local sx,sy=p.x-h.x,p.y-h.y
-  if math.abs(sx)==math.abs(sy) then return end
-  local nx,ny=0,0
-  if math.abs(sx)>math.abs(sy) then nx=sx>0 and 1 or -1
-  else ny=sy>0 and 1 or -1 end
+  local control=controls[key(p.x,p.y)]
+  if not control then return end
+  local nx,ny=control.x,control.y
   -- Solo un giro por paso; nunca se puede invertir sobre el cuello.
   if pending or (nx == -dx and ny == -dy) then return end
   pending={x=nx,y=ny}
   if phase=="ready" then
     math.randomseed(tacmag.now_ms())
     phase,clock="play",tacmag.now_ms()
+    render()
   end
 end)
 tacmag.every(100,function()
+  if phase=="ready" then render();return end
   if phase~="play" then return end
   local period=math.max(350,800-score*50)
   if elapsed(clock)>=period then

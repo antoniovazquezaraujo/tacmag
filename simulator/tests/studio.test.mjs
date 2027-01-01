@@ -72,32 +72,42 @@ test("Maestro y esclavos: mismo RGB para el mismo brillo y tras reconectar",()=>
   assert.deepEqual(engine.snapshot().cells.map(p=>p.rgb),[0xffffff,0xffffff,0xffffff]);
 });
 
-test("Snake: espera un toque, crece, gira, impide invertir y reinicia tras chocar",async()=>{
+test("Snake: destellos y cuatro controles fijos, crece, gira y reinicia tras chocar",async()=>{
   const source=await readFile(new URL("../lua/snake.lua",import.meta.url),"utf8");
   const c=template(35),x0=c[0].x,y0=c[0].y;
   const at=(x,y)=>pixel(x+x0,y+y0).rgb;
   const touch=(x,y)=>tap({x:x+x0,y:y+y0});
+  const keys=[[0,4],[1,4],[6,3],[6,4]];
   engine.run(c,app(source,"snake"));
-  engine.step(2000);
+  // Las teclas alternan durante la presentación y después quedan tenues.
+  const seen=new Set();
+  for(let i=0;i<20;i++){engine.step(100); for(const [x,y] of keys)seen.add(at(x,y));}
+  assert.ok(seen.has(0x4ebfff)&&seen.has(0x15344a));
+  assert.ok(keys.every(([x,y])=>at(x,y)===0x15344a));
   assert.equal(at(3,2),0xa3ff75);
   assert.equal(at(2,2),0x22c55e);
   assert.equal(at(4,2),0xff6633);
-  touch(4,2);engine.step(800);
+  touch(4,2);engine.step(900); // tocar la comida no es un control
+  assert.equal(at(3,2),0xa3ff75);
+  assert.equal(at(4,2),0xff6633);
+  touch(1,4);engine.step(800); // derecha
   assert.equal(at(4,2),0xa3ff75);
   assert.equal(at(3,2),0x22c55e);
   assert.equal(at(2,2),0x22c55e);
   assert.match(engine.snapshot().log,/Snake: puntos 1/);
-  touch(3,2); // reverse is ignored
-  touch(4,0); // turn up
-  touch(4,4); // no second turn before the next step
+  touch(0,4); // no invertir
+  touch(6,3); // arriba
+  touch(6,4); // no segundo giro en el mismo paso
   engine.step(650);
   assert.equal(at(4,1),0xa3ff75);
+  assert.ok(keys.every(([x,y])=>at(x,y)===0x15344a));
   engine.step(3000);
   assert.ok(engine.snapshot().cells.every(p=>p.rgb===0xa02020));
   assert.match(engine.snapshot().log,/Snake: fin/);
-  touch(1,1);engine.step(1000);
+  touch(1,4);engine.step(1800);
   assert.equal(at(3,2),0xa3ff75);
   assert.equal(at(4,2),0xff6633);
+  assert.ok(keys.every(([x,y])=>at(x,y)===0x15344a));
 });
 test("Snake: no juega en malla incompleta y se reinicia al restaurarla",async()=>{
   const source=await readFile(new URL("../lua/snake.lua",import.meta.url),"utf8");
@@ -108,4 +118,16 @@ test("Snake: no juega en malla incompleta y se reinicia al restaurarla",async()=
   engine.add(p.x,p.y);engine.step(5000);
   assert.equal(engine.snapshot().cells.filter(p=>p.rgb===0xa3ff75).length,1);
   assert.equal(engine.snapshot().cells.filter(p=>p.rgb===0xff6633).length,1);
+});
+test("Snake: abajo e izquierda son teclas independientes y las teclas no son campo",async()=>{
+  const source=await readFile(new URL("../lua/snake.lua",import.meta.url),"utf8");
+  const c=template(35),x0=c[0].x,y0=c[0].y;
+  const at=(x,y)=>pixel(x+x0,y+y0).rgb;
+  const turn=(x,y)=>{tap({x:x+x0,y:y+y0});engine.step(800);};
+  engine.run(c,app(source,"snake"));engine.step(2000);
+  turn(6,4);assert.equal(at(3,3),0xa3ff75); // abajo
+  turn(0,4);assert.equal(at(2,3),0xa3ff75); // izquierda
+  turn(6,4);assert.equal(at(2,4),0xa3ff75); // última fila, entre teclas
+  turn(0,4);engine.step(1200); // choque con tecla reservada (1,4)
+  assert.ok(engine.snapshot().cells.every(p=>p.rgb===0xa02020));
 });
