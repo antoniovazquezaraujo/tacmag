@@ -74,7 +74,9 @@ weact=block("WeAct_CH32V203",[p("5V","5V","power_in"),p("G","GND","power_in"),p(
 sw=block("TMUX1511PWR",[p("2","S1"),p("5","S2"),p("9","S3"),p("12","S4"),p("14","VDD"),p("7","GND")],[p("3","D1"),p("6","D2"),p("8","D3"),p("11","D4"),p("1","SEL1"),p("4","SEL2"),p("10","SEL3"),p("13","SEL4")],24.13)
 sup=block("TLV809EA29DCKR",[p("3","VDD"),p("1","GND")],[p("2","RESET")],20.32)
 buf=block("SN74LVC1T45DBV",[p("3","A"),p("5","DIR"),p("1","VCCA"),p("2","GND")],[p("4","B"),p("6","VCCB")],24.13)
-led=block("LED_WS2812B_modulo",[p("1","5V"),p("2","GND"),p("3","DIN")],[p("4","DOUT")],25.4)
+# Worldsemi WS2812B-V6, encapsulado físico 5050, ficha V1.1 p.2:
+# 1 VDD, 2 DOUT, 3 VSS, 4 DIN. Las etiquetas de un módulo no son estos pines.
+led=block("LED_WS2812B_V6_5050",[p("1","VDD"),p("3","VSS"),p("4","DIN")],[p("2","DOUT")],25.4)
 touch=block("Electrodo_cobre",[p("1","Cobre")],[],20.32)
 flag=block("Potencia_protegida",[],[p("1","PWR","power_out")],10.16,2.54)
 note("TACMAG | PLANO ELÉCTRICO DE BANCO | 1 MAESTRO + 2 ESCLAVOS",20,19,3.8)
@@ -114,7 +116,7 @@ for i,(prefix,board,links) in enumerate([("M",pico,{"E":"D12"}),("S1",weact,{"E"
     add(c,f"C{i+1}7","100nF (VCCA)",414,y-13.97,{"1":n("3V3"),"2":"GND"})
     add(r,f"R{i+1}8","100k (DIN)",516,y-13.97,{"1":n("DIN"),"2":"GND"})
     add(r,f"R{i+1}4","330R",505,y+8.89,{"1":n("LED_5V"),"2":n("DIN")})
-    add(led,f"LED{i+1}","WS2812B V6 o módulo",516,y+32,{"1":n("5V"),"2":"GND","3":n("DIN")})
+    add(led,f"LED{i+1}","WS2812B-V6 (5050)",516,y+32,{"1":n("5V"),"3":"GND","4":n("DIN")})
     add(c,f"C{i+1}3","100nF (VCCB)",414,y+37.46,{"1":n("5V"),"2":"GND"})
     add(cap,f"C{i+1}4","100uF / >=10V",414,y+55.88,{"1":n("5V"),"2":"GND"})
     add(c,f"C{i+1}5","100nF (LED)",516,y+55.88,{"1":n("5V"),"2":"GND"})
@@ -141,6 +143,12 @@ def main():
             for pin in net.findall("node"):
                 if not name.startswith("unconnected-"):
                     observed.setdefault(pin.get("ref"),{})[pin.get("pin")]=name
+        # Verificación de patillas físicas contra ficha, independiente de add(led,...).
+        for i, prefix in enumerate(("M","S1","S2"), 1):
+            ref = f"LED{i}"
+            pinout = {"1": prefix+"_5V", "3":"GND", "4":prefix+"_DIN"}
+            if observed.get(ref) != pinout:
+                raise SystemExit(f"ERROR: {ref} WS2812B-V6 debe tener 1 VDD, 2 DOUT (NC), 3 VSS, 4 DIN")
         expected_physical={ref:d for ref,d in expected.items() if not ref.startswith("#")}
         observed={ref:d for ref,d in observed.items() if not ref.startswith("#")}
         if observed != expected_physical:

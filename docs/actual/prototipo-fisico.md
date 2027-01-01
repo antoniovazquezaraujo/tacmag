@@ -76,15 +76,21 @@ alimentado por la pasarela.
 
 - Raíl común de **5 V** entre piezas (contactos `+` duplicados en el
   borde `+ GND D GND +`) y masa común; cada placa regula sus 3,3 V.
-  WS2812B a 5 V; su DIN acepta lógica de 3,3 V en la práctica (la hoja
-  pide ~3,5 V: si un LED falla, bajar su alimentación o conversor).
-- Solo en banco sin pasarela, el USB alimenta la Pico 2 y los esclavos reciben 5 V por el
-  cable de unión. **No conectar el USB de un esclavo a la vez** que
-  recibe 5 V del maestro: dos fuentes en paralelo se pelean y pueden
-  realimentar el puerto del ordenador. Para grabar un esclavo con
-  WCH-LinkE, desconectarlo de la malla o acordar quién alimenta.
-- Protección mínima por esclavo: polyfuse ~500 mA en su entrada de 5 V,
-  100 µF + 100 nF cerca del LED, 330 Ω en serie con DIN.
+  WS2812B-V6 a 5 V, con el traductor SN74LVC1T45 del plano B0 para
+  independizarse del umbral de entrada de la revisión del LED.
+- Para el banco sin pasarela, usar una **única fuente externa regulada de
+  5 V CC, con corriente limitada**, y masa común. Cada rama lleva un
+  polyfuse candidato de 500 mA. En la Pico 2 conectar los 5 V protegidos
+  a VSYS (pin físico 39) mediante D1 Schottky, ánodo hacia el raíl y
+  cátodo hacia VSYS. **VBUS (pin 40) queda sin cable; nunca alimentar los
+  esclavos desde VBUS de la Pico.** USB de Pico únicamente para depuración
+  con banco activo; retirarlo antes de apagar la fuente.
+- Cada WeAct recibe 5 V en su propia cabecera 5V y GND. No conectar su
+  USB ni VCC del WCH-LinkE durante el ensayo; grabar cada placa por
+  separado y desconectada del banco. No unir los 3V3 locales entre sí.
+- Protección de cada rama: polyfuse ~500 mA, 100 µF + 100 nF cerca del
+  LED, 330 Ω en serie con DIN; el límite de corriente de la fuente
+  es la protección inicial. Apagar antes de cambiar cables.
 - En **cada extremo de cada línea `D`**, coloca un pull-up externo de
   **10 kΩ** a los 3,3 V locales del lado del microcontrolador. Entre ese
   nodo y el contacto intercala un interruptor bidireccional con aislamiento
@@ -94,25 +100,34 @@ alimentado por la pasarela.
 - **Realimentación por datos**: una pieza sin energía unida a otra
   encendida no debe encenderse «a medias» por los pull-ups/protecciones
   del pin. Es regla de producto: comprobarlo explícitamente.
-- Un WS2812B a blanco máximo ~60 mA; limitar brillo por firmware. Con
-  5 piezas, el USB del ordenador (500 mA) se queda corto: cargador
-  5 V/2 A o fuente con límite de corriente.
+- El WS2812B-V6 consume hasta ~36 mA a blanco máximo; otras revisiones
+  pueden alcanzar 60 mA. Limitar brillo por firmware y dimensionar la
+  fuente de banco según el consumo medido. No usar USB del PC como
+  fuente del raíl común.
 
 ## Cableado de la primera prueba (1 maestro + 2 esclavos)
 
 Por pieza: placa (Pico 2 o WeAct CH32V203), LED WS2812B, electrodo de
 cobre bajo lámina translúcida, resistencias/condensadores de arriba;
-polyfuse en cada esclavo.
+polyfuse en cada rama. Los números físicos del WS2812B-V6 (5050) son
+1 VDD, 2 DOUT (libre), 3 VSS y 4 DIN; si se usa una tira o módulo
+montado, cablear por sus etiquetas, no por esos números.
 
-Unión maestro↔esclavo simulando un borde `+ GND D GND +` (tres cables
-bastan al principio; el `+` y el `GND` duplicados se prueban con
-contactos físicos en la fase 2):
+Distribuir alimentación en estrella desde la fuente y simular únicamente
+las líneas D de los bordes. Los contactos físicos `+ GND D GND +`
+duplicados se prueban después, en la fase 2.
 
-| Maestro | Esclavo | Notas |
+| Desde | Hasta | Notas |
 | --- | --- | --- |
-| 5 V (VBUS) | 5 V vía polyfuse | Alimentación del esclavo |
-| Contacto `D` | Contacto `D` | En ambos extremos, desde el pin hacia el cable, pull-up de 10 kΩ a 3,3 V local → aislamiento al apagar → serie de 1 kΩ → `D` |
-| GND | GND | Masa común imprescindible |
+| Fuente externa 5 V | Pico VSYS 39 vía F1 y D1 | VBUS 40 sin cable |
+| Fuente externa 5 V | WeAct S1 5V vía F2, S2 5V vía F3 | Ramas independientes |
+| M GP3 (E) | S1 PB0 (O) | D12 |
+| S1 PA2 (E) | S2 PB0 (O) | D23 |
+| GND de la fuente | GND de cada placa | Masa común imprescindible |
+
+En los dos extremos de cada D, aplicar pull-up de 10 kΩ a 3,3 V local
+del lado MCU → aislamiento al apagar → serie de 1 kΩ → D, según el
+plano B0. No conectar ninguno de los D a 5 V.
 
 Antes de alimentar: multímetro entre 5 V y GND en cada pieza (sin
 corto), y revisar que ningún electrodo/LED está a 5 V por error.
@@ -147,15 +162,17 @@ corto), y revisar que ningún electrodo/LED está a 5 V por error.
 
 ### Fase 1b — Dos y tres piezas con cables
 
-5. **Maestro + 1 esclavo, solo datos y masa** (cada uno con su USB):
-   HELLO/HEARTBEAT, vecino detectado, toque en esclavo → orden de luz
-   del maestro. Contar errores de trama a 19.200 baudios.
-6. **Esclavo alimentado por el maestro** (sin USB en el esclavo):
-   arranque al unir, separar/reunir en caliente, tensión en el
-   esclavo, calentamiento, resets.
-7. **Regla de oro**: esclavo solo sin maestro/USB/batería: apagado, no
-   responde. Unido a pieza encendida sin energía propia: tampoco se
-   realimenta a medias.
+5. **Maestro + 1 esclavo, fuente externa común y D12**: con la fuente
+   apagada conectar masa y datos. Encender con corriente limitada y
+   comprobar HELLO/HEARTBEAT, vecino detectado, toque en esclavo →
+   orden de luz del maestro. Contar errores de trama a 19.200 baudios.
+6. **Dos ramas de alimentación protegidas** (Pico por VSYS a través de
+   D1, WeAct por su 5V; sin USB en la WeAct): medir tensión, corriente,
+   calentamiento y resets. Apagar para separar o unir. Dejar las
+   pruebas de conexión en caliente para un ensayo posterior instrumentado.
+7. **Regla de oro**: esclavo sin alimentación: apagado, no
+   responde. El ensayo de aislamiento de una rama apagada debe comprobar
+   después, con instrumentación, que D no la realimenta a medias.
 8. **Tres en línea** (maestro + 2 esclavos): el toque del extremo
    llega por reenvío; la orden vuelve; sin tormentas de duplicados.
 9. **4 USART a la vez**: esclavo central con vecinos en varios lados
@@ -197,8 +214,8 @@ corto), y revisar que ningún electrodo/LED está a 5 V por error.
   MounRiver/gcc deben encajar en el flujo antes de enamorarse del chip.
 - **Realimentación y cortos** al acoplar: datos, USB simultáneo,
   contactos expuestos tocados con dedos, acople torcido en la rígida.
-- **Corriente por contacto** y caída al crecer la malla; DIN del
-  WS2812B justo de nivel con 3,3 V.
+- **Corriente por contacto** y caída al crecer la malla; verificar el
+  traductor de nivel y el pinout del LED/módulo concreto.
 - **Fuerza del bloque de 4 × 3 × 3 mm contra acero**: puede quedarse corta para presión
   de contacto/pelado (objetivos en `peso-y-mecanica.md`); palancas:
   imanes mayores, más cerca de esquinas, láminas elásticas.
@@ -220,6 +237,7 @@ corto), y revisar que ningún electrodo/LED está a 5 V por error.
 - [ ] Cables Dupont, placa perforada/protoboard, estaño.
 - [ ] Cinta/lámina de cobre + lámina translúcida 1–3 mm.
 - [ ] 2–3× TTP223 de respaldo (solo maestro).
-- [ ] Cargador/fuente 5 V ≥2 A o fuente con límite de corriente.
+- [ ] Fuente de banco regulada de 5 V, con límite de corriente y D1 Schottky
+      para VSYS de la Pico; no usar VBUS para el banco.
 - [ ] Fase 2 después: imanes de 4 × 3 × 3 mm, acero fino, pogo/láminas,
       material o servicio de impresión de carcasas rígidas.

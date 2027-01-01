@@ -4,7 +4,7 @@
 
 - [Guía visual de montaje](guia-conexiones.pdf), empezar por aquí.
 - [Plano eléctrico completo](plano-electrico.pdf), con redes de conexión y terminales.
-- `tacmag-banco.kicad_pro`: abrir junto a `tacmag-banco.kicad_sch` en KiCad. Se incluye la biblioteca de símbolos de cabecera y adaptadores; **los números de las WeAct son las etiquetas impresas, no números de patilla del microcontrolador**. Los números de la Pico y los integrados auxiliares sí son físicos. No hay huellas ni layout de PCB.
+- `tacmag-banco.kicad_pro`: abrir junto a `tacmag-banco.kicad_sch` en KiCad. Se incluye la biblioteca de símbolos de cabecera y adaptadores; **los números de las WeAct son las etiquetas impresas, no números de patilla del microcontrolador**. Los números de la Pico, los integrados auxiliares y el WS2812B-V6 (encapsulado 5050) sí son físicos; no corresponden a la numeración de las cabeceras de módulos LED. No hay huellas ni layout de PCB.
 - `generar_esquema.py`: regenera el esquema y la biblioteca, y comprueba la conectividad exportada por KiCad.
 
 ## 1. Montaje y alimentación
@@ -44,7 +44,7 @@ Integrados pequeños: utilizar adaptadores **ya soldados** de TSSOP14 / SC70 / S
 
 ## 3. LED, tacto y raíl
 
-- WS2812B/WS2812B-V6: alimentar a 5 V local y masa, no por GPIO ni 3V3. El conversor de nivel SN74LVC1T45 (DIR alto) es una propuesta para evitar depender del umbral de entrada del LED de la tira; admite aislamiento con una alimentación a masa. Colocar 100 nF junto a cada alimentación del conversor, 330 Ω en serie cerca del DIN, 100 µF polarizado (≥10 V) y 100 nF cerámico junto al LED. Verificar los pines DIN y DOUT del módulo concreto; DOUT sin conectar. La resistencia de 100 kΩ a masa en cada lado del traductor mantiene nivel definido durante el arranque. El consumo máximo del V6 adoptado es 36 mA; una tira de otra revisión puede llegar a 60 mA.
+- WS2812B-V6 (5050): patillas físicas según ficha Worldsemi: 1 VDD (5 V local), 2 DOUT (sin conectar), 3 VSS (GND), 4 DIN (señal después de 330 Ω). Alimentar a 5 V local y masa, no por GPIO ni 3V3. El conversor de nivel SN74LVC1T45 (DIR alto) es una propuesta para evitar depender del umbral de entrada del LED de la tira; admite aislamiento con una alimentación a masa. Colocar 100 nF junto a cada alimentación del conversor, 330 Ω en serie cerca del DIN, 100 µF polarizado (≥10 V) y 100 nF cerámico junto al LED. Para el prototipo se puede usar un módulo o tramo de tira ya montado: sus terminales o pads pueden tener otro orden. Conectar exclusivamente por las etiquetas +5V, GND, DIN y DOUT del módulo/tira concreto y comprobar sentido de datos y orientación; DOUT queda sin conectar. No trasladar los números físicos del encapsulado 5050 a la cabecera. La resistencia de 100 kΩ a masa en cada lado del traductor mantiene nivel definido durante el arranque. El consumo máximo del V6 adoptado es 36 mA; una tira de otra revisión puede llegar a 60 mA.
 - Electrodo de cinta de cobre pegado debajo del difusor y eléctricamente aislado de los dedos; un hilo corto hasta GP26 o PA1 directamente para el primer ensayo. Sin conectar a masa. El HAL de la Pico utiliza descarga y pull-up interno; la resistencia de 1 MΩ es una variante de ensayo que requeriría recalibración. El TTP223 es una alternativa futura y requiere adaptar el firmware, no es intercambiable directamente con el electrodo. Mantener el cobre como primera aproximación; si aparece una sombra, probar marco perimetral o película ITO más adelante. Medir sensibilidad y uniformidad con el mismo LED antes de elegir.
 - Cada WeAct: divisor del 5 V **protegido** con 47 kΩ a PA4 y 47 kΩ de PA4 a GND (1 %), 10 nF de PA4 a GND. A 5 V deben medirse ~2,5 V en PA4; el firmware utiliza esta medida para la guarda de raíl. No conectar PA4 a 5 V directamente.
 
@@ -61,7 +61,7 @@ Integrados pequeños: utilizar adaptadores **ya soldados** de TSSOP14 / SC70 / S
 
 Esquemas reales del RP2354A, CH32V203C8T6 y pasarela USB-C, eFuse/OR de fuentes y ESD, pines de servicio, reset supervisado, carga de batería si procede, conectores magnéticos, huellas, PCB y ERC/DRC de producción. Revisar la polarización y protección de los D ante cortocircuitos y ESD; este banco solo replica la topología de datos a 3,3 V. No se ha seleccionado el difusor negro ni se ha probado su tacto; no se ha construido el circuito ni medido autonomía, respuesta eléctrica o térmica.
 
-Fuentes primarias: [Pico 2 pinout y ficha](https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html), [esquema WeAct V1.1](https://github.com/WeActStudio/WeActStudio.BluePill-Plus-CH32/tree/master/HDK), [TMUX1511](https://www.ti.com/lit/ds/symlink/tmux1511.pdf), [TLV809E](https://www.ti.com/lit/ds/symlink/tlv809e.pdf), [SN74LVC1T45](https://www.ti.com/lit/ds/symlink/sn74lvc1t45.pdf). Las asignaciones de pines corresponden al HAL actual en el repositorio. Reconciliar los esquemas históricos de reset y aislamiento con los componentes definitivos.
+Fuentes primarias: [Pico 2 pinout y ficha](https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html), [esquema WeAct V1.1](https://github.com/WeActStudio/WeActStudio.BluePill-Plus-CH32/tree/master/HDK), [TMUX1511](https://www.ti.com/lit/ds/symlink/tmux1511.pdf), [TLV809E](https://www.ti.com/lit/ds/symlink/tlv809e.pdf), [SN74LVC1T45](https://www.ti.com/lit/ds/symlink/sn74lvc1t45.pdf), [Worldsemi WS2812B-V6, V1.1, p. 2 (ficha del fabricante alojada en TME)](https://www.tme.eu/Document/7678192c635b059e68dd9fc5429c91b1/WS2812B-V6%2BV1.1_EN_.pdf). Las asignaciones de pines corresponden al HAL actual en el repositorio. Reconciliar los esquemas históricos de reset y aislamiento con los componentes definitivos.
 
 ## Comprobaciones de fichero
 
@@ -72,6 +72,7 @@ kicad-cli sch export netlist --format kicadxml -o /tmp/banco.xml tacmag-banco.ki
 python3 generar_esquema.py --check-netlist /tmp/banco.xml
 kicad-cli sch erc --exit-code-violations tacmag-banco.kicad_sch
 kicad-cli sch export pdf -o plano-electrico.pdf tacmag-banco.kicad_sch
+python3 generar_guia.py
 ```
 
 El ERC y la comprobación de netlist verifican el documento, no el circuito físico. Las banderas PWR_FLAG solo declaran los raíles alimentados a KiCad; no son piezas.

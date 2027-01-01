@@ -68,10 +68,10 @@ rect(35,55,772,84)
 bullets(50,117,["VDD del TMUX (pin 14) a 3V3 local; GND (7). Supervisor SC70: pin 3 VDD, 1 GND, 2 RESET/PG. 100 nF de desacoplo por integrado. SEL sin usar a masa.","Montar los integrados en adaptadores ya soldados y comprobar la variante exacta. La guarda no autoriza aplicar 5 V a D ni elimina la necesidad de probar ESD."],733,10.2)
 out.showPage()
 heading(3,"Luz, tacto y prueba inicial","Repetir estos bloques en M, S1 y S2; el divisor de raíl solo en las dos WeAct")
-for x,w,title,sub in [(34,151,"GPIO LED","GP6 / PA8"),(220,206,"SN74LVC1T45","3V3 → 5 V · DIR a 3V3"),(461,125,"330 Ω","serie a DIN"),(621,187,"WS2812B","5V local + GND")]:
+for x,w,title,sub in [(34,151,"GPIO LED","GP6 / PA8"),(220,206,"SN74LVC1T45","3V3 → 5 V · DIR a 3V3"),(461,125,"330 Ω","serie a DIN"),(621,187,"WS2812B-V6","5V local + GND")]:
  rect(x,381,w,75);txt(x+12,427,title,14,True);txt(x+12,403,sub,10.3,c=muted)
 for a,b in [(185,220),(426,461),(586,621)]:line(a,416,b,416,teal,2.1)
-para(34,360,"100 kΩ a GND en GPIO y DIN; 100 nF junto a cada alimentación del traductor; 100 µF polarizado y 100 nF cerámico entre 5 V y GND junto al LED. DOUT queda libre.",774,10.5,14)
+para(34,360,"100 kΩ a GND en GPIO y DIN; 100 nF junto a cada alimentación del traductor; 100 µF polarizado y 100 nF junto al LED. LED 5050: 1 VDD (+5 V), 3 VSS (GND), 4 DIN, 2 DOUT libre. Con módulo/tira, seguir sus etiquetas, no números de patilla.",774,10.5,14)
 rect(34,233,375,93);txt(49,304,"Tacto · electrodo de cobre",14,True)
 para(49,284,"GP26 (Pico 2, pin 31) o PA1 (WeAct) → hilo corto → cinta de cobre aislada bajo el difusor. No unir a masa. Probar sombra y sensibilidad.",342,10.5,14)
 rect(432,233,376,93);txt(448,304,"Medida de raíl · solo WeAct",14,True)
