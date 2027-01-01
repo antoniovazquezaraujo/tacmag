@@ -17,7 +17,8 @@
     Object.freeze({ id: 'lampara', name: 'Lámpara', color: '#ff00b8' }),
     Object.freeze({ id: 'cronometro', name: 'Cronómetro', color: '#0066ff' }),
     Object.freeze({ id: 'metronomo', name: 'Metrónomo', color: '#00b3b0' }),
-    Object.freeze({ id: 'reflejos', name: 'Reflejos', color: '#c7f000' })
+    Object.freeze({ id: 'reflejos', name: 'Reflejos', color: '#c7f000' }),
+    Object.freeze({ id: 'expresiones', name: 'Expresiones', color: '#ffffff' })
   ]);
   const OFF = '#000000', OK = '#ffffff', NO = '#ef4444';
   const mod = (x, y) => ((x % y) + y) % y;
@@ -37,6 +38,49 @@
     }
     return OFF;
   }
+
+  // Keyframes RGB interpolados: una secuencia es expresiva sin inventar
+  // movimientos físicos. No se repiten destellos brillantes a más de 3 Hz.
+  function mix(a, b, fraction) {
+    const f = Math.max(0, Math.min(1, fraction));
+    const rgb = [1, 3, 5].map(i => {
+      const start = parseInt(a.slice(i, i + 2), 16);
+      const end = parseInt(b.slice(i, i + 2), 16);
+      return Math.round(start + (end - start) * f).toString(16).padStart(2, '0');
+    });
+    return '#' + rgb.join('');
+  }
+  function gradient(stops, elapsed) {
+    const t = mod(elapsed, stops[stops.length - 1][0]);
+    for (let i = 1; i < stops.length; i++) {
+      if (t < stops[i][0]) {
+        const [start, color] = stops[i - 1], [end, next] = stops[i];
+        return mix(color, next, (t - start) / (end - start));
+      }
+    }
+    return stops[0][1];
+  }
+  const EXPRESSIONS = Object.freeze([
+    Object.freeze({ id: 'temblor', name: 'Temblor rojo', light: t => gradient([
+      [0, '#4d0000'], [160, '#ff2020'], [380, '#4d0000'],
+      [530, '#c80000'], [760, '#4d0000'], [940, '#ff2020'], [1300, '#4d0000']
+    ], t) }),
+    Object.freeze({ id: 'respiracion', name: 'Respiración azul', light: t =>
+      mix('#03103c', '#348bff', (1 - Math.cos(mod(t, 3600) / 3600 * Math.PI * 2)) / 2) }),
+    Object.freeze({ id: 'explosion', name: 'Explosión verde', light: t => gradient([
+      [0, OFF], [110, '#72ff25'], [700, '#0f4f04'], [1100, OFF], [2300, OFF]
+    ], t) }),
+    Object.freeze({ id: 'parpadeo', name: 'Parpadeo azul', light: t => pulse(t, 1000, 330, '#008cff') }),
+    Object.freeze({ id: 'duda', name: 'Duda multicolor', light: t => gradient([
+      [0, '#ffa000'], [760, '#8654ff'], [1300, '#20c8ad'], [2000, '#8654ff'], [2820, '#ffa000']
+    ], t) }),
+    Object.freeze({ id: 'tension', name: 'Tensión rojo-amarillo', light: t => gradient([
+      [0, '#e01010'], [2000, '#fff030'], [4000, '#e01010']
+    ], t) }),
+    Object.freeze({ id: 'estallido', name: 'Acumulación y estallido', light: t => gradient([
+      [0, OFF], [1800, '#1260ff'], [1960, '#ff1010'], [2240, '#420000'], [2800, OFF], [3800, OFF]
+    ], t) })
+  ]);
 
   class Gestures {
     constructor(emit) { this.emit = emit; this.held = null; this.pending = null; }
@@ -177,6 +221,9 @@
           s.lastTap = at; s.beatAt = at;
           if (!s.running) s.previewUntil = this.now + 180;
         }
+      } else if (this.app === 'expresiones') {
+        if (gesture === 'click') s.index = (s.index + 1) % EXPRESSIONS.length;
+        s.since = this.now; // Clic elige; doble vuelve a representar la misma señal.
       } else if (this.app === 'reflejos') {
         if (['ready', 'result', 'early', 'miss'].includes(s.phase)) {
           if (gesture === 'double') this.newRound();
@@ -203,6 +250,7 @@
       if (id === 'cronometro') this.state = { phase: 'paused', elapsed: 0, since: this.now };
       if (id === 'metronomo') this.state = { running: false, bpm: 120, lastTap: null, previewUntil: 0, beatAt: this.now };
       if (id === 'reflejos') this.state = { phase: 'ready', since: this.now };
+      if (id === 'expresiones') this.state = { index: 0, since: this.now };
       this.ack();
     }
     newRound() {
@@ -234,6 +282,7 @@
       if (this.app === 'metronomo') return s.running
         ? pulse(now - s.beatAt, 60000 / s.bpm, 90, SIGNAL.metro)
         : now < s.previewUntil ? SIGNAL.metro : pulse(now - this.since, 2000, 90, SIGNAL.metro);
+      if (this.app === 'expresiones') return EXPRESSIONS[s.index].light(now - s.since);
       if (this.app === 'reflejos') {
         if (s.phase === 'ready') return pulse(now - s.since, 1600, 500, SIGNAL.reflex);
         if (s.phase === 'wait') return OFF;
@@ -249,7 +298,7 @@
     }
   }
 
-  const api = { SinglePixel, Gestures, APPS, DOUBLE_MS, MIN_TOUCH_MS, POWER_MS, countSegments, pattern };
+  const api = { SinglePixel, Gestures, APPS, EXPRESSIONS, DOUBLE_MS, MIN_TOUCH_MS, POWER_MS, countSegments, pattern };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.TacMagSinglePixel = api;
 })(typeof window !== 'undefined' ? window : globalThis);

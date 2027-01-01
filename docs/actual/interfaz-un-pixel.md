@@ -17,13 +17,13 @@ sin servidor; el único control de la pieza virtual es el píxel.
 - La batería/suministro real y su encendido siguen siendo un problema
   eléctrico independiente. Este laboratorio simula solo el control de potencia,
   no afirma que el maestro ya pueda despertarse sin alimentación.
-- El catálogo inicial tiene cinco apps JS experimentales. El simulador
+- El catálogo inicial tiene seis apps JS experimentales. El simulador
   recuerda el identificador de la última seleccionada con éxito mediante
   almacenamiento local cuando está disponible. Si no está instalado o no
   se puede leer, selecciona la primera. No hay ejecución automática.
 - En una integración futura, lista/activa los programas del catálogo existente
   (pasarela USB y flash); el color del menú es un metadato de presentación, no el
-  identificador persistente del paquete. Para más de cinco apps, evaluar
+  identificador persistente del paquete. Para más de seis apps, evaluar
   un límite de favoritos o mecanismos adicionales antes de ampliar códigos.
 
 ## Dos gestos más alimentación
@@ -52,6 +52,7 @@ en el juego de reflejos y el tap tempo).
 | Cronómetro · azul intenso | Arranca/pausa/reanuda | Pone a cero y pausa | Pulso de 1 Hz al contar; en pausa muestra minutos en azul claro, decenas de segundos violetas y unidades blancas, con cero largo; 9:59 máximo |
 | Metrónomo · turquesa | Marca el tempo con dos o más clics separados | Arranca/para | Destello violeta por beat, sin audio. 40–180 ppm |
 | Reflejos · lima | Reacciona a verde, o error si se adelanta | Inicia/repite ronda en reposo/resultados | Oscuro durante espera aleatoria; verde = ¡ya!; 1–5 destellos según tiempo de reacción, rojo si se adelanta o agota |
+| Expresiones · blanco | Recorre siete expresiones | Reinicia la expresión elegida | Animaciones RGB de intensidad, color y ritmo: temblor, respiración, explosión, parpadeo, duda, tensión y acumulación con estallido |
 
 El clic no equivale siempre a aceptar ni el doble siempre a negar. La
 semántica depende del estado de la app; la convención en **menús** es
@@ -66,16 +67,27 @@ sin imponer un significado contradictorio a los mismos dos gestos.
 - Rápido rojo (2,5 Hz) = alarma o error; un toque la silencia en el
   temporizador. No usar strobes por encima de 3 Hz.
 - Cuenta de pulsos = cantidad; un pulso largo representa cero.
-- El menú usa cinco colores fijos claramente diferenciados; las señales de
+- El menú usa seis colores fijos claramente diferenciados; las señales de
   ejecución usan otra paleta. Esto simplifica la selección, pero depende
   del color: habrá que estudiar accesibilidad para daltonismo tras la prueba.
   El cronómetro indica cada grupo por orden fijo, con pausa.
 - Las señales no sustituyen un dispositivo de seguridad, alarma clínica
   ni temporizador de precisión validado.
 
+## Laboratorio de expresiones
+
+Los efectos tienen un ritmo limitado y se repiten para poder observarlos: temblor
+rojo (variación irregular, sin ir a negro), respiración azul (sube y baja con
+una curva suave), explosión verde (ataque y caída), parpadeo azul (1 Hz), duda
+(transiciones entre tres colores), tensión (rojo/amarillo lentamente) y
+acumulación hasta azul con estallido rojo breve. El clic cambia de efecto y
+el doble clic lo reinicia; mantener pulsado sigue reservado a alimentación.
+Los nombres describen una intención visual, no son órdenes implícitas ni
+significados universales. Documentar cuáles reconoce Antonio de forma natural.
+
 ## Validación pendiente antes de firmware
 
-Probar sin ayuda visible en una maqueta física: distinguir los cinco colores fijos del selector con la óptica elegida, elegir la app correcta, confirmar
+Probar sin ayuda visible en una maqueta física: distinguir los seis colores fijos del selector con la óptica elegida, elegir la app correcta, confirmar
 sin giros accidentales, apagar y volver a seleccionar; captar cantidades
 (con 6–9 pulsos la espera es mayor), falsos dobles clics y metrónomo rápido.
 Medir tiempos de contacto/rebote, gesto de apagado y batería autónoma

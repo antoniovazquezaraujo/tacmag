@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SinglePixel, Gestures, APPS, DOUBLE_MS, POWER_MS, countSegments, pattern } = require('../un-pixel/model.js');
+const { SinglePixel, Gestures, APPS, EXPRESSIONS, DOUBLE_MS, POWER_MS, countSegments, pattern } = require('../un-pixel/model.js');
 
 function rig(options = {}) {
   const d = new SinglePixel(options);
@@ -37,6 +37,7 @@ test('sin autoarranque, avance cíclico y persistencia únicamente al confirmar'
   r.wait(20000);
   assert.equal(r.d.mode, 'menu');
   assert.equal(r.d.snapshot().selected.id, 'reflejos');
+  r.click(); assert.equal(r.d.snapshot().selected.id, 'expresiones');
   r.click(); assert.equal(r.d.snapshot().selected.id, 'temporizador');
   assert.deepEqual(saved, []);
   r.double(); assert.equal(r.d.app, 'temporizador');
@@ -136,7 +137,7 @@ test('selector mantiene un color fijo distinto para cada app e informa cantidade
     }
     r.click();
   }
-  assert.equal(colors.size, 5);
+  assert.equal(colors.size, 6);
   assert.equal(r.d.snapshot().selected.id, APPS[0].id);
   r.double(); r.wait(300);
   assert.notEqual(r.d.light(), APPS[0].color);
@@ -195,4 +196,31 @@ test('entrada HTML y adaptador DOM: puntero, teclado, apagado y persistencia', (
   element.fire('keydown', { key: 'Enter', repeat: false });
   tick(POWER_MS + 10); element.fire('keyup', { key: 'Enter' }); tick(300);
   assert.equal(get().mode, 'off');
+});
+
+test('expresiones recorre siete efectos RGB, doble reinicia y el selector es blanco fijo', () => {
+  const r = rig({ lastApp: 'expresiones' });
+  assert.equal(r.d.light(), '#ffffff');
+  r.wait(5000); assert.equal(r.d.light(), '#ffffff');
+  r.double(); assert.equal(r.d.app, 'expresiones');
+  const variants = new Set();
+  for (const [i, expression] of EXPRESSIONS.entries()) {
+    assert.equal(r.d.state.index, i);
+    const colors = new Set();
+    for (let t = 0; t < 5000; t += 50) {
+      const color = expression.light(t);
+      assert.match(color, /^#[0-9a-f]{6}$/i);
+      colors.add(color);
+    }
+    assert.ok(colors.size > 1, expression.id);
+    variants.add(expression.id);
+    const before = r.d.state.since;
+    r.wait(500); r.double();
+    assert.equal(r.d.state.index, i); assert.ok(r.d.state.since > before);
+    r.click();
+  }
+  assert.equal(variants.size, 7);
+  assert.equal(r.d.state.index, 0);
+  r.power(); assert.equal(r.d.light(), '#000000');
+  r.power(); assert.equal(r.d.light(), '#ffffff');
 });
