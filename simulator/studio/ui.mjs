@@ -1,9 +1,13 @@
+import {setupUsbUi} from "./usb-ui.mjs";
+import {makeProject,parseReply} from "./project.mjs";
+import {makePrompt} from "./ai.mjs";
 import {examples,template} from "./examples.mjs";
 const $=id=>document.getElementById(id);
 const SOURCE='-- Toca un píxel para iluminarlo\ntacmag.on_touch(function(pixel)\n  tacmag.light(pixel, "#00ff88", 0.6)\nend)\n';
 let cells=template(3),mode="add",ready=false,running=false,starting=false,epoch=0,bytes=null,signature="",fetchEpoch=0;
 const held=new Map();
 let lastRgb=[];
+let usbUi=null;
 const key=(x,y)=>`${x},${y}`;
 const board=$("board"),buttons=new Map();
 const worker=new Worker(new URL("./worker.mjs",import.meta.url),{type:"module"});
@@ -16,6 +20,7 @@ function controls(){
   $("stop").disabled=!running&&!starting;
   $("export-package").disabled=!bytes||sig()!==signature;
   $("package-info").textContent=bytes&&sig()===signature?`Paquete probado: ${bytes.length} bytes. Ejecutar otra versión generará otro paquete.`:"Ejecuta esta versión del programa para descargar su paquete.";
+  usbUi?.update();
 }
 function save(){
   try{localStorage.setItem("tacmag-studio-v1",JSON.stringify({cells,app:app(),example:$("example").value}));}catch{}
@@ -126,3 +131,73 @@ function download(data,name,type){const url=URL.createObjectURL(new Blob([data],
 $("export-lua").onclick=()=>download($("source").value,(app().id||"mi-app").replace(/[^a-z0-9-]/g,"-")+".lua","text/plain;charset=utf-8");
 $("export-package").onclick=()=>{if(bytes&&sig()===signature)download(bytes,app().id+".tacmag","application/octet-stream");};
 exampleHelp();render();controls();
+
+// Bring-your-own-AI workflow: no API keys, model calls, or traffic to a
+// provider. The user decides when to copy, share, preview, apply and run.
+let importCandidate=null;
+const aiError=msg=>{$("ai-error").hidden=!msg;$("ai-error").textContent=msg||"";};
+function currentForAi(){
+  const currentCells=cells.length?cells:template(1);
+  // A draft may have a blank source or invalid metadata; a new request
+  // can still start from the safe default project.
+  try{return makeProject(currentCells,app());}
+  catch{return makeProject(currentCells,{id:"mi-app",name:"Mi aplicación",version:"1.0.0",source:SOURCE});}
+}
+function promptText(){
+  const current=currentForAi();
+  if($("ai-current").checked){
+    // Never silently substitute unrelated code if the user requested edits.
+    makeProject(current.cells,app());
+  }
+  const prompt=makePrompt({idea:$("ai-idea").value,cells:current.cells,app:$("ai-current").checked?app():current.app,includeSource:$("ai-current").checked});
+  $("ai-prompt").value=prompt;$("ai-prompt-details").open=true;return prompt;
+}
+async function clipboard(text){
+  if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(text);return true;}catch{}}
+  $("ai-prompt").focus();$("ai-prompt").select();return false;
+}
+$("ai-copy").onclick=async()=>{try{aiError("");const text=promptText(),copied=await clipboard(text);
+  $("ai-copy-status").textContent=copied?"Petición copiada. Abre tu asistente y pégala en un chat.":"Petición seleccionada. Usa Copiar en tu teléfono y pégala en tu asistente.";
+}catch(e){aiError(e.message);}};
+$("ai-share").onclick=async()=>{try{aiError("");const text=promptText();
+  if(navigator.share){try{await navigator.share({title:"Mi aplicación TacMag",text});$("ai-copy-status").textContent="Petición enviada a la aplicación que elegiste.";return;}catch(e){if(e.name==="AbortError")return;}}
+  const copied=await clipboard(text);$("ai-copy-status").textContent=copied?"Petición copiada: abre tu asistente.":"Selecciona y copia el texto preparado.";
+}catch(e){aiError(e.message);}};
+function previewImport(text){
+  try{
+    importCandidate=parseReply(text,currentForAi());aiError("");
+    $("ai-review").hidden=false;
+    $("ai-summary").textContent=`${importCandidate.app.name} · ${importCandidate.app.id} · v${importCandidate.app.version} · ${importCandidate.cells.length} píxeles`;
+    $("ai-source-preview").textContent=importCandidate.app.source;
+    $("ai-review").scrollIntoView({block:"nearest"});
+  }catch(e){importCandidate=null;$("ai-review").hidden=true;aiError(e.message);}
+}
+$("ai-preview").onclick=()=>previewImport($("ai-response").value);
+$("ai-response").addEventListener("input",()=>{importCandidate=null;$("ai-review").hidden=true;aiError("");});
+$("ai-discard").onclick=()=>{importCandidate=null;$("ai-review").hidden=true;$("ai-response").value="";};
+$("ai-apply").onclick=()=>{
+  if(!importCandidate)return;
+  fetchEpoch++;stop();cells=importCandidate.cells;
+  $("app-id").value=importCandidate.app.id;$("app-name").value=importCandidate.app.name;
+  $("version").value=importCandidate.app.version;$("source").value=importCandidate.app.source;
+  $("example").value="";exampleHelp();invalidate();setMode("add");render([]);save();controls();
+  importCandidate=null;$("ai-review").hidden=true;$("ai-response").value="";
+  $("editor-panel").scrollIntoView({block:"start"});$("status").textContent=ready?"Importada; pulsa Ejecutar":"Importada; cargando motor";
+};
+$("ai-import-file").onclick=()=>$("ai-file").click();
+$("ai-file").onchange=async()=>{const f=$("ai-file").files[0];if(!f)return;
+  if(f.size>300000){aiError("El archivo supera el límite de importación.");return;}
+  const text=await f.text();$("ai-response").value=text;previewImport(text);$("ai-file").value="";
+};
+$("export-project").onclick=()=>{try{const p=makeProject(cells,app());download(JSON.stringify(p,null,2),p.app.id+".json","application/json");}catch(e){error(e.message);}};
+function importFromHash(){
+  if(!location.hash.startsWith("#tacmag-project="))return;
+  const importedHash=location.hash;
+  history.replaceState(null,"",location.pathname+location.search);
+  $("ai-response").value=importedHash;previewImport(importedHash);
+}
+window.addEventListener("hashchange",importFromHash);
+importFromHash();
+
+usbUi=setupUsbUi({getTestedPackage:()=>bytes&&sig()===signature?bytes:null});
+controls();

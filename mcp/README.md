@@ -37,27 +37,45 @@ las entradas MCP son las posiciones 0–7 de la rejilla virtual.
 
 Requiere Node.js 22.12 o posterior, según las dependencias del SDK.
 
+## MCP remoto para clientes de IA en el móvil
+
+`remote.mjs` proporciona un servidor MCP HTTP stateless, sin llamadas a modelos,
+almacenamiento de usuario ni acceso a dispositivos. Alojado detrás de la
+autenticación de un servicio compatible, puede registrarse como conector en
+una cuenta de IA propia. Herramientas: tacmag_api, tacmag_examples,
+tacmag_example y tacmag_project. La última valida los campos del proyecto
+y devuelve un enlace de importación a Studio; no ejecuta Lua en el servidor.
+En el enlace el código y la malla viajan en un fragmento, no se envían a
+Studio como parámetros HTTP; no compartas enlaces a programas privados.
+Si supera el límite de 12.000 caracteres, devuelve JSON para pegar o abrir.
+
+Compila el Worker autónomo indicando la URL HTTPS del Studio autorizado:
+```sh
+node mcp/build-remote.mjs worker/index.js https://tu-studio.example/studio/index.html
+node --test mcp/remote.test.mjs
+```
+
+El conector de prueba puede alojarse como un servicio separado del Studio
+estático; así no se rompe la demo ni se necesita modelo en el servidor.
+Exige autenticación del proveedor de alojamiento antes de hacerlo accesible
+a usuarios externos. No habilita la gestión ni instalación USB remotamente.
+Para una IA sin MCP, el móvil puede copiar/compartir la petición de Studio
+y pegar la respuesta; el usuario revisa el contenido antes de importarlo.
+
 ## Camino hacia el producto
 
-1. **Actual:** el navegador ejecuta Lua real; las herramientas MCP simulan de
-   manera aislada en el ordenador y construyen paquetes, sin permisos externos.
-2. **Creación móvil con IA:** interfaz de conversación conectada al modelo
-   elegido, con un identificador de proyecto explícito, edición del código
-   y malla editable. Un servicio MCP autenticado puede exponer proyectos
-   autorizados, aplicar una propuesta reproducible y recuperar los resultados
-   de pruebas. No exponer el stdio local a Internet ni claves en el navegador.
-3. **Puente hacia el equipo:** conservar el paquete probado, elegir de forma
-   explícita el destino, comprobar identidad, versión y catálogo, instalar
-   por USB-C, verificar contenido y activar con confirmación; conservar
-   aplicación anterior y recuperarla si falla. Reutilizar el cliente USB
-   existente (protocolo v1), no enviar comandos externos sin permiso.
-   El hardware y la app nativa/puente para móviles se deben validar:
-   el navegador móvil no ofrece acceso serial uniforme. Estudiar USB host
-   Android o un puente local con autorización y luego una alternativa radio.
+1. **Actual:** Studio ejecuta Lua real; el MCP local simula y construye paquetes.
+   El MCP remoto permite crear enlaces de proyecto desde clientes compatibles.
+2. **Instalación local:** Web Serial (PC) y WebUSB experimental (Android) eligen
+   el dispositivo, comprueban maestro, catálogo, hash y transfieren
+   únicamente bajo control del usuario. Activación separada; no hay
+   instalación automática por un modelo. Falta prueba física (#30).
+3. **Próximos pasos:** comprobar soporte de cada cliente móvil, crear un flujo
+   autenticado para catálogo/compartir proyectos si se necesita y medir el
+   hardware real. No almacenar claves de los modelos en el navegador ni
+   pagar inferencia para usuarios.
 4. **Catálogo e interfaz:** documentar gestos y señales como widgets
    reutilizables; portar el selector de un píxel y probar paridad Lua/firmware.
-   Añadir más aplicaciones con tests de comportamiento, no solo pantallas.
 
-No se declara completada la instalación física ni integración de un modelo
-en el móvil. Una simulación correcta solo comprueba el escenario probado;
-el circuito, consumo, contactos y óptica se validan en banco.
+Una simulación correcta solo comprueba el escenario probado; el circuito,
+consumo, contactos y óptica se validan en banco.

@@ -29,6 +29,34 @@ de aplicaciones ni acceso a redes privadas.
    Un paquete que carga no garantiza que la aplicación sea correcta: pruébala.
    El botón no escribe en el dispositivo.
 
+## Creación desde el móvil con tu propia IA
+
+Studio no llama a modelos ni pide claves: el usuario elige y utiliza su propia
+cuenta de IA. La sección **Diseña con tu propia IA** permite escribir o dictar
+mediante el teclado del teléfono, copiar o compartir una petición preparada
+con la API y malla, y pegar después el JSON/Lua. No se envía el código actual
+sin marcar la casilla de mejora. La respuesta se previsualiza antes de
+importarla; no se ejecuta automáticamente, ni se comunica con hardware.
+Los proyectos se pueden exportar como JSON e importar en otro navegador
+o mediante un enlace MCP (fragmento URL con código y malla).
+
+El servidor MCP local anterior conserva la simulación real y construcción
+de paquetes. El nuevo conector remoto stateless (ver [MCP](../../mcp/README.md))
+permite a un cliente compatible consultar la API y preparar enlaces clicables
+de proyecto. No usa inferencia, no comparte datos de otros usuarios y no
+almacena proyectos. La prueba Lua sigue siendo local en Studio. Si un
+asistente no admite MCP, el intercambio manual de texto es universal.
+
+## Transferencia USB
+
+Conecta explícitamente una pasarela, elige el dispositivo, comprueba los IDs
+de pasarela y maestro, y envía el paquete de la versión ejecutada. Se verifica
+el SHA-256 y el catálogo, y la activación requiere un segundo consentimiento.
+No se sobrescribe una aplicación activa. El transporte Web Serial se ha
+probado con el arnés de firmware C en host; Android WebUSB es experimental.
+Consulta [USB](USB.md), incluido el método PC de respaldo. No se ha conectado
+hardware físico todavía (#30).
+
 ## Arquitectura
 
 `runtime/bridge.c` utiliza directamente el arnés host-lua, el binding Lua,
@@ -42,10 +70,10 @@ La aplicación se detiene si falla la carga, sin prometer rollback de sus
 efectos en la simulación; ejecutar reinicia la malla virtual.
 
 La fuente y el manifiesto pasan por el constructor y parser C de paquetes.
-El fichero descargado es binario v1, con hash SHA-256, sin capacidades
-opcionales (sonido, radio y batería). Para la instalación física se mantiene
-el cliente existente `scripts/tacmag_usb.py`. Consulte su ayuda antes de
-instalar; el prototipo físico de la pasarela aún debe validarse (#30).
+El fichero descargado es binario v1, con hash SHA-256 y sin capacidades
+opcionales (sonido, radio y batería). La transferencia USB del navegador
+utiliza el mismo paquete; también se conserva el cliente Python como respaldo.
+La pasarela aún debe validarse físicamente (#30).
 
 ### Límites
 - El protocolo portable es real, pero el enlace virtual no reproduce los
@@ -58,8 +86,9 @@ instalar; el prototipo físico de la pasarela aún debe validarse (#30).
   tienen pequeñas diferencias de tiempo y tono.
 - El laboratorio de un píxel (clic/doble clic/potencia) sigue siendo una
   propuesta separada; no se ha integrado ese selector en el firmware.
-- No hay IA integrada en la web. El MCP local permite a un modelo externo
-  escribir y probar Lua; la conexión móvil y USB directa son fases siguientes.
+- No hay inferencia integrada ni coste de modelo para TacMag. El cliente
+  MCP remoto prepara el proyecto; el MCP local puede simular automáticamente.
+  La compatibilidad USB de cada dispositivo se debe validar físicamente.
 - No se ha medido el rendimiento en todos los móviles ni se ha probado
   hardware físico.
 
