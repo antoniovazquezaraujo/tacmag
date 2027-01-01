@@ -9,7 +9,7 @@ contra esclavos virtuales (`firmware/host-lua`, `make test`, suite
 (`simulator/coordinated-apps.js`, botones en la interfaz) para
 probarla tocando sin hardware. El nuevo [TacMag Studio](../../simulator/studio/README.md)
 ejecuta los archivos Lua directamente, sin necesidad de copiar la lógica a JS.
-Los tres últimos ejemplos son exclusivos del motor Lua real.
+Los cuatro últimos ejemplos son exclusivos del motor Lua real.
 
 | App | Panel | Qué hace | Toque |
 |---|---|---|---|
@@ -29,6 +29,7 @@ Los tres últimos ejemplos son exclusivos del motor Lua real.
 | `luz-derecha.lua` | 3 en línea | El vecino derecho conmuta su luz | Tocar el vecino izquierdo |
 | `forma-viva.lua` | cualquiera | Adapta borde e interior a la forma descubierta | Tocar alterna encendido; añadir/retirar cambia el patrón |
 | `contador.lua` | 1 píxel | Cuenta con brillo, hasta diez | Clic suma, doble clic reinicia; gesto experimental Lua |
+| `snake.lua` | Rectángulo 3×3 o mayor (7×5 recomendado) | Cabeza verde clara, cuerpo verde y comida naranja; crece y acelera, colisión en rojo, victoria al llenar el tablero | Toca en la dirección deseada desde la cabeza; el primer toque inicia y otro después del fin reinicia. |
 
 Una futura variante reactiva de `ambiente` movería el color al
 ritmo de la música si el módulo sonido lleva micrófono (propuesta,

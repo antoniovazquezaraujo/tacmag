@@ -16,6 +16,7 @@ export const examples = [
  ["metronomo","Metrónomo de malla","Izquierda reduce 5 BPM y derecha aumenta 5 BPM.",35],
  ["letras","Letras","Desplaza texto por la malla. Con el máximo de ocho columnas continuará desplazándose.",40],
  ["invaders","Invaders","Usa la fila inferior como izquierda, disparo y derecha.",12],
+ ["snake","Snake","Toca hacia donde quieras girar respecto a la cabeza verde clara; come los puntos naranjas y evita chocar con el borde o tu cuerpo. El primer toque inicia y otro toque tras el fin reinicia.",35],
 ];
 export function template(n){
   let w,h;
