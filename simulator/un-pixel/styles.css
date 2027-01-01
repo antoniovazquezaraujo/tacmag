@@ -41,3 +41,6 @@ header p, .device p, .note { color: var(--muted); }
   .device { position: static; padding: 28px 12px 18px; }
   .guide { padding: 18px; }
 }
+
+.expression-list { padding-left: 1.5rem; }
+.expression-list li { margin: .55rem 0; }

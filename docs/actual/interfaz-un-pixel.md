@@ -52,7 +52,7 @@ en el juego de reflejos y el tap tempo).
 | Cronómetro · azul intenso | Arranca/pausa/reanuda | Pone a cero y pausa | Pulso de 1 Hz al contar; en pausa muestra minutos en azul claro, decenas de segundos violetas y unidades blancas, con cero largo; 9:59 máximo |
 | Metrónomo · turquesa | Marca el tempo con dos o más clics separados | Arranca/para | Destello violeta por beat, sin audio. 40–180 ppm |
 | Reflejos · lima | Reacciona a verde, o error si se adelanta | Inicia/repite ronda en reposo/resultados | Oscuro durante espera aleatoria; verde = ¡ya!; 1–5 destellos según tiempo de reacción, rojo si se adelanta o agota |
-| Expresiones · blanco | Recorre siete expresiones | Reinicia la expresión elegida | Animaciones RGB de intensidad, color y ritmo: temblor, respiración, explosión, parpadeo, duda, tensión y acumulación con estallido |
+| Expresiones · blanco | Recorre catorce expresiones | Reinicia la expresión elegida | Catálogo de sensaciones y señales de interfaz (ver abajo) |
 
 El clic no equivale siempre a aceptar ni el doble siempre a negar. La
 semántica depende del estado de la app; la convención en **menús** es
@@ -76,14 +76,12 @@ sin imponer un significado contradictorio a los mismos dos gestos.
 
 ## Laboratorio de expresiones
 
-Los efectos tienen un ritmo limitado y se repiten para poder observarlos: temblor
-rojo (variación irregular, sin ir a negro), respiración azul (sube y baja con
-una curva suave), explosión verde (ataque y caída), parpadeo azul (1 Hz), duda
-(transiciones entre tres colores), tensión (rojo/amarillo lentamente) y
-acumulación hasta azul con estallido rojo breve. El clic cambia de efecto y
-el doble clic lo reinicia; mantener pulsado sigue reservado a alimentación.
-Los nombres describen una intención visual, no son órdenes implícitas ni
-significados universales. Documentar cuáles reconoce Antonio de forma natural.
+El [catálogo de expresiones y widgets luminosos](expresiones-luminosas.md)
+documenta los catorce estados presentes en la aplicación Expresiones, sus
+nombres, tiempos, intención y posible uso como componentes reutilizables.
+Clic recorre, doble clic reinicia; mantener pulsado sigue reservado a
+alimentación. En el laboratorio se repiten incluso confirmaciones puntuales
+para poder estudiarlas; en una aplicación real serían transitorias.
 
 ## Validación pendiente antes de firmware
 

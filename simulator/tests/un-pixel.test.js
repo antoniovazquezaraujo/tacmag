@@ -198,7 +198,7 @@ test('entrada HTML y adaptador DOM: puntero, teclado, apagado y persistencia', (
   assert.equal(get().mode, 'off');
 });
 
-test('expresiones recorre siete efectos RGB, doble reinicia y el selector es blanco fijo', () => {
+test('expresiones recorre catorce estados RGB, doble reinicia y el selector es blanco fijo', () => {
   const r = rig({ lastApp: 'expresiones' });
   assert.equal(r.d.light(), '#ffffff');
   r.wait(5000); assert.equal(r.d.light(), '#ffffff');
@@ -212,15 +212,30 @@ test('expresiones recorre siete efectos RGB, doble reinicia y el selector es bla
       assert.match(color, /^#[0-9a-f]{6}$/i);
       colors.add(color);
     }
-    assert.ok(colors.size > 1, expression.id);
+    assert.ok(expression.id === "listo" ? colors.size === 1 : colors.size > 1, expression.id);
+    assert.ok(["emocion", "interfaz"].includes(expression.kind));
     variants.add(expression.id);
     const before = r.d.state.since;
     r.wait(500); r.double();
     assert.equal(r.d.state.index, i); assert.ok(r.d.state.since > before);
     r.click();
   }
-  assert.equal(variants.size, 7);
+  assert.equal(variants.size, 14);
   assert.equal(r.d.state.index, 0);
   r.power(); assert.equal(r.d.light(), '#000000');
   r.power(); assert.equal(r.d.light(), '#ffffff');
+});
+
+test('catálogo visible coincide con los IDs y nombres, y señales funcionales son distinguibles', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync(require('node:path').join(__dirname, '../un-pixel/index.html'), 'utf8');
+  assert.deepEqual([...html.matchAll(/data-expression-id="([^"]+)"><b>([^<]+)<\/b>/g)].map(m => [m[1], m[2].replace(/\.$/, '')]), EXPRESSIONS.map(e => [e.id, e.name]));
+  const e = Object.fromEntries(EXPRESSIONS.map(e => [e.id, e.light]));
+  assert.equal(e.aceptado(0), '#ffffff'); assert.equal(e.aceptado(150), '#000000');
+  assert.equal(e.rechazo(0), '#ef4444'); assert.equal(e.rechazo(200), '#000000');
+  assert.equal(e.rechazo(350), '#ef4444'); assert.equal(e.rechazo(480), '#000000');
+  assert.equal(e.alarma(0), '#ef4444'); assert.equal(e.alarma(200), '#000000');
+  assert.equal(e.alarma(400), '#ef4444');
+  assert.equal(e.listo(8000), '#22c55e');
+  assert.notEqual(e.progreso(0), e.progreso(3000));
 });

@@ -61,25 +61,41 @@
     return stops[0][1];
   }
   const EXPRESSIONS = Object.freeze([
-    Object.freeze({ id: 'temblor', name: 'Temblor rojo', light: t => gradient([
+    Object.freeze({ id: 'temblor', name: 'Inquietud', kind: 'emocion', light: t => gradient([
       [0, '#4d0000'], [160, '#ff2020'], [380, '#4d0000'],
       [530, '#c80000'], [760, '#4d0000'], [940, '#ff2020'], [1300, '#4d0000']
     ], t) }),
-    Object.freeze({ id: 'respiracion', name: 'Respiración azul', light: t =>
+    Object.freeze({ id: 'respiracion', name: 'Esperanza', kind: 'emocion', light: t =>
       mix('#03103c', '#348bff', (1 - Math.cos(mod(t, 3600) / 3600 * Math.PI * 2)) / 2) }),
-    Object.freeze({ id: 'explosion', name: 'Explosión verde', light: t => gradient([
+    Object.freeze({ id: 'explosion', name: 'Alegría', kind: 'emocion', light: t => gradient([
       [0, OFF], [110, '#72ff25'], [700, '#0f4f04'], [1100, OFF], [2300, OFF]
     ], t) }),
-    Object.freeze({ id: 'parpadeo', name: 'Parpadeo azul', light: t => pulse(t, 1000, 330, '#008cff') }),
-    Object.freeze({ id: 'duda', name: 'Duda multicolor', light: t => gradient([
+    Object.freeze({ id: 'parpadeo', name: 'Llamada', kind: 'interfaz', light: t => pulse(t, 1000, 330, '#008cff') }),
+    Object.freeze({ id: 'duda', name: 'Duda', kind: 'emocion', light: t => gradient([
       [0, '#ffa000'], [760, '#8654ff'], [1300, '#20c8ad'], [2000, '#8654ff'], [2820, '#ffa000']
     ], t) }),
-    Object.freeze({ id: 'tension', name: 'Tensión rojo-amarillo', light: t => gradient([
+    Object.freeze({ id: 'tension', name: 'Mal humor', kind: 'emocion', light: t => gradient([
       [0, '#e01010'], [2000, '#fff030'], [4000, '#e01010']
     ], t) }),
-    Object.freeze({ id: 'estallido', name: 'Acumulación y estallido', light: t => gradient([
+    Object.freeze({ id: 'estallido', name: 'Sorpresa', kind: 'emocion', light: t => gradient([
       [0, OFF], [1800, '#1260ff'], [1960, '#ff1010'], [2240, '#420000'], [2800, OFF], [3800, OFF]
-    ], t) })
+    ], t) }),
+    Object.freeze({ id: 'pregunta', name: 'Pregunta', kind: 'interfaz', light: t => pattern([
+      [180, '#805100'], [220, OFF], [430, '#ffbe35'], [1170, OFF]
+    ], t) }),
+    Object.freeze({ id: 'ocupado', name: 'Pensando', kind: 'interfaz', light: t => gradient([
+      [0, '#160b2e'], [1500, '#b47eff'], [1800, '#160b2e'], [2300, '#160b2e']
+    ], t) }),
+    Object.freeze({ id: 'aceptado', name: 'Aceptado', kind: 'interfaz', light: t =>
+      pulse(t, 2300, 130, OK) }),
+    Object.freeze({ id: 'rechazo', name: 'Rechazado', kind: 'interfaz', light: t => pattern([
+      [130, NO], [220, OFF], [130, NO], [1820, OFF]
+    ], t) }),
+    Object.freeze({ id: 'alarma', name: 'Alarma', kind: 'interfaz', light: t =>
+      pulse(t, 400, 180, NO) }),
+    Object.freeze({ id: 'progreso', name: 'Progreso', kind: 'interfaz', light: t =>
+      mix('#082a31', '#40e1e8', (Math.floor(mod(t, 3600) / 600) + 1) / 6) }),
+    Object.freeze({ id: 'listo', name: 'Listo', kind: 'interfaz', light: () => '#22c55e' })
   ]);
 
   class Gestures {
@@ -261,7 +277,7 @@
       if (this.feedback) {
         const elapsed = this.now - this.feedback.at;
         if (this.feedback.ok && elapsed < 130) return OK;
-        if (!this.feedback.ok && elapsed < 440) return pattern([[130, NO], [90, OFF], [130, NO], [90, OFF]], elapsed);
+        if (!this.feedback.ok && elapsed < 480) return pattern([[130, NO], [220, OFF], [130, NO]], elapsed);
       }
       if (this.mode === 'menu') {
         return APPS[this.selected].color;
@@ -294,7 +310,8 @@
     }
     snapshot() {
       return { mode: this.mode, selected: APPS[this.selected], app: this.app, state: this.state ? { ...this.state } : null,
-        color: this.light(), now: this.now };
+        color: this.light(), now: this.now,
+        expression: this.app === 'expresiones' && this.state ? EXPRESSIONS[this.state.index].name : null };
     }
   }
 
