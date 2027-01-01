@@ -86,6 +86,7 @@ typedef struct {
     uint8_t battery_pct;          /* 255 = desconocido */
     uint16_t rail_mv;
     uint16_t usb_budget_ma;
+    tacmag_power_order_t usb_order;
     uint32_t last_announcement_ms;
     tacmag_side_t announcement_side;
     uint32_t neighbor_id[TACMAG_MASTER_SIDE_COUNT]; /* 0 = ninguno */
@@ -167,6 +168,7 @@ struct tacmag_master {
     tacmag_master_node_t nodes[TACMAG_MASTER_MAX_NODES];
     uint32_t last_hello_ms;
     /* Los maestros secundarios conservan el catálogo y relevan al ganador. */
+    tacmag_power_order_t brightness_order;
     uint32_t coordinator_id;
     uint8_t uplink_mask;
     uint8_t report_mask;
@@ -194,6 +196,7 @@ struct tacmag_master {
     uint8_t (*file_request)(void *, const tacmag_frame_t *, uint32_t, uint8_t *);
     bool local_supply;
     bool usb_powered;
+    uint16_t usb_available_ma;    /* mejor ruta remota, sin sumar fuentes */
     uint8_t brightness_limit;     /* límite global vigente 0..255 */
     bool shape_dirty;
     /* Diagnóstico */

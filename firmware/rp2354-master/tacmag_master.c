@@ -281,7 +281,50 @@ static void elect(tacmag_master_t *master, uint32_t now)
         master->hal.local_light(master->hal.ctx, TACMAG_MSG_OFF, NULL, 0);
 }
 
-/* Presupuesto neto garantizado por una sola fuente, tras limitar por ruta.
+/* Distancia mínima a cada píxel por enlaces recíprocos. Solo los
+ * píxeles sirven de tránsito. Una isla sin el maestro no aporta energía. */
+static unsigned usb_route_ma(const tacmag_master_t *master, unsigned source)
+{
+    uint8_t distance[TACMAG_MASTER_MAX_NODES], queue[TACMAG_MASTER_MAX_NODES];
+    unsigned head = 0, tail = 0, hops = 0, limit;
+    bool reachable = false;
+    _Static_assert(TACMAG_MASTER_MAX_NODES <= UINT8_MAX, "USB BFS index");
+    memset(distance, UINT8_MAX, sizeof(distance));
+    distance[source] = 0;
+    queue[tail++] = (uint8_t)source;
+    while (head < tail) {
+        unsigned i = queue[head++];
+        const tacmag_master_node_t *node = &master->nodes[i];
+        if (node->id == master->id)
+            reachable = true;
+        hops = distance[i]; /* BFS en orden de distancia creciente */
+        for (unsigned side = 0; side < TACMAG_MASTER_SIDE_COUNT; side++) {
+            if (!node->neighbor_id[side])
+                continue;
+            const tacmag_master_node_t *next =
+                tacmag_master_find(master, node->neighbor_id[side]);
+            if (!next || !is_screen_role(next->role) ||
+                next->neighbor_id[(side + 2u) % 4u] != node->id)
+                continue;
+            unsigned j = (unsigned)(next - master->nodes);
+            if (distance[j] == UINT8_MAX) {
+                distance[j] = (uint8_t)(hops + 1u);
+                queue[tail++] = (uint8_t)j;
+            }
+        }
+    }
+    if (!reachable)
+        return 0;
+    /* Hipótesis de docs/actual/usb.md. Toda la carga al extremo,
+     * 800 mV de margen, 200 mΩ de entrada y 225 mΩ por salto. */
+    limit = 800000u / (200u + 225u * hops);
+    if (limit > 500u)
+        limit = 500u;
+    return limit < master->nodes[source].usb_budget_ma ?
+           limit : master->nodes[source].usb_budget_ma;
+}
+
+/* Presupuesto neto estimado de una sola fuente.
  * Supuesto del simulador: 2 mA en reposo y 38 mA a blanco. */
 static uint8_t compute_brightness_limit(tacmag_master_t *master)
 {
@@ -293,9 +336,13 @@ static uint8_t compute_brightness_limit(tacmag_master_t *master)
     for (i = 0; i < TACMAG_MASTER_MAX_NODES; i++) {
         tacmag_master_node_t *n = &master->nodes[i];
         if (n->used && n->role == TACMAG_NODE_ROLE_USB &&
-            now - n->last_announcement_ms < 4500u && n->usb_budget_ma > budget)
-            budget = n->usb_budget_ma;
+            now - n->last_announcement_ms < TACMAG_POWER_WINDOW_MS && n->usb_budget_ma > budget) {
+            unsigned available = usb_route_ma(master, i);
+            if (available > budget)
+                budget = available;
+        }
     }
+    master->usb_available_ma = (uint16_t)budget;
     master->usb_powered = master->local_supply || budget > 0;
     if (master->local_supply)
         return 255u;
@@ -303,8 +350,6 @@ static uint8_t compute_brightness_limit(tacmag_master_t *master)
     batteries = shape.batteries;
     pixels = shape.known_pixels ? shape.known_pixels : 1u;
     if (budget) {
-        /* Suponer un único contacto útil por raíl (sim/potencia.py). */
-        if (budget > 500u) budget = 500u;
         if (budget <= pixels * 2u) return 0;
         limit = (budget - pixels * 2u) * 255u / (36u * pixels);
         return (uint8_t)(limit > 255u ? 255u : limit);
@@ -805,6 +850,8 @@ static void relay_frame(tacmag_master_t *m, tacmag_side_t in, tacmag_frame_t *f)
             return;
         if (broadcast || f->dst == m->id) {
             if (f->type == TACMAG_MSG_BRIGHTNESS_LIMIT) {
+                if (!tacmag_accept_power(&m->brightness_order, f, now_of(m)))
+                    return;
                 m->brightness_limit = f->payload[0];
             } else if (m->hal.local_light) {
                 m->hal.local_light(m->hal.ctx, f->type, f->payload, (uint8_t)base);
@@ -830,13 +877,14 @@ static void relay_frame(tacmag_master_t *m, tacmag_side_t in, tacmag_frame_t *f)
     transmit(m, f, mask);
 }
 
-static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
+/* true permite pasar la trama al reenvío. */
+static bool handle_frame(tacmag_master_t *master, tacmag_side_t side,
                          tacmag_frame_t *frame)
 {
     bool created;
     tacmag_master_node_t *src;
     if (frame->src == 0 || frame->src == master->id || frame->ttl == 0)
-        return;
+        return false;
     if (frame->type == TACMAG_MSG_ACK &&
         !find_mut(master, frame->src)) {
         /* ACK de un vecino aún no descubierto: confirma el pendiente
@@ -846,13 +894,11 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
                 master->ack_seq &&
             payload_u32(frame->payload + 2) == master->ack_origin)
             master->ack_pending = false;
-        return;
+        return false;
     }
     src = ensure_node(master, frame->src, &created);
     if (!src)
-        return;
-    src->last_seen_ms = now_of(master);
-
+        return true;
     /* ACK salto a salto al vecino físico que nos la entregó, vaya
      * dirigida a nosotros o reenviada: sin esto, el primer salto de
      * un toque lejano reintentaba en vano y el resto no reintentaba
@@ -860,13 +906,21 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
     if (frame->flags & TACMAG_FLAG_ACK_REQUESTED)
         send_link_ack(master, side, frame);
 
+    /* Antes de renovar el presupuesto o la arista. Incluso un anuncio
+     * de 0 mA debe impedir que una copia anterior reactive la fuente. */
+    if (frame->type == TACMAG_MSG_HELLO && frame->payload_len >= 4 &&
+        frame->payload[0] == TACMAG_NODE_ROLE_USB &&
+        !tacmag_accept_power(&src->usb_order, frame, now_of(master)))
+        return false;
+    src->last_seen_ms = now_of(master);
+
     if (frame->type == TACMAG_MSG_ACK) {
         if (master->ack_pending && frame->payload_len >= 6 &&
             (uint16_t)(frame->payload[0] | (frame->payload[1] << 8)) ==
                 master->ack_seq &&
             payload_u32(frame->payload + 2) == master->ack_origin)
             master->ack_pending = false;
-        return;
+        return false;
     }
 
     if (frame->type >= TACMAG_MSG_FILE_BEGIN && frame->type < TACMAG_MSG_FILE_RESULT) {
@@ -878,7 +932,7 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
                 send_frame(master, TACMAG_MSG_FILE_RESULT, frame->src, TACMAG_TTL_DEFAULT,
                            TACMAG_FLAG_ACK_REQUESTED, payload, len, (uint8_t)(1u << side));
         }
-        return;
+        return true;
     }
     switch (frame->type) {
     case TACMAG_MSG_HELLO:
@@ -887,6 +941,7 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
         if (frame->payload_len >= 4) {
             uint8_t role = frame->payload[0];
             bool role_changed = src->role != role;
+            uint16_t previous_ma = src->usb_budget_ma;
             src->role = role;
             src->last_announcement_ms = now_of(master);
             src->announcement_side = side;
@@ -905,8 +960,12 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
             if (role_changed || created) {
                 master->shape_dirty = true;
                 notify_capability(master, src, true);
-                refresh_brightness(master, created);
             }
+            if (!(frame->flags & TACMAG_FLAG_FORWARDED))
+                direct_neighbor(master, side, frame->src);
+            if (role_changed || created || previous_ma != src->usb_budget_ma)
+                refresh_brightness(master, true);
+            break;
         }
         /* fall through */
     case TACMAG_MSG_HEARTBEAT:
@@ -999,6 +1058,7 @@ static void handle_frame(tacmag_master_t *master, tacmag_side_t side,
     default:
         break;
     }
+    return true;
 }
 
 void tacmag_master_init(tacmag_master_t *master,
@@ -1065,8 +1125,8 @@ void tacmag_master_rx_byte(tacmag_master_t *master, tacmag_side_t side,
                 send_link_ack(master, side, &frame);
             return;
         }
-        handle_frame(master, side, &frame);
-        relay_frame(master, side, &frame);
+        if (handle_frame(master, side, &frame))
+            relay_frame(master, side, &frame);
     }
 }
 
@@ -1150,6 +1210,11 @@ void tacmag_master_tick(tacmag_master_t *master)
         bool has_edges = false;
         if (!node->used || node->id == master->id)
             continue;
+        if (node->usb_budget_ma &&
+            now - node->last_announcement_ms >= TACMAG_POWER_WINDOW_MS) {
+            node->usb_budget_ma = 0;
+            refresh_brightness(master, true);
+        }
         if (now - node->last_seen_ms < TACMAG_MASTER_NODE_TIMEOUT_MS)
             continue;
         for (side = 0; side < TACMAG_MASTER_SIDE_COUNT; side++)
@@ -1164,6 +1229,7 @@ void tacmag_master_tick(tacmag_master_t *master)
     }
     if (master->shape_dirty) {
         tacmag_shape_t shape;
+        refresh_brightness(master, true);
         master->shape_dirty = false;
         tacmag_master_shape(master, &shape);
         if (master->hal.on_shape && tacmag_master_is_coordinator(master))

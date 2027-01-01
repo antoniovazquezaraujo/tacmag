@@ -675,7 +675,13 @@ def presupuesto_usb_ma(filas, cols, fuentes, rc=0.1):
         red = red_grid(filas, cols, [(fila, col)], 1/n, rc)
         # Ensayo a 1 A total. Añadir la resistencia de la entrada externa.
         caida = S.v_bus - red.v_min + S.r_fuente_usb + 2*rc + S.r_pista_lazo
+        # Cota adicional del maestro en una cuadrícula completa. Contar
+        # la entrada y el camino mínimo a la esquina más distante.
+        saltos = 1 + max(fila, filas-1-fila) + max(col, cols-1-col)
+        # 25 mΩ provisionales por lazo de pista para el formato de 25 mm.
+        ruta = S.r_fuente_usb + saltos * (2*rc + 0.025)
         maximo = min(ma, 1000*S.i_contacto_diseno,
+                     1000*(S.v_bus-S.v_min_diseno)/ruta,
                      1000*(S.v_bus-S.v_min_diseno)/caida)
         mejor = max(mejor, math.floor(maximo))
     return mejor
@@ -965,6 +971,8 @@ def selftest() -> None:
     assert presupuesto_usb_ma(3, 3, fuentes) == 500
     assert presupuesto_usb_ma(3, 3, fuentes[1:]) == 150
     assert presupuesto_usb_ma(3, 3, []) == 0
+    assert presupuesto_usb_ma(1, 11, [(0, 0, 900)]) == 299
+    assert presupuesto_usb_ma(1, 11, [(0, 5, 900)]) == 500
     assert presupuesto_usb_ma(1, 100, [(0, 0, 900)]) < 150
     # Comparativa idealizada histórica: 4 clips dan blanco pleno en 10x10 y 1x100
     # sin pasar de 1 A/clip; 1 clip colapsa la tira 1x100.

@@ -105,7 +105,8 @@ static void make_master(tacmag_master_t *master, fake_t *fake)
 
 static uint16_t seq_counter = 1;
 
-static void inject(tacmag_master_t *master, tacmag_side_t side,
+static void inject_seq(tacmag_master_t *master, tacmag_side_t side,
+                   uint16_t seq, uint8_t flags,
                    uint8_t type, uint32_t src, uint32_t dst,
                    const uint8_t *payload, uint8_t payload_len)
 {
@@ -116,7 +117,8 @@ static void inject(tacmag_master_t *master, tacmag_side_t side,
     frame.type = type;
     frame.src = src;
     frame.dst = dst;
-    frame.seq = seq_counter++;
+    frame.seq = seq;
+    frame.flags = flags;
     frame.ttl = TACMAG_TTL_DEFAULT;
     frame.payload_len = payload_len;
     if (payload_len)
@@ -125,6 +127,13 @@ static void inject(tacmag_master_t *master, tacmag_side_t side,
         return;
     for (i = 0; i < len; i++)
         tacmag_master_rx_byte(master, side, wire[i]);
+}
+
+static void inject(tacmag_master_t *master, tacmag_side_t side,
+                   uint8_t type, uint32_t src, uint32_t dst,
+                   const uint8_t *payload, uint8_t payload_len)
+{
+    inject_seq(master, side, seq_counter++, 0, type, src, dst, payload, payload_len);
 }
 
 static void inject_hello(tacmag_master_t *master, tacmag_side_t side,
@@ -308,6 +317,87 @@ int main(void)
         CHECK(master.brightness_limit == 37);
         CHECK(tx_has(&fake, TACMAG_SIDE_EAST, TACMAG_MSG_BRIGHTNESS_LIMIT, 0));
     }
+
+    /* Un límite antiguo tampoco debe atravesar el maestro secundario. */
+    inject_seq(&master, TACMAG_SIDE_WEST, 10001, 0,
+               TACMAG_MSG_BRIGHTNESS_LIMIT, 10, 0, (uint8_t[]){74}, 1);
+    clear_tx(&fake);
+    inject_seq(&master, TACMAG_SIDE_NORTH, 10000, TACMAG_FLAG_FORWARDED,
+               TACMAG_MSG_BRIGHTNESS_LIMIT, 10, 0, (uint8_t[]){255}, 1);
+    CHECK(master.brightness_limit == 74);
+    CHECK(!tx_has(&fake, TACMAG_SIDE_EAST, TACMAG_MSG_BRIGHTNESS_LIMIT, 0));
+
+    /* Cuatro píxeles. La segunda ruta entrega un HELLO viejo, nunca visto. */
+    make_master(&master, &fake);
+    tacmag_master_set_usb_powered(&master, false);
+    inject_hello(&master, TACMAG_SIDE_EAST, 101, TACMAG_ROLE_SLAVE);
+    inject_neighbor(&master, 101, TACMAG_SIDE_EAST, true, 102);
+    inject_neighbor(&master, 102, TACMAG_SIDE_EAST, true, 103);
+    uint8_t low[9] = {TACMAG_ROLE_USB, 0, 1, 0, 8, 0, 255, 50, 0};
+    uint8_t high[9] = {TACMAG_ROLE_USB, 0, 1, 0, 8, 0, 255, 244, 1};
+    inject_seq(&master, TACMAG_SIDE_WEST, 10001, 0, TACMAG_MSG_HELLO, 900, 0, low, 9);
+    CHECK(master.usb_available_ma == 50 && master.brightness_limit == 74);
+    clear_tx(&fake);
+    fake.now += 3000;
+    inject_seq(&master, TACMAG_SIDE_EAST, 10000, TACMAG_FLAG_FORWARDED,
+               TACMAG_MSG_HELLO, 900, 0, high, 9);
+    CHECK(master.usb_available_ma == 50 && master.brightness_limit == 74);
+    CHECK(tacmag_master_find(&master, 900)->last_announcement_ms == 1000);
+    CHECK(!tx_has(&fake, TACMAG_SIDE_NORTH, TACMAG_MSG_HELLO, 0));
+    CHECK(!tx_has(&fake, TACMAG_SIDE_NORTH, TACMAG_MSG_BRIGHTNESS_LIMIT, 0));
+    /* Reinicio con una semilla anterior. La trama vieja no alarga el plazo. */
+    fake.now += 1500;
+    inject_seq(&master, TACMAG_SIDE_WEST, 7, 0, TACMAG_MSG_HELLO, 900, 0, high, 9);
+    CHECK(master.usb_available_ma == 500);
+    inject_seq(&master, TACMAG_SIDE_WEST, 8, 0, TACMAG_MSG_HELLO, 900, 0, low, 9);
+    CHECK(master.usb_available_ma == 50);
+
+    make_master(&master, &fake);
+    tacmag_master_set_usb_powered(&master, false);
+    inject_seq(&master, TACMAG_SIDE_WEST, 65535, 0, TACMAG_MSG_HELLO, 900, 0, high, 9);
+    inject_seq(&master, TACMAG_SIDE_WEST, 0, 0, TACMAG_MSG_HELLO, 900, 0, low, 9);
+    inject_seq(&master, TACMAG_SIDE_WEST, 65534, 0, TACMAG_MSG_HELLO, 900, 0, high, 9);
+    CHECK(master.usb_available_ma == 50);
+
+    /* Una retirada explícita conserva el orden incluso a 0 mA. */
+    low[7] = 0;
+    inject_seq(&master, TACMAG_SIDE_WEST, 2, 0, TACMAG_MSG_HELLO, 900, 0, low, 9);
+    inject_seq(&master, TACMAG_SIDE_WEST, 1, 0, TACMAG_MSG_HELLO, 900, 0, high, 9);
+    CHECK(master.usb_available_ma == 0 && !master.usb_powered);
+    inject_seq(&master, TACMAG_SIDE_NORTH, 1, 0, TACMAG_MSG_HELLO, 901, 0, high, 9);
+    CHECK(master.usb_available_ma == 500);
+
+    /* Entrada de 900 mA y diez esclavos en línea. */
+    make_master(&master, &fake);
+    tacmag_master_set_usb_powered(&master, false);
+    uint8_t usb[9] = {TACMAG_ROLE_USB, 0, 1, 0, 0, 0, 255, 0x84, 3};
+    inject(&master, TACMAG_SIDE_WEST, TACMAG_MSG_HELLO, 900, 0, usb, sizeof(usb));
+    CHECK(master.usb_available_ma == 500);
+    inject_hello(&master, TACMAG_SIDE_EAST, 101, TACMAG_ROLE_SLAVE);
+    for (unsigned id = 101; id < 110; id++)
+        inject_neighbor(&master, id, TACMAG_SIDE_EAST, true, id + 1);
+    tacmag_master_tick(&master);
+    CHECK(master.usb_available_ma == 299); /* 11 saltos */
+    usb[7] = 100;
+    usb[8] = 0;
+    inject(&master, TACMAG_SIDE_NORTH, TACMAG_MSG_HELLO, 901, 0, usb, sizeof(usb));
+    CHECK(master.usb_available_ma == 299);
+    usb[7] = 30;
+    clear_tx(&fake);
+    inject(&master, TACMAG_SIDE_WEST, TACMAG_MSG_HELLO, 900, 0, usb, sizeof(usb));
+    CHECK(master.usb_available_ma == 100 && master.brightness_limit == 50);
+    CHECK(tx_has(&fake, TACMAG_SIDE_EAST, TACMAG_MSG_BRIGHTNESS_LIMIT, 0));
+    /* Desaparece la mejor ruta antes de caducar su anuncio. */
+    usb[7] = 200;
+    inject(&master, TACMAG_SIDE_WEST, TACMAG_MSG_HELLO, 900, 0, usb, sizeof(usb));
+    CHECK(master.usb_available_ma == 200);
+    fake.now += 3501;
+    inject(&master, TACMAG_SIDE_NORTH, TACMAG_MSG_HEARTBEAT, 901, 0, NULL, 0);
+    tacmag_master_tick(&master);
+    CHECK(master.usb_available_ma == 100);
+    fake.now += 999;
+    tacmag_master_tick(&master);
+    CHECK(!master.usb_available_ma && !master.brightness_limit);
 
     printf("test_master: %d checks, %d fallos\n", checks, failures);
     return failures ? 1 : 0;

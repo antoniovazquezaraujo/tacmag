@@ -74,6 +74,7 @@ static bool publish(tm_files_t *s, unsigned active)
     if (!gen || !s->hal.write(s->hal.ctx, offset, page, sizeof(page)) ||
         memcmp(s->hal.base + offset, page, sizeof(page)))
         return false;
+    s->recovery = false;
     s->generation = gen;
     s->active = active;
     return true;
@@ -81,9 +82,13 @@ static bool publish(tm_files_t *s, unsigned active)
 
 bool tm_files_boot(tm_files_t *s)
 {
-    return s->active < s->count &&
-           s->hal.launch(s->hal.ctx, package(s, s->active),
-                         s->length[s->active]);
+    if (s->active < s->count &&
+        s->hal.launch(s->hal.ctx, package(s, s->active), s->length[s->active]))
+        return true;
+    /* La candidata ya pudo arrancar antes de fallar la publicación. */
+    if (s->hal.stop)
+        s->hal.stop(s->hal.ctx);
+    return false;
 }
 
 static unsigned find(const tm_files_t *s, const char *id)
@@ -286,14 +291,20 @@ static uint8_t request(void *ctx, const tacmag_frame_t *f, uint32_t now,
 bool tm_files_init(tm_files_t *s, tacmag_master_t *master,
                    const tm_files_hal_t *hal)
 {
-    if (!hal || !hal->base || !hal->write || !hal->launch)
+    if (!hal || !hal->base || !hal->write || !hal->launch || !hal->stop)
         return false;
     memset(s, 0, sizeof(*s));
     s->hal = *hal;
     s->active = TM_NONE;
     unsigned first = get32(hal->base + TM_SECTOR + 4) > get32(hal->base + 4);
-    if (!recover(s, first))
-        recover(s, 1 - first);
+    if (!recover(s, first) && !recover(s, 1 - first)) {
+        for (unsigned i = 0; i < TM_STORAGE; i++) {
+            if (hal->base[i] != 0xff) {
+                s->recovery = true;
+                break;
+            }
+        }
+    }
     master->file_ctx = s;
     master->file_request = request;
     return true;

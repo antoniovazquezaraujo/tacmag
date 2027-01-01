@@ -221,6 +221,24 @@ deja de contar el presupuesto tras 4,5 s sin anuncio. Solo los maestros
 compiten por coordinar, con preferencia por el identificador menor.
 El maestro deja de considerar a un candidato tras 4,5 s de silencio.
 
+Los maestros guardan la última secuencia de HELLO aceptada para cada
+pasarela, incluso cuando anuncia 0 mA. Los esclavos y maestros secundarios
+guardan por separado la de BRIGHTNESS_LIMIT para el coordinador que les
+envía el límite. Un cambio de origen inicia su propia referencia. Los
+límites dirigidos a terceros en tránsito no modifican la referencia local.
+
+Durante 4,5 s desde la última aceptación, solo se admite un avance de
+1 a 32767 módulo 65536. El paso de 65535 a 0 es válido. Ni un duplicado
+ni una trama anterior por otro borde renuevan ese plazo. El receptor
+descarta la actualización antes de aplicarla o retransmitirla.
+
+Estos mensajes de v0 carecen de identificador de arranque. Si un reinicio
+resemilla el contador hacia atrás, al vencer la ventana se toma como
+referencia la siguiente trama que pase la deduplicación. Durante ese
+intervalo puede persistir el límite anterior. Una trama inédita retrasada
+más allá de la ventana puede confundirse con un nuevo arranque. La
+protección física de corriente de cada entrada sigue siendo necesaria.
+
 El PC usa el mismo formato v0 sobre CDC. Un HELLO vacío a destino 0 se
 resuelve localmente. La respuesta conserva la secuencia, lleva como origen
 el id de la pasarela y como payload el id u32 del maestro elegido (0 si
