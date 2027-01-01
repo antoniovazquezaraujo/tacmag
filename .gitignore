@@ -20,3 +20,4 @@ cad/render/probes/
 
 cad/actual/render/
 __pycache__/
+mcp/node_modules/

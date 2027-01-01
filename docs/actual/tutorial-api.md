@@ -353,6 +353,14 @@ revisar()
 
 ## 8. Probar tu app
 
+### En TacMag Studio (Lua real)
+
+Abre [Studio](../../simulator/studio/README.md) a través de un servidor estático.
+Elige o crea una malla, escribe Lua, ejecuta y observa los píxeles. La misma
+fuente se empaqueta para la futura instalación vía pasarela. El intérprete
+Lua 5.4.7, binding C y lógica portable del firmware corren en WebAssembly,
+no en una traducción JS. Para IA externa consulta el [MCP](../../mcp/README.md).
+
 ### En el simulador web
 
 Abre [`simulator/index.html`](../../simulator/index.html) en el

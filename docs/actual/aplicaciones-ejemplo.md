@@ -5,9 +5,11 @@
 Apps Lua en `simulator/lua/`, escritas solo contra la API real del
 binding C (`firmware/rp2354-master/lua-api.md`) y probadas en host
 contra esclavos virtuales (`firmware/host-lua`, `make test`, suite
-`test_lua_apps`). Cada una tiene espejo JS en el simulador web
+`test_lua_apps`). Las trece originales tienen espejo JS en el simulador web
 (`simulator/coordinated-apps.js`, botones en la interfaz) para
-probarla tocando sin hardware.
+probarla tocando sin hardware. El nuevo [TacMag Studio](../../simulator/studio/README.md)
+ejecuta los archivos Lua directamente, sin necesidad de copiar la lógica a JS.
+Los tres últimos ejemplos son exclusivos del motor Lua real.
 
 | App | Panel | Qué hace | Toque |
 |---|---|---|---|
@@ -24,6 +26,9 @@ probarla tocando sin hardware.
 | `metronomo.lua` | 7×5 | Péndulo, BPM y acento cada 4 | Izquierda −5 BPM, derecha +5 |
 | `ambiente.lua` | cualquiera | Luz de habitación: fundido muy lento entre colores de una paleta (24 s por transición) con onda espacial suave | Toque corto cambia de paleta (atardecer/océano/bosque/noche), toque largo pausa/reanuda |
 | `invaders.lua` | 3×4 | El Invaders más pequeño: invaders verdes bajan por las 3 filas superiores; explosión blanca a plena intensidad al derribarlos, puntos/nivel en el registro, fin en rojo si llegan abajo | Fila inferior: izquierda, disparo, derecha (la nave cian va sobre su botón); toque tras el fin reinicia |
+| `luz-derecha.lua` | 3 en línea | El vecino derecho conmuta su luz | Tocar el vecino izquierdo |
+| `forma-viva.lua` | cualquiera | Adapta borde e interior a la forma descubierta | Tocar alterna encendido; añadir/retirar cambia el patrón |
+| `contador.lua` | 1 píxel | Cuenta con brillo, hasta diez | Clic suma, doble clic reinicia; gesto experimental Lua |
 
 Una futura variante reactiva de `ambiente` movería el color al
 ritmo de la música si el módulo sonido lleva micrófono (propuesta,

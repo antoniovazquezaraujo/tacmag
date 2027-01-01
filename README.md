@@ -94,6 +94,10 @@ ejecución, probar las escenas preparadas (tres píxeles, rejilla 5×5, panel
 de letras, tres en raya 3×3, un solo píxel) y ver qué sabe cada píxel. Una
 componente sin energía permanece apagada, como en el diseño real.
 
+Descubre [TacMag Studio](simulator/studio/README.md), el editor móvil con Lua
+real en WebAssembly y exportación de paquetes, y el [servidor MCP local](mcp/README.md)
+para que una IA externa pueda escribir y probar aplicaciones.
+
 Prueba también el [laboratorio de un píxel y un botón](simulator/un-pixel/index.html):
 selector luminoso, clic, doble clic y pulsación larga reservada a alimentación.
 Es un prototipo de interacción aislado; consulta la [propuesta](docs/actual/interfaz-un-pixel.md).

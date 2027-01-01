@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TacMag Studio · Lua real</title><link rel="stylesheet" href="studio.css"></head>
+<body><header><div class="brand"><span class="logo">▦</span> TACMAG <span>STUDIO</span></div><a href="../index.html">Simulador clásico</a></header>
+<main><section class="intro"><p class="eyebrow">LABORATORIO · LUA 5.4 REAL</p><h1>Tu idea, convertida en píxeles.</h1><p>Construye una malla y prueba el programa que la controla. Ejecutamos el firmware portable y Lua en el navegador; lo que descargues es el mismo paquete que has probado.</p></section>
+<div class="studio"><section class="panel board-panel" id="board-panel">
+<div class="panel-heading"><h2>1. Construye tu malla</h2><span id="counts">0 piezas</span></div>
+<p class="hint">El primer píxel es el maestro. Pulsa una celda vacía para añadir un esclavo; usa Retirar para quitarlo. Al ejecutar, el modo Tocar envía pulsaciones reales al programa.</p>
+<div class="toolbar"><button id="empty">Vaciar</button><button id="one">1 píxel</button><button id="three">3 en línea</button><button id="nine">3 × 3</button><button id="large">7 × 5</button></div>
+<div class="toolbar" role="group" aria-label="Modo de interacción"><button data-mode="add" aria-pressed="true">Añadir</button><button data-mode="remove" aria-pressed="false">Retirar</button><button data-mode="touch" aria-pressed="false">Tocar</button></div>
+<div id="board" class="board" aria-label="Malla de 8 por 8"></div>
+<div class="legend"><span>◆ Maestro</span><span>□ Píxel</span><span>· Celda libre</span></div>
+<p class="hint"><a href="#editor-panel">Ir al editor de Lua</a></p><p class="hint">Malla virtual de hasta 64 posiciones; los fragmentos separados del maestro se quedan sin energía ideal. No reproduce corriente, contactos ni iluminación física.</p>
+</section>
+<section class="panel editor-panel" id="editor-panel"><div class="panel-heading"><h2>2. Crea el programa</h2><span id="status" role="status">Cargando motor…</span></div>
+<label for="example">Ejemplos Lua ejecutables</label><select id="example"><option value="">Programa propio</option></select>
+<p id="example-help" class="hint"></p>
+<div class="metadata"><label>ID <input id="app-id" value="mi-app" maxlength="31"></label><label>Nombre <input id="app-name" value="Mi aplicación" maxlength="47"></label><label>Versión <input id="version" value="1.0.0" maxlength="14"></label></div>
+<label for="source">Código Lua</label><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Código fuente Lua"></textarea>
+<div class="toolbar"><button class="primary" id="run" disabled>▶ Ejecutar Lua</button><button id="stop" disabled>■ Detener</button><button id="open">Abrir .lua</button><input id="file" type="file" accept=".lua,text/plain" hidden></div>
+<p class="hint">Tu proyecto queda guardado en este navegador. Cambia el código, pulsa Ejecutar y prueba los píxeles. El programa anterior se detiene cuando empiezas una nueva ejecución.</p>
+<div id="error" role="alert" hidden></div>
+<h3>Registro de la aplicación</h3><pre id="log" aria-live="off">Aquí aparecerá lo que escribas con tacmag.log().</pre>
+</section></div>
+<section class="panel output"><h2>3. Del simulador al equipo</h2><p>Descarga el código o el paquete v1 generado y validado por el mismo motor C que usa el maestro. La instalación física todavía requiere el cliente USB de TacMag; no se realiza desde el navegador en esta versión.</p><div class="toolbar"><button id="export-lua">Descargar .lua</button><button id="export-package" disabled>Descargar paquete probado (.tacmag)</button></div><p id="package-info" class="hint">Ejecuta una aplicación correctamente para obtener su paquete.</p></section>
+<section class="panel"><h2>API para crear tus aplicaciones</h2><p>En Lua, registra funciones para los eventos y usa las coordenadas de la malla. Prueba «Luz a la derecha» para ver cómo un toque decide qué otro píxel iluminar.</p><div class="api-grid">
+<article><h3>Eventos</h3><code>tacmag.on_touch(fn)</code><code>tacmag.on_release(fn)</code><code>tacmag.on_long_touch(fn)</code><code>tacmag.on_shape(fn)</code></article>
+<article><h3>Malla</h3><code>tacmag.pixels()</code><code>tacmag.pixel_at(x,y)</code><code>tacmag.shape()</code></article>
+<article><h3>Luz</h3><code>tacmag.light(p, "#00ff88")</code><code>tacmag.off(p)</code><code>tacmag.breathe(p,color,ms)</code></article>
+<article><h3>Tiempo y diagnóstico</h3><code>tacmag.after(ms,fn)</code><code>tacmag.every(ms,fn)</code><code>tacmag.log(texto)</code></article></div>
+<p><a href="../../tutorial/index.html">Tutorial interactivo</a> · <a href="https://github.com/antoniovazquezaraujo/tacmag/blob/develop/firmware/rp2354-master/lua-api.md">Referencia completa de Lua</a></p></section>
+<footer>Prototipo de Studio. El MCP local ya puede probar Lua; la IA integrada y la conexión física desde el móvil son las siguientes fases.</footer>
+</main><script type="module" src="ui.mjs"></script></body></html>
