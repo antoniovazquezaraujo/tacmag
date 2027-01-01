@@ -4,6 +4,7 @@ Empieza por **[especificacion.md](especificacion.md)**, el documento normativo. 
 
 - [aplicaciones-ejemplo.md](aplicaciones-ejemplo.md)
 - [arquitectura-v1.md](arquitectura-v1.md)
+- [interfaz-un-pixel.md](interfaz-un-pixel.md) (propuesta experimental)
 - [leds.md](leds.md)
 - [microcontroladores.md](microcontroladores.md)
 - [modulos.md](modulos.md)

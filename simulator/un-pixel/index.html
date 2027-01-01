@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TacMag · Un píxel, un botón</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <a href="../index.html">Simulador de malla</a>
+      <h1>Un píxel, un botón</h1>
+      <p>Laboratorio de interacción del maestro autónomo. Solo se pulsa el píxel.</p>
+    </header>
+    <section class="device" aria-label="Píxel virtual">
+      <button id="pixel" type="button" aria-label="Píxel táctil, pulsa o mantén pulsado">
+        <span class="surface" aria-hidden="true"></span>
+      </button>
+      <p>Toque corto · Doble toque · Pulsación larga para encender o apagar</p>
+    </section>
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">Cómo probarlo</h2>
+      <p>El menú muestra el color y número de destellos de cada aplicación. Un toque avanza; dos toques rápidos ejecutan. Mantén pulsado 1,5 s para apagar o encender: vuelve al menú con la última aplicación ejecutada. No hay arranque por tiempo de espera.</p>
+      <ol>
+        <li><i style="--swatch:#f59e0b"></i><b>Temporizador:</b> toque añade un minuto (1–9); doble inicia. En marcha, toque añade un minuto si cabe; doble cancela. Alarma: toque o doble silencia.</li>
+        <li><i style="--swatch:#f8fafc"></i><b>Lámpara:</b> toque enciende/apaga; doble cambia de color y enciende.</li>
+        <li><i style="--swatch:#38bdf8"></i><b>Cronómetro:</b> toque inicia/pausa; doble pone a cero. En pausa: minutos azules, decenas de segundos violetas, unidades blancas. Cero = destello largo.</li>
+        <li><i style="--swatch:#c084fc"></i><b>Metrónomo:</b> dos o más toques separados marcan el tempo (40–180 ppm); doble toque rápido inicia/detiene.</li>
+        <li><i style="--swatch:#22c55e"></i><b>Reflejos:</b> doble inicia ronda, espera el verde y toca. La puntuación se muestra de uno a cinco destellos verdes; rojo si te adelantas o tardas demasiado. Doble repite.</li>
+      </ol>
+      <p class="note">La guía es externa al dispositivo. En el píxel físico no existe este texto ni una segunda tecla. Los destellos se mantienen en tres por segundo o menos.</p>
+      <details id="debug"><summary>Diagnóstico del simulador (opcional)</summary><pre id="state"></pre></details>
+    </section>
+  </main>
+  <script src="model.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
