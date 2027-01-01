@@ -38,8 +38,14 @@ de doble clic antes de entregar el clic evita encender una app, alterarla o
 avanzar otro elemento inadvertidamente. Si el segundo toque se convierte en
 pulsación larga, se descarta el clic pendiente. Se ignoran repeticiones de
 tecla y otros dedos; cancelar un toque no genera acción. Al confirmar una
-gestión de tiempo se conserva el instante del inicio del toque (por ejemplo,
-en el juego de reflejos y el tap tempo).
+gestión de tiempo se conserva el instante y el estado de la aplicación al
+inicio del primer toque. Por ejemplo, si el temporizador acaba durante
+la espera del doble clic, un toque iniciado antes de terminar añade un
+minuto al plazo anterior, no silencia la alarma. Si el cronómetro alcanza
+su máximo durante la espera, el clic iniciado mientras contaba lo pausa
+en el instante de tocar. El reloj sigue avanzando durante la clasificación;
+una cancelación o pulsación larga descarta el contexto sin ejecutar clic.
+El juego de reflejos y el tap tempo también conservan el instante original.
 
 ## Casos de prueba de uso
 

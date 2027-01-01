@@ -109,13 +109,13 @@
       if (!this.held && this.pending && now >= this.pending.at + DOUBLE_MS) {
         const first = this.pending;
         this.pending = null;
-        this.emit('click', first.at);
+        this.emit('click', first.at, first.context);
       }
     }
-    down(now) {
+    down(now, context) {
       if (this.held) return; // Un único dedo; no autorrepetición.
       this.tick(now);
-      this.held = { at: now, second: this.pending !== null, long: false };
+      this.held = { at: now, context, second: this.pending !== null, long: false };
     }
     up(now) {
       if (!this.held) return;
@@ -125,11 +125,11 @@
       if (held.long) return; // Encender/apagar nunca llega a las apps.
       if (now - held.at < MIN_TOUCH_MS) { this.tick(now); return; }
       if (held.second && this.pending) {
-        const at = this.pending.at;
+        const first = this.pending;
         this.pending = null;
-        this.emit('double', at);
+        this.emit('double', first.at, first.context);
       } else {
-        this.pending = { at: held.at };
+        this.pending = { at: held.at, context: held.context };
         this.tick(now);
       }
     }
@@ -148,9 +148,18 @@
       this.since = 0;
       this.now = 0;
       this.feedback = null;
-      this.gestures = new Gestures((gesture, pressAt) => this.handle(gesture, pressAt));
+      this.gestures = new Gestures((gesture, pressAt, context) => this.handle(gesture, pressAt, context));
     }
-    down(now) { this.tick(now); this.gestures.down(now); }
+    down(now) {
+      this.tick(now);
+      // Capturar después de avanzar el reloj hasta el inicio del toque,
+      // pero antes de esperar la clasificación de clic/doble. La máquina
+      // puede alcanzar un vencimiento durante esa espera y seguir mostrando
+      // el estado real; la acción se decide con el contexto original.
+      const context = this.mode === 'running' && this.state
+        ? { app: this.app, state: { ...this.state } } : null;
+      this.gestures.down(now, context);
+    }
     up(now) { this.tick(now); this.gestures.up(now); }
     cancel() { this.gestures.cancel(); }
     tick(now) {
@@ -180,7 +189,7 @@
       }
     }
     ack(ok = true) { this.feedback = { at: this.now, ok }; }
-    handle(gesture, at) {
+    handle(gesture, at, context) {
       if (gesture === 'power') {
         this.feedback = null;
         this.state = null; this.app = null;
@@ -201,16 +210,26 @@
         return;
       }
       const s = this.state;
+      // Las transiciones automáticas no cambian la intención de una
+      // pulsación que ya empezó. El segundo toque no sustituye el contexto
+      // del primero; un largo o una cancelación lo descarta por completo.
+      const before = context && context.app === this.app ? context.state : s;
       if (this.app === 'temporizador') {
-        if (s.phase === 'edit') {
+        if (before.phase === 'edit') {
           if (gesture === 'click') { s.minutes = s.minutes % 9 + 1; s.since = this.now; }
           else { s.phase = 'running'; s.ends = this.now + s.minutes * 60000; this.ack(); }
-        } else if (s.phase === 'alarm' || gesture === 'double') {
+        } else if (before.phase === 'alarm' || gesture === 'double') {
           s.phase = 'edit'; s.since = this.now; this.ack();
         } else {
-          const left = Math.max(0, s.ends - this.now);
-          if (left + 60000 <= 9 * 60000) { s.ends += 60000; this.ack(); }
-          else this.ack(false);
+          const left = Math.max(0, before.ends - at);
+          if (left + 60000 <= 9 * 60000) {
+            // Añadir al plazo absoluto, incluso si pasó a alarma durante
+            // la ventana. No sumar al instante de resolución del gesto.
+            s.ends = before.ends + 60000;
+            s.phase = this.now < s.ends ? 'running' : 'alarm';
+            if (s.phase === 'alarm') s.since = s.ends;
+            this.ack();
+          } else this.ack(false);
         }
       } else if (this.app === 'lampara') {
         if (gesture === 'click') s.on = !s.on;
@@ -218,12 +237,13 @@
       } else if (this.app === 'cronometro') {
         if (gesture === 'double') {
           s.elapsed = 0; s.phase = 'paused'; s.since = this.now; this.ack();
-        } else if (s.phase === 'running') {
-          s.elapsed = Math.min(599000, s.elapsed + Math.max(0, at - s.started));
+        } else if (before.phase === 'running') {
+          s.elapsed = Math.min(599000, before.elapsed + Math.max(0, at - before.started));
           s.phase = 'paused'; s.since = this.now;
         } else {
-          if (s.elapsed >= 599000) s.elapsed = 0;
+          s.elapsed = before.elapsed >= 599000 ? 0 : before.elapsed;
           s.phase = 'running'; s.started = at;
+          this.advanceApp(this.now);
         }
       } else if (this.app === 'metronomo') {
         if (gesture === 'double') {

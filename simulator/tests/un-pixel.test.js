@@ -239,3 +239,49 @@ test('catálogo visible coincide con los IDs y nombres, y señales funcionales s
   assert.equal(e.listo(8000), '#22c55e');
   assert.notEqual(e.progreso(0), e.progreso(3000));
 });
+
+test('temporizador: un clic iniciado 100 ms antes del vencimiento suma un minuto', () => {
+  const r = rig(); r.double(); r.double();
+  const ends = r.d.state.ends;
+  r.wait(ends - r.now() - 100); r.click();
+  assert.equal(r.d.state.phase, 'running');
+  assert.equal(r.d.state.ends, ends + 60000);
+});
+
+test('cronómetro: un clic iniciado 100 ms antes de 9:59 pausa sin reiniciar', () => {
+  const r = rig({ lastApp: 'cronometro' }); r.double(); r.click();
+  const started = r.d.state.started;
+  r.wait(started + 599000 - r.now() - 100); r.click();
+  assert.equal(r.d.state.phase, 'paused');
+  assert.equal(r.d.state.elapsed, 598900);
+});
+
+test('contexto del primer toque se conserva en doble clic y se descarta al cancelar o mantener', () => {
+  const events = [];
+  const g = new Gestures((type, at, context) => events.push([type, at, context]));
+  g.down(0, 'primero'); g.up(55);
+  g.down(120, 'segundo'); g.up(175);
+  assert.deepEqual(events, [['double', 0, 'primero']]);
+  g.down(500, 'cancelado'); g.up(555); g.cancel(); g.tick(900);
+  assert.equal(events.length, 1);
+  g.down(1000, 'largo'); g.tick(1000 + POWER_MS); g.up(1100 + POWER_MS);
+  assert.deepEqual(events, [['double', 0, 'primero'], ['power', 1000 + POWER_MS, undefined]]);
+  g.down(3000, 'siguiente'); g.up(3055); g.tick(3300);
+  assert.deepEqual(events.at(-1), ['click', 3000, 'siguiente']);
+});
+
+test('casos al límite exacto y cancelación no deshacen una transición automática', () => {
+  const timer = rig(); timer.double(); timer.double();
+  timer.wait(timer.d.state.ends - timer.now());
+  assert.equal(timer.d.state.phase, 'alarm');
+  timer.click(); assert.equal(timer.d.state.phase, 'edit');
+
+  const chrono = rig({ lastApp: 'cronometro' }); chrono.double(); chrono.click();
+  chrono.wait(chrono.d.state.started + 599000 - chrono.now());
+  assert.equal(chrono.d.state.phase, 'paused');
+  chrono.click(); assert.equal(chrono.d.state.phase, 'running'); assert.equal(chrono.d.state.elapsed, 0);
+
+  const r = rig(); r.double(); r.double();
+  r.wait(r.d.state.ends - r.now() - 100); r.press(55); r.d.cancel(); r.wait(500);
+  assert.equal(r.d.state.phase, 'alarm');
+});
