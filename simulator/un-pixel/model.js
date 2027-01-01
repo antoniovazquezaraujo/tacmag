@@ -8,13 +8,16 @@
   const MIN_TOUCH_MS = 35;
   const POWER_MS = 1500; // Umbral experimental, no el on_long_touch de Lua.
   const FLASH_MS = 170;
-  const PALETTE = ['#fff0c2', '#ef4444', '#22d3ee', '#a855f7', '#22c55e'];
+  // Los colores de catálogo identifican apps; las señales internas usan otra paleta.
+  const PALETTE = ['#fff0c2', '#ff9ea9', '#b4e5ff', '#e7c7ff', '#a7f3b4'];
+  const SIGNAL = Object.freeze({ timer: '#ffcf65', minutes: '#a4e7ff', tens: '#c0a3ff',
+    metro: '#ad8bff', reflex: '#22c55e' });
   const APPS = Object.freeze([
-    Object.freeze({ id: 'temporizador', name: 'Temporizador', color: '#f59e0b', number: 1 }),
-    Object.freeze({ id: 'lampara', name: 'Lámpara', color: '#f8fafc', number: 2 }),
-    Object.freeze({ id: 'cronometro', name: 'Cronómetro', color: '#38bdf8', number: 3 }),
-    Object.freeze({ id: 'metronomo', name: 'Metrónomo', color: '#c084fc', number: 4 }),
-    Object.freeze({ id: 'reflejos', name: 'Reflejos', color: '#22c55e', number: 5 })
+    Object.freeze({ id: 'temporizador', name: 'Temporizador', color: '#ff6d00' }),
+    Object.freeze({ id: 'lampara', name: 'Lámpara', color: '#ff00b8' }),
+    Object.freeze({ id: 'cronometro', name: 'Cronómetro', color: '#0066ff' }),
+    Object.freeze({ id: 'metronomo', name: 'Metrónomo', color: '#00b3b0' }),
+    Object.freeze({ id: 'reflejos', name: 'Reflejos', color: '#c7f000' })
   ]);
   const OFF = '#000000', OK = '#ffffff', NO = '#ef4444';
   const mod = (x, y) => ((x % y) + y) % y;
@@ -213,30 +216,29 @@
         if (!this.feedback.ok && elapsed < 440) return pattern([[130, NO], [90, OFF], [130, NO], [90, OFF]], elapsed);
       }
       if (this.mode === 'menu') {
-        const app = APPS[this.selected];
-        return pattern(countSegments(app.number, app.color), this.now - this.since);
+        return APPS[this.selected].color;
       }
       const s = this.state, now = this.now;
       if (this.app === 'temporizador') {
-        if (s.phase === 'edit') return pattern(countSegments(s.minutes, APPS[0].color), now - s.since);
+        if (s.phase === 'edit') return pattern(countSegments(s.minutes, SIGNAL.timer), now - s.since);
         if (s.phase === 'alarm') return pulse(now - s.since, 400, 180, NO);
-        return pulse(s.ends - now, 2000, 1000, APPS[0].color);
+        return pulse(s.ends - now, 2000, 1000, SIGNAL.timer);
       }
       if (this.app === 'lampara') return s.on ? PALETTE[s.color] : OFF;
       if (this.app === 'cronometro') {
-        if (s.phase === 'running') return pulse(now - s.started, 1000, 200, APPS[2].color);
+        if (s.phase === 'running') return pulse(now - s.started, 1000, 200, SIGNAL.minutes);
         const sec = Math.floor(s.elapsed / 1000);
-        const digits = [[Math.floor(sec / 60), APPS[2].color], [Math.floor(sec % 60 / 10), APPS[3].color], [sec % 10, OK]];
+        const digits = [[Math.floor(sec / 60), SIGNAL.minutes], [Math.floor(sec % 60 / 10), SIGNAL.tens], [sec % 10, OK]];
         return pattern(digits.flatMap(([n, color]) => countSegments(n, color)), now - s.since);
       }
       if (this.app === 'metronomo') return s.running
-        ? pulse(now - s.beatAt, 60000 / s.bpm, 90, APPS[3].color)
-        : now < s.previewUntil ? APPS[3].color : pulse(now - this.since, 2000, 90, APPS[3].color);
+        ? pulse(now - s.beatAt, 60000 / s.bpm, 90, SIGNAL.metro)
+        : now < s.previewUntil ? SIGNAL.metro : pulse(now - this.since, 2000, 90, SIGNAL.metro);
       if (this.app === 'reflejos') {
-        if (s.phase === 'ready') return pulse(now - s.since, 1600, 500, APPS[4].color);
+        if (s.phase === 'ready') return pulse(now - s.since, 1600, 500, SIGNAL.reflex);
         if (s.phase === 'wait') return OFF;
-        if (s.phase === 'green') return APPS[4].color;
-        if (s.phase === 'result') return pattern(countSegments(s.score, APPS[4].color), now - s.since);
+        if (s.phase === 'green') return SIGNAL.reflex;
+        if (s.phase === 'result') return pattern(countSegments(s.score, SIGNAL.reflex), now - s.since);
         return pulse(now - s.since, 600, 150, NO);
       }
       return OFF;

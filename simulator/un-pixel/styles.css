@@ -4,14 +4,17 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.55; }
-main { max-width: 760px; padding: 28px 20px; margin: auto; }
+main { max-width: 1240px; padding: 28px 24px; margin: auto; display: grid;
+  grid-template-columns: minmax(270px, 360px) minmax(0, 1fr);
+  column-gap: 36px; row-gap: 24px; align-items: start; }
+header { grid-column: 1 / -1; }
 a { color: #67e8f9; }
 h1 { font-size: clamp(1.7rem, 5vw, 2.5rem); margin: .4rem 0 0; }
 header p, .device p, .note { color: var(--muted); }
-.device { display: grid; justify-items: center; padding: 42px 12px 24px; }
+.device { display: grid; justify-items: center; padding: 48px 12px 24px; position: sticky; top: 24px; }
 .device p { text-align: center; max-width: 430px; font-size: .9rem; }
 #pixel {
-  display: grid; place-items: center; width: min(230px, 70vw); aspect-ratio: 1;
+  display: grid; place-items: center; width: min(250px, 70vw); aspect-ratio: 1;
   background: #111820; border-radius: 12%; padding: min(4vw, 22px);
   border: 2px solid #53606d; box-shadow: 0 8px 0 #02060b, 0 20px 60px #0008;
   cursor: pointer; touch-action: none; user-select: none; outline-offset: 6px;
@@ -27,6 +30,14 @@ header p, .device p, .note { color: var(--muted); }
 }
 .guide { background: #182332; border: 1px solid #334155; border-radius: 14px; padding: 20px; }
 .guide h2 { margin-top: 0; }
-.guide li { padding: .3rem .1rem; }
+.apps article { border-top: 1px solid #334155; padding: 18px 0; }
+.apps h3 { margin: 0 0 10px; font-size: 1.13rem; }
+.apps p { margin: .55rem 0; }
 .guide i { width: .75em; height: .75em; border-radius: 2px; background: var(--swatch); display: inline-block; margin-right: .4em; }
 #state { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; }
+
+@media (max-width: 750px) {
+  main { display: block; padding: 20px 16px; }
+  .device { position: static; padding: 28px 12px 18px; }
+  .guide { padding: 18px; }
+}

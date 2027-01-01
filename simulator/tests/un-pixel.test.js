@@ -125,13 +125,22 @@ test('reflejos mide el instante de tocar, incluso antes de la luz o justo al cad
   assert.equal(r.d.state.phase, 'miss');
 });
 
-test('patrón de selector diferencia cinco apps sin depender del color; cero es largo', () => {
+test('selector mantiene un color fijo distinto para cada app e informa cantidades dentro de ellas', () => {
+  const r = rig();
+  const colors = new Set();
   for (const app of APPS) {
-    const s = countSegments(app.number, app.color);
-    assert.equal(s.filter(part => part[1] !== '#000000').length, app.number);
-    assert.equal(pattern(s, 0), app.color);
-    assert.equal(pattern(s, 180), '#000000');
+    assert.equal(r.d.snapshot().selected.id, app.id);
+    colors.add(app.color);
+    for (let i = 0; i < 10; i++) {
+      r.wait(517); assert.equal(r.d.light(), app.color);
+    }
+    r.click();
   }
+  assert.equal(colors.size, 5);
+  assert.equal(r.d.snapshot().selected.id, APPS[0].id);
+  r.double(); r.wait(300);
+  assert.notEqual(r.d.light(), APPS[0].color);
+  assert.equal(pattern(countSegments(2, '#fff'), 0), '#fff');
   assert.equal(pattern(countSegments(0, '#fff'), 600), '#fff');
 });
 

@@ -8,8 +8,7 @@ sin servidor; el único control de la pieza virtual es el píxel.
 
 ## Selector
 
-- Encendido: menú que identifica por color y por grupos de 1–5 destellos
-  la app seleccionada, empezando por la última realmente ejecutada.
+- Encendido: menú que identifica por **color fijo** la app seleccionada, empezando por la última realmente ejecutada.
 - Clic: siguiente app (cíclico). Doble clic: confirmar y ejecutar.
 - No se ejecuta por esperar. Los clics no confirmados no cambian la preferencia.
 - La pulsación larga **solo** enciende/apaga; no llega a la app. Para volver
@@ -23,7 +22,7 @@ sin servidor; el único control de la pieza virtual es el píxel.
   almacenamiento local cuando está disponible. Si no está instalado o no
   se puede leer, selecciona la primera. No hay ejecución automática.
 - En una integración futura, lista/activa los programas del catálogo existente
-  (pasarela USB y flash); color y patrón son metadatos de presentación, no el
+  (pasarela USB y flash); el color del menú es un metadato de presentación, no el
   identificador persistente del paquete. Para más de cinco apps, evaluar
   un límite de favoritos o mecanismos adicionales antes de ampliar códigos.
 
@@ -46,13 +45,13 @@ en el juego de reflejos y el tap tempo).
 
 ### Selector y apps
 
-| App / color / destellos | Clic | Doble clic | Información del píxel |
+| App / color fijo en el menú | Clic | Doble clic | Información del píxel |
 | --- | --- | --- | --- |
-| Temporizador · ámbar · 1 | En edición suma 1 min (ciclo 1–9); en marcha añade 1 min si cabe; alarma silencia | En edición inicia; en marcha cancela; alarma silencia | Cuenta los minutos durante edición, pulso lento en marcha, alarma roja rápida |
-| Lámpara · blanco · 2 | Enciende/apaga | Cambia color y enciende | Luz fija u oscura |
-| Cronómetro · azul · 3 | Arranca/pausa/reanuda | Pone a cero y pausa | Pulso de 1 Hz al contar; en pausa muestra minutos, decenas de segundos y unidades, con cero largo; 9:59 máximo |
-| Metrónomo · violeta · 4 | Marca el tempo con dos o más clics separados | Arranca/para | Destello por beat, sin audio. 40–180 ppm |
-| Reflejos · verde · 5 | Reacciona a verde, o error si se adelanta | Inicia/repite ronda en reposo/resultados | Oscuro durante espera aleatoria; verde = ¡ya!; 1–5 destellos según tiempo de reacción, rojo si se adelanta o agota |
+| Temporizador · naranja | En edición suma 1 min (ciclo 1–9); en marcha añade 1 min si cabe; alarma silencia | En edición inicia; en marcha cancela; alarma silencia | Cuenta los minutos durante edición, pulso lento en marcha, alarma roja rápida |
+| Lámpara · fucsia | Enciende/apaga | Cambia color y enciende | Luz fija u oscura |
+| Cronómetro · azul intenso | Arranca/pausa/reanuda | Pone a cero y pausa | Pulso de 1 Hz al contar; en pausa muestra minutos en azul claro, decenas de segundos violetas y unidades blancas, con cero largo; 9:59 máximo |
+| Metrónomo · turquesa | Marca el tempo con dos o más clics separados | Arranca/para | Destello violeta por beat, sin audio. 40–180 ppm |
+| Reflejos · lima | Reacciona a verde, o error si se adelanta | Inicia/repite ronda en reposo/resultados | Oscuro durante espera aleatoria; verde = ¡ya!; 1–5 destellos según tiempo de reacción, rojo si se adelanta o agota |
 
 El clic no equivale siempre a aceptar ni el doble siempre a negar. La
 semántica depende del estado de la app; la convención en **menús** es
@@ -67,21 +66,21 @@ sin imponer un significado contradictorio a los mismos dos gestos.
 - Rápido rojo (2,5 Hz) = alarma o error; un toque la silencia en el
   temporizador. No usar strobes por encima de 3 Hz.
 - Cuenta de pulsos = cantidad; un pulso largo representa cero.
-- Color distingue grupos/categorías, pero **el selector no depende solo del
-  color**: puede identificarse por el número de pulsos. El cronómetro indica
-  cada grupo por orden fijo, con pausa.
+- El menú usa cinco colores fijos claramente diferenciados; las señales de
+  ejecución usan otra paleta. Esto simplifica la selección, pero depende
+  del color: habrá que estudiar accesibilidad para daltonismo tras la prueba.
+  El cronómetro indica cada grupo por orden fijo, con pausa.
 - Las señales no sustituyen un dispositivo de seguridad, alarma clínica
   ni temporizador de precisión validado.
 
 ## Validación pendiente antes de firmware
 
-Probar sin ayuda visible en una maqueta física: distinguir 1–5
-pulsos y colores con la óptica elegida, elegir la app correcta, confirmar
+Probar sin ayuda visible en una maqueta física: distinguir los cinco colores fijos del selector con la óptica elegida, elegir la app correcta, confirmar
 sin giros accidentales, apagar y volver a seleccionar; captar cantidades
 (con 6–9 pulsos la espera es mayor), falsos dobles clics y metrónomo rápido.
 Medir tiempos de contacto/rebote, gesto de apagado y batería autónoma
-cuando esté disponible. La UX debe funcionar con luz ambiente y no depender
-exclusivamente del reconocimiento de color. La velocidad de destellos es
+cuando esté disponible. La UX debe funcionar con luz ambiente; la accesibilidad de un menú
+de color fijo queda explícitamente pendiente de validar. La velocidad de destellos es
 conservadora, no certificación médica.
 
 El firmware posterior tendría que reconocer los gestos en la capa del
