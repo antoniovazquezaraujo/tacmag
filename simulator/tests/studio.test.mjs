@@ -55,3 +55,19 @@ test("Validación de malla y fuente",()=>{
   assert.throws(()=>validateLayout([]));assert.throws(()=>validateLayout([{x:0,y:0,master:true},{x:0,y:0,master:false}]));
   assert.throws(()=>validateApplication(app("\0")));assert.throws(()=>validateApplication({...app("x"),version:"1"}));
 });
+
+test("Maestro y esclavos: mismo RGB para el mismo brillo y tras reconectar",()=>{
+  const c=template(3);
+  for(const br of [0.1,0.3,0.6,1]){
+    engine.run(c,app(`tacmag.all("#ffffff", ${br})`));
+    engine.step(1000);
+    const rgb=engine.snapshot().cells.map(p=>p.rgb);
+    const level=Math.round(br*255);
+    assert.deepEqual(rgb,[level*0x010101,level*0x010101,level*0x010101]);
+  }
+  engine.run(c,app('tacmag.on_shape(function() tacmag.all("#ffffff",1) end); tacmag.all("#ffffff",1)'));
+  engine.remove(c[1].x,c[1].y);engine.step(7000);
+  assert.equal(pixel(c[2].x,c[2].y).rgb,0);
+  engine.add(c[1].x,c[1].y);engine.step(5000);
+  assert.deepEqual(engine.snapshot().cells.map(p=>p.rgb),[0xffffff,0xffffff,0xffffff]);
+});

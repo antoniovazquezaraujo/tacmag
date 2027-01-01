@@ -12,6 +12,7 @@ static tacmag_lua_host_t host;
 static tacmag_light_t master_led;
 static bool initialized;
 static bool running;
+static uint32_t last_virtual_limit_ms;
 static char error[256];
 static uint8_t package[TACMAG_APP_MAX_PACKAGE];
 static size_t package_len;
@@ -73,6 +74,7 @@ void studio_reset(void)
     tacmag_lua_host_init(&host);
     tacmag_light_init(&master_led);
     initialized=true; running=false; package_len=0; error[0]=0;
+    last_virtual_limit_ms=0;
     local_light_original=NULL;
 }
 int studio_add(int x,int y,int master)
@@ -107,7 +109,17 @@ int studio_remove(int x,int y)
 }
 void studio_step(int ms)
 {
-    if (initialized && ms>0 && ms<=1000) tacmag_lua_host_step(&host,(uint32_t)ms);
+    if (!initialized || ms<=0 || ms>1000) return;
+    /* Studio models an ideal, adequately powered mesh. The host bench sets
+     * the master's local supply to 255 but leaves slave limits at their
+     * conservative boot value unless a limit is advertised. Send the real
+     * protocol announcement periodically in this virtual-only bridge, also
+     * after connecting a new slave. Never modify production power logic. */
+    if (host.master_placed && host.sim.now_ms-last_virtual_limit_ms>=1000u) {
+        tacmag_master_broadcast_brightness_limit(&host.master);
+        last_virtual_limit_ms=host.sim.now_ms;
+    }
+    tacmag_lua_host_step(&host,(uint32_t)ms);
 }
 int studio_touch(int x,int y,int down)
 {

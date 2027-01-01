@@ -78,7 +78,9 @@ La pasarela aún debe validarse físicamente (#30).
 ### Límites
 - El protocolo portable es real, pero el enlace virtual no reproduce los
   tiempos exactos, cortos, caídas de tensión o fallos de contacto. La energía
-  es binaria y depende de la conexión ortogonal al maestro.
+  es binaria y depende de la conexión ortogonal al maestro. La malla virtual
+  anuncia periódicamente el límite de brillo común (255 con alimentación ideal),
+  sin modificar los límites del firmware físico.
 - Un único maestro en esta interfaz; hasta 64 posiciones, sin capacidades
   opcionales. La geometría puede diferir si hay huecos o se modifica la malla.
 - RGB virtual, sin óptica ni corriente. El propio LED maestro se visualiza con
