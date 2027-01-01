@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TacMag · Un píxel, un botón</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <a href="../index.html">Simulador de malla</a>
+      <h1>Un píxel, un botón</h1>
+      <p>Laboratorio de interacción del maestro autónomo. Solo se pulsa el píxel.</p>
+    </header>
+    <section class="device" aria-label="Píxel virtual">
+      <button id="pixel" type="button" aria-label="Píxel táctil, pulsa o mantén pulsado">
+        <span class="surface" aria-hidden="true"></span>
+      </button>
+      <p>Toque corto · Doble toque · Pulsación larga para encender o apagar</p>
+    </section>
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">Cómo utilizar el píxel</h2>
+      <p>Al encenderlo, el píxel muestra un color fijo: es el menú de aplicaciones. Haz un clic para pasar a la siguiente aplicación. Cuando veas el color de la que quieres utilizar, haz doble clic para abrirla. A partir de ese momento, los colores y los gestos tienen el significado propio de esa aplicación.</p>
+      <p>Para salir de cualquier aplicación, mantén pulsado el píxel durante un segundo y medio para apagarlo. Si vuelves a mantenerlo pulsado, aparecerá de nuevo el menú, con el color fijo de la última aplicación que ejecutaste.</p>
+      <div class="apps">
+        <article>
+          <h3><i style="--swatch:#ff6d00"></i>Temporizador (naranja)</h3>
+          <p>Sirve para que el píxel te avise cuando hayan transcurrido los minutos que elijas. Entra con un doble clic cuando en el menú veas el color naranja. El píxel empieza mostrando un destello de color ámbar, que equivale a un minuto. Cada clic añade otro minuto y el píxel te indica la cantidad repitiendo el número de destellos. Puedes elegir hasta nueve minutos; si añades uno más, vuelve a uno.</p>
+          <p>Cuando hayas elegido el tiempo, haz doble clic para poner en marcha la cuenta atrás. El píxel emitirá pulsos ámbar lentos. Puedes añadir otro minuto con un clic o cancelar con un doble clic. Al terminar el tiempo, parpadeará en rojo; basta un clic para silenciarlo y volver a configurar la duración.</p>
+        </article>
+        <article>
+          <h3><i style="--swatch:#ff00b8"></i>Lámpara (fucsia)</h3>
+          <p>Convierte el píxel en una pequeña lámpara. Selecciona el fucsia en el menú y haz doble clic. Al entrar, la luz está apagada. Un clic enciende la lámpara con una luz cálida; otro clic la apaga. Si haces doble clic, cambia al siguiente color de luz (suave blanco cálido, rojo pastel, azul pastel, lila o verde pastel) y queda encendida.</p>
+        </article>
+        <article>
+          <h3><i style="--swatch:#0066ff"></i>Cronómetro (azul intenso)</h3>
+          <p>Sirve para medir cuánto tiempo pasa entre dos acciones. Entra cuando veas el azul intenso. Un clic pone en marcha el cronómetro y el píxel emitirá un breve destello azul claro cada segundo. Otro clic detiene la cuenta. Puedes reanudarla con un nuevo clic o ponerla a cero con un doble clic.</p>
+          <p>Mientras está detenido, el píxel muestra los minutos transcurridos mediante destellos azul claro, las decenas de segundo mediante destellos violetas y las unidades mediante destellos blancos. Un destello largo representa un cero. Por ejemplo, 1:23 se muestra como un destello azul claro, dos violetas y tres blancos, con una pausa entre grupos. El máximo de esta versión es 9:59.</p>
+        </article>
+        <article>
+          <h3><i style="--swatch:#00b3b0"></i>Metrónomo (turquesa)</h3>
+          <p>Sirve para marcar un tempo musical con destellos en lugar de sonido. Entra cuando veas el turquesa en el menú. Da varios clics separados al ritmo que quieras marcar; cada nuevo intervalo establece el tempo entre 40 y 180 pulsaciones por minuto. No utilices un doble clic rápido para marcar el tempo, porque ese gesto está reservado para arrancar o detener el metrónomo.</p>
+          <p>Cuando estés conforme con el ritmo, haz doble clic y el píxel empezará a emitir destellos violetas, uno por pulso. Puedes cambiar el tempo marcándolo con nuevos clics separados. Otro doble clic detiene los destellos del metrónomo.</p>
+        </article>
+        <article>
+          <h3><i style="--swatch:#c7f000"></i>Reflejos (lima)</h3>
+          <p>Es un pequeño juego para medir tu velocidad de reacción. Entra cuando el menú muestre el verde lima. Haz doble clic y el píxel quedará oscuro durante un intervalo aleatorio. En cuanto se encienda en verde, haz clic lo más deprisa posible.</p>
+          <p>El resultado se muestra con uno a cinco destellos verdes: cuantos más, mejor ha sido tu tiempo de reacción. Si haces clic antes de que aparezca el verde o dejas pasar demasiado tiempo, el píxel parpadeará en rojo. Para empezar otra ronda, haz doble clic.</p>
+        </article>
+        <article>
+          <h3><i style="--swatch:#ffffff"></i>Expresiones (blanco)</h3>
+          <p>Esta aplicación es un pequeño laboratorio de emociones y señales. Selecciona el color blanco en el menú y haz doble clic para entrar. El píxel empieza reproduciendo «Inquietud», un temblor rojo que sugiere nerviosismo. Cada clic pasa a la expresión siguiente y vuelve a iniciar su movimiento luminoso. Si quieres observar otra vez la misma expresión desde el principio, haz doble clic.</p>
+          <p>Este es el catálogo, en el orden que aparece al ir haciendo clics. Los primeros efectos sirven para transmitir sensaciones y los últimos son señales que podrían utilizarse en cualquier aplicación, como los pequeños componentes de una interfaz gráfica.</p>
+          <ol class="expression-list">
+            <li data-expression-id="temblor"><b>Inquietud.</b> El rojo cambia de intensidad con un ritmo irregular, sin llegar a apagarse; transmite nervios o impaciencia.</li>
+            <li data-expression-id="respiracion"><b>Esperanza.</b> Una luz azul respira suavemente; sugiere que todavía hay posibilidad de avanzar.</li>
+            <li data-expression-id="explosion"><b>Alegría.</b> Un fogonazo verde se desvanece poco a poco; expresa celebración o entusiasmo.</li>
+            <li data-expression-id="parpadeo"><b>Llamada.</b> Un destello azul regular pide que mires el píxel, sin ser una alarma urgente.</li>
+            <li data-expression-id="duda"><b>Duda.</b> El color vacila entre ámbar, violeta y turquesa; representa indecisión.</li>
+            <li data-expression-id="tension"><b>Mal humor.</b> El rojo y el amarillo se alternan lentamente, como una tensión que no termina de resolverse.</li>
+            <li data-expression-id="estallido"><b>Sorpresa.</b> La luz nace del negro, crece hasta el azul y termina con un estallido rojo breve.</li>
+            <li data-expression-id="pregunta"><b>Pregunta.</b> Un pulso ámbar corto y tenue seguido de otro largo y brillante indica que se espera una decisión.</li>
+            <li data-expression-id="ocupado"><b>Pensando.</b> Una luz violeta crece despacio y disminuye con rapidez; indica que la aplicación está trabajando.</li>
+            <li data-expression-id="aceptado"><b>Aceptado.</b> Un destello blanco breve confirma que se ha completado una acción.</li>
+            <li data-expression-id="rechazo"><b>Rechazado.</b> Dos destellos rojos cortos anuncian que la operación no se ha aceptado.</li>
+            <li data-expression-id="alarma"><b>Alarma.</b> Rojo rápido y repetitivo, reservado a un aviso que requiere atención inmediata.</li>
+            <li data-expression-id="progreso"><b>Progreso.</b> El cian aumenta en seis escalones antes de volver a empezar; representa un avance (en esta demostración es un ciclo, no un porcentaje real).</li>
+            <li data-expression-id="listo"><b>Listo.</b> El verde queda fijo para indicar que la aplicación está preparada.</li>
+          </ol>
+          <p>Las confirmaciones puntuales, como Aceptado y Rechazado, se repiten aquí solo para que puedas estudiarlas. Una aplicación real debería mostrarlas una vez y retornar al estado anterior.</p>
+          <p>Tras la última expresión, otro clic vuelve a la primera. No hay un significado universal obligatorio para estos efectos: la idea es probar qué sensaciones comunica realmente cada combinación de color, intensidad y tiempo.</p>
+        </article>
+      </div>
+      <p class="note">Esta guía pertenece al simulador, no al dispositivo físico. El cuadrado de la izquierda es su única pantalla y su único botón. El color fijo identifica la aplicación en el menú; los destellos empiezan al entrar. Las señales repetidas no superan tres destellos por segundo.</p>
+      <details id="debug"><summary>Diagnóstico del simulador (opcional)</summary><pre id="state"></pre></details>
+    </section>
+  </main>
+  <script src="model.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>

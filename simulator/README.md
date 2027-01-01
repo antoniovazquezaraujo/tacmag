@@ -16,6 +16,13 @@ python3 -m http.server 8000
 # y visitar http://localhost:8000
 ```
 
+## Laboratorio autónomo
+
+Abre [un-pixel/index.html](un-pixel/index.html) para probar la interacción con
+un único píxel. El modelo es independiente de la malla, no modifica sus
+apps ni representa gestión eléctrica real. Más información en la
+[propuesta de interfaz](../docs/actual/interfaz-un-pixel.md).
+
 ## Qué se puede hacer
 
 - **Aplicaciones de ejemplo:** Intermitente, Onda táctil, Letras

@@ -19,6 +19,7 @@ header, footer { max-width: 1400px; margin: 0 auto; padding: 1rem 1.25rem 0; }
 footer { padding-bottom: 1.5rem; color: var(--tenue); font-size: .9rem; }
 h1 { margin: .25rem 0; font-size: clamp(1.6rem, 3vw, 2.4rem); }
 .subtitulo { color: var(--tenue); margin-top: 0; }
+.lab-link { color: #67e8f9; }
 main {
   max-width: 1400px; margin: 0 auto; padding: 1rem 1.25rem;
   display: grid; gap: 1rem;
