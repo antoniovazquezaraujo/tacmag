@@ -242,22 +242,42 @@ test("Invaders: geometría inválida avisada y recuperación al volver a montar"
   assert.equal(engine.snapshot().cells.filter(p=>p.rgb===0x16803d).length,1);
 });
 
-test("Invaders: impacto blanco, onda expansiva y brasas sin tapar controles",async()=>{
+test("Invaders: destello de salida e impacto limitado a la casilla alcanzada",async()=>{
   const source=await readFile(new URL("../lua/invaders.lua",import.meta.url),"utf8");
   const c=template(35),x0=c[0].x,y0=c[0].y;
   const at=(x,y)=>pixel(x+x0,y+y0).rgb;
   engine.run(c,app(source,"invaders"));engine.step(1500);
-  tap({x:x0+3,y:y0+4}); // disparo con la nave en el centro
-  const seen={white:false,ring:false,outer:false,ember:false};
+  engine.touch(x0+3,y0+4,true);engine.step(80);engine.touch(x0+3,y0+4,false);
+  const seen={muzzle:false,white:false,orange:false,ember:false};
   for(let i=0;i<42;i++){
     engine.step(50);
+    seen.muzzle ||= at(3,4)===0xffffff;
     seen.white ||= at(3,0)===0xffffff;
-    seen.ring ||= at(2,0)===0xffb300 || at(4,0)===0xffb300;
-    seen.outer ||= at(1,0)===0xff5a14 || at(5,0)===0xff5a14;
+    seen.orange ||= [0xffb300,0xff8c26].includes(at(3,0));
     seen.ember ||= at(3,0)===0x4a0900;
-    assert.equal(at(3,4),0x22d3ee,"nave visible durante el impacto");
+    for(let y=0;y<4;y++)for(let x=0;x<7;x++){
+      if(x!==3)assert.equal(at(x,y),0,"ningún vecino participa en la explosión");
+    }
+    assert.ok([0xffffff,0x22d3ee].includes(at(3,4)),"la nave destella, después recupera su color");
   }
-  assert.deepEqual(seen,{white:true,ring:true,outer:true,ember:true});
-  assert.equal(at(3,0),0);assert.equal(at(2,0),0);assert.equal(at(1,0),0);
+  assert.deepEqual(seen,{muzzle:true,white:true,orange:true,ember:true});
+  assert.equal(at(3,0),0);assert.equal(at(3,4),0x22d3ee);
   assert.match(engine.snapshot().log,/derribado, puntos 1/);
+});
+
+test("Invaders: el destello sale de la nave desplazada, no del botón de disparo",async()=>{
+  const source=await readFile(new URL("../lua/invaders.lua",import.meta.url),"utf8");
+  const c=template(35),x0=c[0].x,y0=c[0].y;
+  const at=(x,y)=>pixel(x+x0,y+y0).rgb;
+  engine.run(c,app(source,"invaders"));engine.step(1500);
+  tap({x:x0,y:y0+4});engine.step(300);
+  assert.equal(at(2,4),0x22d3ee);
+  engine.touch(x0+3,y0+4,true);engine.step(80);engine.touch(x0+3,y0+4,false);
+  let flash=false;
+  for(let i=0;i<10;i++){
+    engine.step(40);
+    flash ||= at(2,4)===0xffffff;
+    assert.notEqual(at(3,4),0xffffff);
+  }
+  assert.ok(flash);assert.equal(at(2,4),0x22d3ee);
 });

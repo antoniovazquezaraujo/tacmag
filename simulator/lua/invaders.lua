@@ -4,7 +4,7 @@
 -- Cualquier tecla válida empieza la partida; la nave cian comparte
 -- la última fila. Verde = enemigo; amarillo = disparo; blanco = impacto.
 local ship, width, height, center = 1, 0, 0, 1
-local invaders, bullet, explosions = {}, nil, {}
+local invaders, bullet, explosions, muzzle = {}, nil, {}, nil
 local score, tick, over_at, intro_at = 0, 0, 0, 0
 local phase, seeded = "invalid", false
 local pixels, painted, shape_key = {}, {}, nil
@@ -45,22 +45,14 @@ local function spawn()
     if not invader_at(x,0) then invaders[#invaders+1]={x=x,y=0};return end
   end
 end
--- Cada impacto empieza en blanco, expande una onda de píxeles
--- cálidos y acaba en brasas. Un paso de 100 ms y sin repetir destellos
--- rápidos; la fila de controles se dibuja antes y nunca queda tapada.
-local explosion_ticks=12
-local rings={
-  [0]={"#ffffff","#ffffff","#ffdf74","#ffdf74","#ffdf74","#f43f12","#f43f12","#f43f12","#f43f12","#4a0900","#4a0900","#4a0900"},
-  [1]={false,false,"#ffb300","#ffb300","#ffb300","#ff8c26","#ff8c26","#ff8c26","#ff8c26","#350900","#350900","#350900"},
-  [2]={false,false,false,false,false,"#ff5a14","#ff5a14","#ff5a14","#ff5a14",false,false,false},
-}
+-- El impacto ilumina exclusivamente la casilla alcanzada y se apaga
+-- progresivamente: blanco, ámbar, naranja y brasa roja.
+local explosion_colors={"#ffffff","#ffffff","#ffb300","#ff8c26","#f43f12","#4a0900"}
+local explosion_ticks=#explosion_colors
 local function explosion_color(x,y)
   for i=#explosions,1,-1 do
     local e=explosions[i]
-    local distance=math.abs(e.x-x)+math.abs(e.y-y)
-    local wave=rings[distance]
-    local color=wave and wave[explosion_ticks-e.ttl+1]
-    if color then return color end
+    if e.x==x and e.y==y then return explosion_colors[explosion_ticks-e.ttl+1] end
   end
 end
 local function color_at(p)
@@ -72,6 +64,7 @@ local function color_at(p)
     local flashing=phase=="ready" and elapsed(intro_at)<1200 and math.floor(elapsed(intro_at)/300)%2==0
     if flashing and x==center then return "#f59e0b",1 end
     if flashing and edge then return "#3b82f6",1 end
+    if muzzle and muzzle.x==x and elapsed(muzzle.at)<250 then return "#ffffff",1 end
     if x==ship then return "#22d3ee",1 end
     if x==center then return "#f59e0b",0.35 end
     if edge then return "#3b82f6",0.35 end
@@ -97,7 +90,7 @@ local function render()
   end
 end
 local function restart()
-  ship=center;invaders={};bullet=nil;explosions={};score=0;tick=0
+  ship=center;invaders={};bullet=nil;explosions={};muzzle=nil;score=0;tick=0
   if not valid() then
     phase="invalid";tacmag.log("Invaders: monta un rectángulo de al menos 3x4.")
   else
@@ -147,7 +140,10 @@ tacmag.on_touch(function(p)
   if phase=="ready" then phase="play";tick=0 end
   if p.x==0 then ship=math.max(0,ship-1)
   elseif p.x==width-1 then ship=math.min(width-1,ship+1)
-  elseif not bullet then bullet={x=ship,y=height-2};tacmag.sound.note(1200,60,1);hit() end
+  elseif not bullet then
+    muzzle={x=ship,at=tacmag.now_ms()}
+    bullet={x=ship,y=height-2};tacmag.sound.note(1200,60,1);hit()
+  end
   render()
 end)
 tacmag.on_shape(function() if refresh_shape(false) then restart() end end)

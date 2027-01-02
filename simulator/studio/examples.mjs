@@ -15,7 +15,7 @@ export const examples = [
  ["temporizador","Temporizador de malla","Izquierda añade tiempo; derecha inicia o pausa la cuenta atrás.",42],
  ["metronomo","Metrónomo de malla","Izquierda reduce 5 BPM y derecha aumenta 5 BPM.",35],
  ["letras","Letras","HOLA se desplaza de derecha a izquierda una columna cada vez, usando letras de 3×5. El nuevo motor prepara y presenta cada fotograma de forma conjunta. Si cabe toda la palabra, queda fija.",40],
- ["invaders","Invaders","En cualquier rectángulo de al menos 3×4: toca las teclas que destellan en la fila inferior (izquierda, centro para disparar y derecha) para empezar. Derriba los invasores verdes antes de que lleguen a la nave cian: cada impacto se expande en una explosión blanca, naranja y roja.",12],
+ ["invaders","Invaders","En cualquier rectángulo de al menos 3×4: toca las teclas que destellan en la fila inferior (izquierda, centro para disparar y derecha) para empezar. Derriba los invasores verdes antes de que lleguen a la nave cian: la nave destella al disparar y cada impacto se ilumina en blanco, naranja y rojo solo en la casilla alcanzada.",12],
  ["snake","Snake","Las cuatro teclas azules destellan al inicio: las dos de abajo a la izquierda son izquierda/derecha; las dos últimas de la columna derecha son arriba/abajo. Pulsa una dirección para empezar, come los puntos naranjas y evita chocar. Otro toque tras el fin reinicia.",35],
 ];
 export function template(n){

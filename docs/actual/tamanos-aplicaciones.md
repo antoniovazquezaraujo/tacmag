@@ -1,7 +1,9 @@
 # Informe de tamaño de las aplicaciones TacMag
 
 **Fecha:** 2 de enero de 2027. Medición sobre los 17 ejemplos ejecutables
-de Studio, incluida la versión de Invaders con explosión expansiva.
+de Studio, incluida la versión anterior de Invaders con explosión expansiva.
+La revisión posterior de efectos (impacto local y destello de salida)
+simplifica ese ejemplo; los valores siguientes conservan la medición original.
 La PR 41 contiene la API de fotogramas RGB y estas pruebas.
 
 ## Conclusión
