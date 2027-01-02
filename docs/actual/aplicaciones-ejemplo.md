@@ -5,15 +5,17 @@
 Apps Lua en `simulator/lua/`, escritas solo contra la API real del
 binding C (`firmware/rp2354-master/lua-api.md`) y probadas en host
 contra esclavos virtuales (`firmware/host-lua`, `make test`, suite
-`test_lua_apps`). Cada una tiene espejo JS en el simulador web
+`test_lua_apps`). Las trece originales tienen espejo JS en el simulador web
 (`simulator/coordinated-apps.js`, botones en la interfaz) para
-probarla tocando sin hardware.
+probarla tocando sin hardware. El nuevo [TacMag Studio](../../simulator/studio/README.md)
+ejecuta los archivos Lua directamente, sin necesidad de copiar la lógica a JS.
+Los cuatro últimos ejemplos son exclusivos del motor Lua real.
 
 | App | Panel | Qué hace | Toque |
 |---|---|---|---|
 | `intellilamp.lua` | 1 píxel | Interruptor/señalizador | Cicla modos |
 | `tres-en-raya.lua` | 3×3 | Juego con estado global | Coloca X/O |
-| `letras.lua` | 11×5+ | Texto centrado o en scroll | — |
+| `letras.lua` | Rectángulo 3×5 o mayor (8×5 recomendado) | Texto centrado; si no cabe, desfila una columna cada vez. Usa la API general de fotogramas RGB: prepara y presenta una imagen completa, con scroll de aproximadamente 200 ms por columna probado en Studio. | — |
 | `reloj.lua` | 7×5 | HH y MM alternando cada 2 s | Izquierda +1 h, derecha +1 min |
 | `temporizador.lua` | 7×6 | Cuenta atrás con barra y alarma | Izquierda +30 s, derecha arranca/pausa |
 | `dado.lua` | 3×3 | Tira un dado con animación | Tirar |
@@ -23,7 +25,11 @@ probarla tocando sin hardware.
 | `mezclador.lua` | 3×3 | Mezclador RGB: panel con el color actual, centro marcado en blanco teñido | Arrastrar centro→izquierda +rojo, →derecha +azul, →arriba +verde, →abajo −luminosidad; contrario disminuye, abajo→centro +luminosidad |
 | `metronomo.lua` | 7×5 | Péndulo, BPM y acento cada 4 | Izquierda −5 BPM, derecha +5 |
 | `ambiente.lua` | cualquiera | Luz de habitación: fundido muy lento entre colores de una paleta (24 s por transición) con onda espacial suave | Toque corto cambia de paleta (atardecer/océano/bosque/noche), toque largo pausa/reanuda |
-| `invaders.lua` | 3×4 | El Invaders más pequeño: invaders verdes bajan por las 3 filas superiores; explosión blanca a plena intensidad al derribarlos, puntos/nivel en el registro, fin en rojo si llegan abajo | Fila inferior: izquierda, disparo, derecha (la nave cian va sobre su botón); toque tras el fin reinicia |
+| `invaders.lua` | Rectángulo 3×4 o mayor | El Invaders más pequeño: invaders verdes bajan por las 3 filas superiores; explosión expansiva: destello blanco, ondas doradas y naranjas, brasas rojas al derribarlos, puntos/nivel en el registro, fin en rojo si llegan abajo | Extremos izquierdo y derecho y centro de la última fila (disparo); destellan al arrancar. Una tecla válida inicia; toque tras el fin reinicia. |
+| `luz-derecha.lua` | 3 en línea | El vecino derecho conmuta su luz | Tocar el vecino izquierdo |
+| `forma-viva.lua` | cualquiera | Adapta borde e interior a la forma descubierta | Tocar alterna encendido; añadir/retirar cambia el patrón |
+| `contador.lua` | 1 píxel | Cuenta con brillo, hasta diez | Clic suma, doble clic reinicia; gesto experimental Lua |
+| `snake.lua` | Rectángulo 3×3 o mayor (7×5 recomendado) | Cabeza verde clara, cuerpo verde y comida naranja; crece y acelera, colisión en rojo, victoria al llenar el tablero | Cuatro teclas azules (destellan al arrancar): dos de abajo a la izquierda = izquierda/derecha; dos inferiores de la columna derecha = arriba/abajo. No son parte del campo. Toque válido inicia, otro después del fin reinicia. |
 
 Una futura variante reactiva de `ambiente` movería el color al
 ritmo de la música si el módulo sonido lleva micrófono (propuesta,

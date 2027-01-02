@@ -513,9 +513,9 @@ int main(void)
     tacmag_lua_host_step(&host, 300);
     tacmag_lua_host_release(&host, id_at(2, 3));
     tacmag_lua_host_step(&host, 600);
-    touch_at(&host, 1, 3, 1, 3); /* disparo */
+    touch_at(&host, 0, 2, 1, 3); /* disparo encima de izquierda */
     tacmag_lua_host_step(&host, 300);
-    tacmag_lua_host_release(&host, MASTER);
+    tacmag_lua_host_release(&host, id_at(0, 2));
     {
         int i, boom = 0;
         for (i = 0; i < 20 && !boom; i++) {

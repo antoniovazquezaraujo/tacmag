@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TacMag Studio · Lua real</title><link rel="stylesheet" href="studio.css?v=rect-01"></head>
+<body><header><div class="brand"><span class="logo">▦</span> TACMAG <span>STUDIO</span></div><a href="../index.html">Simulador clásico</a></header>
+<main><section class="intro"><p class="eyebrow">LABORATORIO · LUA 5.4 REAL</p><h1>Tu idea, convertida en píxeles.</h1><p>Construye una malla y prueba el programa que la controla. Ejecutamos el firmware portable y Lua en el navegador; lo que descargues es el mismo paquete que has probado.</p><nav class="step-nav" aria-label="Pasos de Studio"><a href="#ai-panel">Diseñar con IA</a><a href="#board-panel">Malla</a><a href="#editor-panel">Editor Lua</a><a href="#usb-panel">USB</a></nav></section>
+<section class="panel ai-panel" id="ai-panel">
+<div class="panel-heading"><h2>Diseña con tu propia IA</h2><span class="badge">Sin claves API</span></div>
+<p>Usa tu ChatGPT, Claude u otro asistente, con tu cuenta. Studio no llama a modelos ni paga sus consultas. Dicta desde el micrófono del teclado de tu móvil o directamente en tu asistente.</p>
+<div class="ai-flow"><div><h3>Describe tu idea</h3><label for="ai-idea">¿Qué debe hacer la malla?</label><textarea id="ai-idea" maxlength="4000" rows="3" placeholder="Cuando toque el píxel de la izquierda, que el de la derecha parpadee en azul…" autocomplete="off"></textarea>
+<label class="checkbox"><input type="checkbox" id="ai-current"> Incluir el código actual para mejorarlo</label>
+<div class="toolbar"><button class="primary" id="ai-copy">Copiar petición para mi IA</button><button id="ai-share">Compartir petición</button></div>
+<p class="hint">La petición incluye la API real, tu idea y la malla. El código actual solo se incluye si lo marcas. Elige a quién enviar el texto.</p>
+<details id="ai-prompt-details"><summary>Ver petición preparada</summary><textarea id="ai-prompt" rows="5" readonly aria-label="Petición preparada"></textarea></details>
+<p id="ai-copy-status" role="status" class="hint"></p>
+<p class="hint">Si tu asistente admite MCP, puede generar un enlace de proyecto directamente. <a id="mcp-connect-link" href="../../mcp/README.md">Cómo conectar TacMag MCP</a>.</p></div>
+<div><h3>Trae el resultado a Studio</h3><label for="ai-response">Pega un proyecto JSON, uno de los enlaces MCP o el código Lua</label>
+<textarea id="ai-response" rows="4" placeholder="Pega aquí la respuesta de tu IA" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+<div class="toolbar"><button id="ai-preview">Revisar respuesta</button><button id="ai-import-file">Abrir proyecto .json</button><input id="ai-file" type="file" accept=".json,.lua,text/plain" hidden></div>
+<div id="ai-review" class="review" hidden><h3>Revisa antes de importar</h3><p id="ai-summary"></p><pre id="ai-source-preview"></pre><div class="toolbar"><button id="ai-apply" class="primary">Importar al editor</button><button id="ai-discard">Descartar</button></div><p class="hint">No se ejecuta ni instala hasta que tú lo decidas. Importar sustituye el proyecto actual del editor.</p></div>
+<p id="ai-error" class="error" role="alert" hidden></p>
+</div></div></section>
+<div class="studio"><section class="panel board-panel" id="board-panel">
+<div class="panel-heading"><h2>1. Construye tu malla</h2><span id="counts">0 piezas</span><button id="fullscreen" type="button" aria-pressed="false">Pantalla completa</button></div>
+<p class="hint">El primer píxel es el maestro. Pulsa una celda vacía para añadir un esclavo; usa Retirar para quitarlo. Al ejecutar, el modo Tocar envía pulsaciones reales al programa.</p>
+<div class="toolbar board-presets"><button id="empty">Vaciar</button><button id="one">1 píxel</button><button id="three">3 en línea</button><button id="nine">3 × 3</button><button id="large">7 × 5</button></div>
+<form id="rectangle-form" class="toolbar rectangle-form" aria-label="Crear rectángulo personalizado">
+<label for="rect-width">Ancho<input id="rect-width" type="number" min="1" max="8" step="1" inputmode="numeric" value="6" required></label>
+<label for="rect-height">Alto<input id="rect-height" type="number" min="1" max="8" step="1" inputmode="numeric" value="4" required></label>
+<button type="submit">Crear malla</button>
+</form>
+<div class="toolbar" role="group" aria-label="Modo de interacción"><button data-mode="add" aria-pressed="true">Añadir</button><button data-mode="remove" aria-pressed="false">Retirar</button><button data-mode="touch" aria-pressed="false">Tocar</button></div>
+<div class="board-viewport" id="board-viewport" tabindex="-1"><div id="board" class="board" aria-label="Malla de 8 por 8"></div></div>
+<div class="legend"><span>┌ Maestro</span><span>□ Píxel</span><span>· Celda libre</span></div>
+<p class="hint"><a href="#editor-panel">Ir al editor de Lua</a></p><p class="hint">Malla virtual de hasta 64 posiciones; los fragmentos separados del maestro se quedan sin energía ideal. No reproduce corriente, contactos ni iluminación física.</p>
+</section>
+<section class="panel editor-panel" id="editor-panel"><div class="panel-heading"><h2>2. Crea el programa</h2><span id="status" role="status">Cargando motor…</span></div>
+<label for="example">Ejemplos Lua ejecutables</label><select id="example"><option value="">Programa propio</option></select>
+<p id="example-help" class="hint"></p><button id="reload-example" type="button" disabled>Recargar ejemplo original</button>
+<div class="metadata"><label>ID <input id="app-id" value="mi-app" maxlength="31"></label><label>Nombre <input id="app-name" value="Mi aplicación" maxlength="47"></label><label>Versión <input id="version" value="1.0.0" maxlength="14"></label></div>
+<label for="source">Código Lua</label><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Código fuente Lua"></textarea>
+<div class="toolbar"><button class="primary" id="run" disabled>▶ Ejecutar Lua</button><button id="stop" disabled>■ Detener</button><button id="open">Abrir .lua</button><input id="file" type="file" accept=".lua,text/plain" hidden></div>
+<p class="hint">Tu proyecto queda guardado en este navegador. Cambia el código, pulsa Ejecutar y prueba los píxeles. El programa anterior se detiene cuando empiezas una nueva ejecución.</p>
+<div id="error" role="alert" hidden></div>
+<h3>Registro de la aplicación</h3><pre id="log" aria-live="off">Aquí aparecerá lo que escribas con tacmag.log().</pre>
+</section></div>
+<section class="panel output" id="usb-panel"><h2>3. Del simulador al equipo</h2><p>Descarga o instala el mismo paquete v1 que ha cargado el motor C de Studio. La transferencia es local por USB: no se envía al servidor ni a la IA. La pasarela física todavía necesita validación.</p>
+<div class="toolbar"><button id="export-lua">Descargar .lua</button><button id="export-project">Descargar proyecto .json</button><button id="export-package" disabled>Descargar paquete probado (.tacmag)</button></div><p id="package-info" class="hint">Ejecuta una aplicación correctamente para obtener su paquete.</p>
+<div class="usb-box"><h3>Conectar y enviar por USB</h3><p class="hint">Conecta la pasarela USB-C a tu móvil Android con un cable de datos. En un PC, Web Serial suele ser la opción preferente. WebUSB para Android es experimental; la selección de dispositivos depende del navegador y del sistema. Si no está disponible, abre Studio en Chrome compatible o utiliza el cliente USB de PC con el paquete descargado.</p>
+<div class="toolbar"><button id="usb-serial">Conectar Web Serial (PC)</button><button id="usb-webusb">Conectar WebUSB (Android)</button><button id="usb-disconnect" disabled>Desconectar</button><button id="usb-cancel" disabled>Cancelar operación</button></div>
+<p id="usb-caps" class="hint"></p><p id="usb-status" role="status">No hay pasarela conectada.</p>
+<div id="usb-connected" hidden><p id="usb-target"></p><h4>Aplicaciones en el maestro</h4><ul id="usb-catalog"></ul><div class="toolbar"><button id="usb-refresh">Actualizar catálogo</button><button class="primary" id="usb-install" disabled>Enviar paquete probado</button><button id="usb-activate" disabled>Activar aplicación instalada</button></div><progress id="usb-progress" value="0" max="1" hidden></progress><p id="usb-result" class="hint"></p></div>
+<p id="usb-error" class="error" hidden role="alert"></p></div>
+</section>
+<section class="panel"><h2>API para crear tus aplicaciones</h2><p>En Lua, registra funciones para los eventos y usa las coordenadas de la malla. Prueba «Luz a la derecha» para ver cómo un toque decide qué otro píxel iluminar.</p><div class="api-grid">
+<article><h3>Eventos</h3><code>tacmag.on_touch(fn)</code><code>tacmag.on_release(fn)</code><code>tacmag.on_long_touch(fn)</code><code>tacmag.on_shape(fn)</code></article>
+<article><h3>Malla</h3><code>tacmag.pixels()</code><code>tacmag.pixel_at(x,y)</code><code>tacmag.shape()</code></article>
+<article><h3>Luz</h3><code>tacmag.light(p, "#00ff88")</code><code>tacmag.off(p)</code><code>tacmag.breathe(p,color,ms)</code></article>
+<article><h3>Fotogramas RGB</h3><code>tacmag.frame({[p.id] = "#00ff88"})</code><p class="hint">Presenta una imagen completa. Los IDs omitidos se apagan; si devuelve false, reintenta sin avanzar.</p></article>
+<article><h3>Tiempo y diagnóstico</h3><code>tacmag.after(ms,fn)</code><code>tacmag.every(ms,fn)</code><code>tacmag.log(texto)</code></article></div>
+<p><a href="../../tutorial/index.html">Tutorial interactivo</a> · <a href="https://github.com/antoniovazquezaraujo/tacmag/blob/develop/firmware/rp2354-master/lua-api.md">Referencia completa de Lua</a></p></section>
+<footer>Prototipo de Studio. El MCP local permite pruebas automatizadas; Studio importa resultados de tu propia IA y ejecuta Lua real.</footer>
+</main><script type="module" src="ui.mjs?v=presence-01"></script></body></html>

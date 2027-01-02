@@ -266,6 +266,8 @@ static void elect(tacmag_master_t *master, uint32_t now)
         return;
 
     master->coordinator_id = winner;
+    master->display_enabled = false; master->display_phase = 0;
+    memset(&master->display_receiver,0,sizeof(master->display_receiver));
     master->ack_pending = false;
     master->order_count = master->order_head = master->order_tail = 0;
     master->report_mask = TACMAG_MASTER_ALL_SIDES_MASK;
@@ -609,6 +611,11 @@ static bool send_order(tacmag_master_t *master, uint8_t type, uint32_t dst,
     const tacmag_master_node_t *node;
     tacmag_master_order_t *order;
     if (!tacmag_master_is_coordinator(master)) return false;
+    if (master->display_enabled) {
+        unsigned i;
+        master->display_enabled=false; master->display_phase=0;
+        for(i=0;i<TACMAG_MASTER_MAX_NODES;i++) master->nodes[i].last_order_valid=false;
+    }
     if (dst == master->id) {
         if (master->hal.local_light)
             master->hal.local_light(master->hal.ctx, type, payload,
@@ -678,6 +685,141 @@ static bool send_order(tacmag_master_t *master, uint8_t type, uint32_t dst,
     return true;
 }
 
+/* Las órdenes de fotograma se difunden sin ACK por salto; la
+ * siguiente imagen completa recupera pérdidas. No se toca el límite
+ * de corriente. Configurar el mapa cuesta tráfico solo al cambiar IDs. */
+enum { DISPLAY_IDLE, DISPLAY_MAP, DISPLAY_MAP_WAIT, DISPLAY_DATA,
+       DISPLAY_PRESENT_WAIT, DISPLAY_PRESENT_GAP };
+static void display_broadcast(tacmag_master_t *m,uint8_t type,
+                              const uint8_t *p,uint8_t len)
+{
+    send_frame(m,type,TACMAG_ID_BROADCAST,TACMAG_TTL_DEFAULT,0,p,len,
+               TACMAG_MASTER_ALL_SIDES_MASK);
+}
+static uint8_t display_send_map(tacmag_master_t *m,uint8_t first)
+{
+    uint8_t p[TACMAG_MAX_PAYLOAD],n=0;
+    unsigned i;
+    p[0]=(uint8_t)m->display_epoch;p[1]=(uint8_t)(m->display_epoch>>8);p[2]=first;
+    while ((unsigned)first+n<m->display_count && n<11) {
+        uint32_t id=m->display_ids[first+n];
+        for(i=0;i<4;i++) p[3+4*n+i]=(uint8_t)(id>>(8*i));
+        n++;
+    }
+    display_broadcast(m,TACMAG_MSG_FRAME_MAP,p,(uint8_t)(3+4*n));
+    return (uint8_t)(first+n);
+}
+static void display_tick(tacmag_master_t *m,uint32_t now)
+{
+    uint8_t p[TACMAG_MAX_PAYLOAD],len,n;
+    unsigned i;
+    if (!m->display_enabled || (int32_t)(now-m->display_next_ms)<0) return;
+    switch(m->display_phase) {
+    case DISPLAY_IDLE:
+        /* Un cartel fijo también se recupera de una trama perdida.
+         * No reusar el buffer si han cambiado los IDs del panel. */
+        if(m->display_have_frame && now-m->display_last_present_ms>=2000u) {
+            unsigned k=0;
+            for(i=0;i<TACMAG_MASTER_MAX_NODES;i++)
+                if(m->nodes[i].used && m->nodes[i].has_coord && is_screen_role(m->nodes[i].role)) {
+                    if(k>=m->display_count || m->display_ids[k++]!=m->nodes[i].id) {
+                        m->display_enabled=false;return;
+                    }
+                }
+            if(k!=m->display_count){m->display_enabled=false;return;}
+            m->display_refresh_index=display_send_map(m,m->display_refresh_index);
+            if(m->display_refresh_index>=m->display_count) m->display_refresh_index=0;
+            m->display_refresh_ms=now;
+            m->display_frame++;m->display_index=0;m->display_phase=DISPLAY_DATA;
+            m->display_next_ms=now+90u;
+        }
+        return;
+    case DISPLAY_MAP:
+        m->display_index=display_send_map(m,m->display_index);
+        if(m->display_index>=m->display_count) {
+            m->display_index=0;
+            if(++m->display_round>=2) {
+                m->display_phase=DISPLAY_MAP_WAIT;
+                m->display_next_ms=now+300u;return;
+            }
+        }
+        m->display_next_ms=now+140u;return;
+    case DISPLAY_MAP_WAIT:
+        m->display_phase=DISPLAY_IDLE;
+        m->display_refresh_ms=now;return;
+    case DISPLAY_DATA:
+        n=tacmag_display_encode(p,m->display_epoch,m->display_frame,m->display_index,
+              (uint8_t)(m->display_count-m->display_index),clamp_brightness(m,m->display_brightness),
+              (const uint8_t (*)[3])m->display_rgb,&len);
+        if(!n){m->display_phase=DISPLAY_IDLE;return;}
+        display_broadcast(m,TACMAG_MSG_FRAME_DATA,p,len);
+        m->display_index=(uint8_t)(m->display_index+n);
+        if(m->display_index>=m->display_count) {
+            m->display_phase=DISPLAY_PRESENT_WAIT;
+            m->display_next_ms=now+120u;
+        } else m->display_next_ms=now+90u;
+        return;
+    case DISPLAY_PRESENT_WAIT:
+        p[0]=(uint8_t)m->display_epoch;p[1]=(uint8_t)(m->display_epoch>>8);
+        p[2]=(uint8_t)m->display_frame;p[3]=(uint8_t)(m->display_frame>>8);
+        display_broadcast(m,TACMAG_MSG_FRAME_PRESENT,p,4);
+        for(i=0;i<m->display_count;i++) if(m->display_ids[i]==m->id) {
+            memcpy(p,m->display_rgb[i],3);
+            p[3]=clamp_brightness(m,m->display_brightness);
+            if(m->hal.local_light) m->hal.local_light(m->hal.ctx,TACMAG_MSG_LIGHT,p,4);
+            break;
+        }
+        m->display_last_present_ms=now;m->display_have_frame=true;
+        m->display_phase=DISPLAY_PRESENT_GAP;m->display_next_ms=now+80u;return;
+    case DISPLAY_PRESENT_GAP:
+        m->display_phase=DISPLAY_IDLE;
+        /* Reanunciar un trozo del mapa cada dos segundos, sin detener
+         * la animación varios segundos al reconectar el mismo ID. */
+        if(now-m->display_refresh_ms>=2000u) {
+            m->display_refresh_index=display_send_map(m,m->display_refresh_index);
+            if(m->display_refresh_index>=m->display_count) m->display_refresh_index=0;
+            m->display_refresh_ms=now;m->display_next_ms=now+90u;
+        }
+        return;
+    default:return;
+    }
+}
+bool tacmag_master_present(tacmag_master_t *m,
+                           const uint8_t rgb[][3],uint8_t brightness)
+{
+    uint32_t ids[TACMAG_DISPLAY_SLOTS];unsigned indexes[TACMAG_DISPLAY_SLOTS];
+    unsigned i,n=0;uint32_t now=now_of(m);
+    if(!tacmag_master_is_coordinator(m)) return false;
+    for(i=0;i<TACMAG_MASTER_MAX_NODES;i++)
+        if(m->nodes[i].used && m->nodes[i].has_coord && is_screen_role(m->nodes[i].role)) {
+            if(n>=TACMAG_DISPLAY_SLOTS) return false;
+            ids[n]=m->nodes[i].id;indexes[n++]=i;
+        }
+    if(!n) return false;
+    if(!m->display_enabled || n!=m->display_count ||
+       memcmp(ids,m->display_ids,n*sizeof(ids[0]))) {
+        m->display_enabled=true;m->display_have_frame=false;m->display_count=(uint8_t)n;
+        memcpy(m->display_ids,ids,n*sizeof(ids[0]));
+        m->display_epoch=m->next_seq;
+        m->display_index=m->display_round=m->display_refresh_index=0;
+        m->display_phase=DISPLAY_MAP;m->display_next_ms=now;
+        /* Evitar que órdenes anteriores reaparezcan tras el fotograma. */
+        m->order_count=m->order_head=m->order_tail=0;
+        m->ack_pending=false;
+        for(i=0;i<TACMAG_MASTER_MAX_NODES;i++) m->nodes[i].last_order_valid=false;
+        display_tick(m,now);
+        return false;
+    }
+    if(m->display_phase!=DISPLAY_IDLE || (int32_t)(now-m->display_next_ms)<0)
+        return false;
+    for(i=0;i<n;i++) memcpy(m->display_rgb[i],rgb[indexes[i]],3);
+    m->display_frame++;
+    m->display_brightness=clamp_brightness(m,brightness);
+    m->display_phase=DISPLAY_DATA;m->display_index=0;m->display_next_ms=now;
+    display_tick(m,now);
+    return true;
+}
+
 bool tacmag_master_light(tacmag_master_t *master, uint32_t dst,
                          uint8_t r, uint8_t g, uint8_t b, uint8_t brightness)
 {
@@ -733,7 +875,7 @@ void tacmag_master_broadcast_brightness_limit(tacmag_master_t *master)
 static void send_hello(tacmag_master_t *master)
 {
     uint8_t payload[8];
-    size_t len = tacmag_payload_hello(payload, TACMAG_ROLE_MASTER, 0, 1, 0);
+    size_t len = tacmag_payload_hello(payload, TACMAG_ROLE_MASTER, 0, 2, 0);
     /* Anuncio del coordinador reenviado: cada esclavo aprende el
      * maestro y su lado padre (mayor TTL = más cerca) aunque esté
      * a varios saltos; el flag FORWARDED evita confundirlo con un
@@ -844,7 +986,13 @@ static void relay_frame(tacmag_master_t *m, tacmag_side_t in, tacmag_frame_t *f)
     bool broadcast = f->dst == TACMAG_ID_BROADCAST;
     uint8_t mask = (uint8_t)(TACMAG_MASTER_ALL_SIDES_MASK & ~(1u << in));
     int base = tacmag_light_payload_base(f->type);
-    if (base >= 0) {
+    if (f->type >= TACMAG_MSG_FRAME_MAP && f->type <= TACMAG_MSG_FRAME_PRESENT) {
+        uint8_t rgba[4];
+        if (!secondary || f->src != m->coordinator_id || !broadcast) return;
+        if(tacmag_display_receive(&m->display_receiver,m->id,f,now_of(m),rgba) &&
+           m->hal.local_light)
+            m->hal.local_light(m->hal.ctx,TACMAG_MSG_LIGHT,rgba,4);
+    } else if (base >= 0) {
         int next;
         if (!secondary || f->src != m->coordinator_id || f->payload_len < base)
             return;
@@ -854,6 +1002,7 @@ static void relay_frame(tacmag_master_t *m, tacmag_side_t in, tacmag_frame_t *f)
                     return;
                 m->brightness_limit = f->payload[0];
             } else if (m->hal.local_light) {
+                tacmag_display_ordinary(&m->display_receiver,f,now_of(m));
                 m->hal.local_light(m->hal.ctx, f->type, f->payload, (uint8_t)base);
             }
         }
@@ -915,6 +1064,14 @@ static bool handle_frame(tacmag_master_t *master, tacmag_side_t side,
     src->last_seen_ms = now_of(master);
 
     if (frame->type == TACMAG_MSG_ACK) {
+        /* El esclavo suprime el HEARTBEAT de este lado al emitir un ACK.
+         * Un ACK local válido de un vecino ya identificado también prueba
+         * que el enlace sigue vivo. Nunca inventa ni sustituye aristas. */
+        if (frame->ttl == TACMAG_TTL_LINK_LOCAL &&
+            (frame->flags & TACMAG_FLAG_IS_ACK) &&
+            !(frame->flags & TACMAG_FLAG_FORWARDED) &&
+            frame->payload_len >= 6 && master->direct_id[side] == frame->src)
+            master->direct_last_seen_ms[side] = now_of(master);
         if (master->ack_pending && frame->payload_len >= 6 &&
             (uint16_t)(frame->payload[0] | (frame->payload[1] << 8)) ==
                 master->ack_seq &&
@@ -1167,9 +1324,10 @@ void tacmag_master_tick(tacmag_master_t *master)
         if (!master->local_supply && tacmag_master_is_coordinator(master))
             tacmag_master_broadcast_brightness_limit(master);
     }
-    if (tacmag_master_is_coordinator(master))
+    if (tacmag_master_is_coordinator(master)) {
         pump_order_queue(master);
-    else
+        display_tick(master,now);
+    } else
         secondary_tick(master, now);
 
     if (master->ack_pending &&

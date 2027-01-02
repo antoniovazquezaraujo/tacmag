@@ -66,6 +66,127 @@ static uint32_t get_u32le(const uint8_t *p)
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
+/* Generaciones y fotogramas de 16 bits, comparación circular. */
+static bool display_newer(uint16_t a, uint16_t b) {
+    uint16_t d = (uint16_t)(a - b);
+    return d && d < 0x8000u;
+}
+
+void tacmag_display_ordinary(tacmag_display_receiver_t *d,
+                             const tacmag_frame_t *f, uint32_t now)
+{
+    if (tacmag_accept_power(&d->ordinary_order, f, now))
+        d->pending = false;
+}
+
+bool tacmag_display_receive(tacmag_display_receiver_t *d, uint32_t id,
+                            const tacmag_frame_t *f, uint32_t now, uint8_t rgba[4])
+{
+    const uint8_t *p = f->payload;
+    uint16_t generation, picture;
+    if (f->payload_len < 2) return false;
+    generation = get_u16le(p);
+    if (f->type == TACMAG_MSG_FRAME_MAP) {
+        unsigned i;
+        /* Mapa: gen(2), primero(1), IDs(4*n). */
+        if (f->payload_len < 7 || (f->payload_len - 3u) % 4u != 0u)
+            return false;
+        if ((unsigned)p[2] + (f->payload_len - 3u) / 4u > TACMAG_DISPLAY_SLOTS)
+            return false;
+        for (i = 3; i + 3u < f->payload_len; i += 4) {
+            uint8_t slot = (uint8_t)(p[2] + (i - 3u) / 4u);
+            if (get_u32le(p + i) != id) continue;
+            uint32_t old_src = d->mapping_order.src;
+            if (!tacmag_accept_power(&d->mapping_order, f, now)) return false;
+            if (!d->mapped || old_src != f->src || d->generation != generation ||
+                d->slot != slot) {
+                d->mapped = true; d->generation = generation; d->slot = slot;
+                d->pending = false; d->presented_valid = false;
+            }
+            return false;
+        }
+        return false;
+    }
+    if (f->payload_len < 4 || !d->mapped || d->mapping_order.src != f->src ||
+        generation != d->generation) return false;
+    if (d->ordinary_order.src == f->src &&
+        now - d->ordinary_order.accepted_ms < TACMAG_POWER_WINDOW_MS &&
+        !display_newer(f->seq, d->ordinary_order.seq)) return false;
+    picture = get_u16le(p + 2);
+    if (d->presented_valid && !display_newer(picture, d->presented_frame))
+        return false;
+    if (f->type == TACMAG_MSG_FRAME_DATA) {
+        unsigned first, count, encoding, index, bits, palette, expected, code;
+        const uint8_t *c;
+        if (f->payload_len < 8) return false;
+        first=p[4]; count=p[5]; encoding=p[6];
+        if (!count || first+count > TACMAG_DISPLAY_SLOTS ||
+            d->slot < first || d->slot >= first+count) return false;
+        index=d->slot-first;
+        if (encoding == 0) {
+            expected=8+3*count;
+            if (f->payload_len != expected) return false;
+            c=p+8+3*index;
+        } else {
+            if (encoding != 1 && encoding != 2 && encoding != 4) return false;
+            palette=encoding*3; bits=encoding==1?0:encoding==2?1:2;
+            expected=8+palette+(count*bits+7)/8;
+            if (f->payload_len != expected) return false;
+            code=bits ? (p[8+palette+(index*bits)/8] >> ((index*bits)%8)) &
+                        (encoding-1u) : 0u;
+            c=p+8+3*code;
+        }
+        if (d->pending && d->pending_frame != picture &&
+            !display_newer(picture, d->pending_frame)) return false;
+        memcpy(d->pending_rgba,c,3); d->pending_rgba[3]=p[7];
+        d->pending_frame=picture; d->pending=true;
+        return false;
+    }
+    if (f->type != TACMAG_MSG_FRAME_PRESENT || f->payload_len != 4)
+        return false;
+    if (d->pending && display_newer(d->pending_frame, picture)) return false;
+    d->presented_valid=true; d->presented_frame=picture;
+    if (!d->pending || d->pending_frame!=picture) {
+        d->pending=false; return false;
+    }
+    memcpy(rgba,d->pending_rgba,4); d->pending=false;
+    return true;
+}
+
+uint8_t tacmag_display_encode(uint8_t out[TACMAG_MAX_PAYLOAD],
+                              uint16_t generation, uint16_t picture,
+                              uint8_t first, uint8_t count, uint8_t brightness,
+                              const uint8_t rgb[][3], uint8_t *len)
+{
+    uint8_t palette[4][3]={{0}}, indexes[TACMAG_DISPLAY_SLOTS], n=0, enc=0;
+    unsigned i,j,bits,size;
+    if (!count || (unsigned)first+count > TACMAG_DISPLAY_SLOTS) { *len=0; return 0; }
+    for (i=0;i<count;i++) {
+        for(j=0;j<n;j++) if(!memcmp(palette[j],rgb[first+i],3)) break;
+        if(j==n) {
+            if(n==4) break;
+            memcpy(palette[n++],rgb[first+i],3);
+        }
+        indexes[i]=(uint8_t)j;
+    }
+    if (i==count) enc=n<=1?1:n<=2?2:4;
+    put_u16le(out,generation);put_u16le(out+2,picture);
+    out[4]=first;out[6]=enc;out[7]=brightness;
+    if(enc) {
+        bits=enc==1?0:enc==2?1:2;
+        while(8+enc*3+(count*bits+7)/8 > TACMAG_MAX_PAYLOAD) count--;
+        memcpy(out+8,palette,enc*3);size=(count*bits+7)/8;
+        memset(out+8+enc*3,0,size);
+        if(bits) for(i=0;i<count;i++)
+            out[8+enc*3+(i*bits)/8]|=(uint8_t)(indexes[i]<<((i*bits)%8));
+        *len=(uint8_t)(8+enc*3+size);
+    } else {
+        if(count>13) count=13;
+        memcpy(out+8,rgb[first],3*count);*len=(uint8_t)(8+3*count);
+    }
+    out[5]=count;return count;
+}
+
 /* COBS: elimina los 0x00 para poder usarlo como delimitador de trama. */
 static size_t cobs_encode(const uint8_t *in, size_t len, uint8_t *out)
 {

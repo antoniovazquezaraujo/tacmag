@@ -79,6 +79,9 @@ typedef enum {
     TACMAG_MSG_PATTERN = 0x43,      /* patrón con nombre (SOS, semáforo...) */
     TACMAG_MSG_OFF = 0x44,          /* apagar LED */
     TACMAG_MSG_BRIGHTNESS_LIMIT = 0x45,
+    TACMAG_MSG_FRAME_MAP = 0x46,     /* asignación id -> índice */
+    TACMAG_MSG_FRAME_DATA = 0x47,    /* prepara un fragmento RGB */
+    TACMAG_MSG_FRAME_PRESENT = 0x48, /* presenta el fotograma preparado */
 
     TACMAG_MSG_FILE_BEGIN = 0x60,
     TACMAG_MSG_FILE_DATA,
@@ -134,6 +137,29 @@ typedef struct {
 
 bool tacmag_accept_power(tacmag_power_order_t *order, const tacmag_frame_t *frame,
                          uint32_t now);
+
+/* Fotogramas: IDs solo en el mapa, datos indexados y presentación separada. */
+#define TACMAG_DISPLAY_SLOTS 128u
+typedef struct {
+    tacmag_power_order_t mapping_order, ordinary_order;
+    uint16_t generation, pending_frame, presented_frame;
+    uint8_t slot, pending_rgba[4];
+    bool mapped, pending, presented_valid;
+} tacmag_display_receiver_t;
+
+/* true únicamente al presentar un color preparado para este ID.
+ * Un fotograma perdido deja el color anterior; nunca borra primero. */
+bool tacmag_display_receive(tacmag_display_receiver_t *display, uint32_t id,
+                            const tacmag_frame_t *frame, uint32_t now,
+                            uint8_t rgba[4]);
+void tacmag_display_ordinary(tacmag_display_receiver_t *display,
+                             const tacmag_frame_t *frame, uint32_t now);
+/* Construye el siguiente fragmento, RGB directo o paleta 1/2/4.
+ * Devuelve cantidad de índices empaquetados; len <= MAX_PAYLOAD. */
+uint8_t tacmag_display_encode(uint8_t out[TACMAG_MAX_PAYLOAD],
+                              uint16_t generation, uint16_t picture,
+                              uint8_t first, uint8_t count, uint8_t brightness,
+                              const uint8_t rgb[][3], uint8_t *len);
 
 /* Longitud sin ruta, o -1 si no es una orden de luz. */
 int tacmag_light_payload_base(uint8_t type);

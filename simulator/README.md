@@ -16,6 +16,13 @@ python3 -m http.server 8000
 # y visitar http://localhost:8000
 ```
 
+## Studio: editor Lua real
+
+[Studio](studio/index.html) ejecuta el mismo binding Lua y firmware portable
+mediante WebAssembly, permite crear mallas desde el móvil y descargar
+paquetes v1 probados. Abrir mediante HTTP/HTTPS, no como fichero local.
+Consulta [Studio](studio/README.md) y el [MCP local](../mcp/README.md).
+
 ## Laboratorio autónomo
 
 Abre [un-pixel/index.html](un-pixel/index.html) para probar la interacción con
