@@ -90,3 +90,27 @@ test("Arrastrar sobre la malla mantiene el solapamiento táctil de Lua",()=>{
   h.gestures.press("p",a,0);h.gestures.move("p",b,80);h.gestures.release("p",160);
   assert.deepEqual(h.events.map(e=>[e.p.x,e.down]),[[a.x,true],[b.x,true],[a.x,false],[b.x,false]]);
 });
+
+test("Menú adaptativo: color fijo, iconos estáticos y marquesina sin mover las barras",async()=>{
+  const {makeMenuFrame,MENU_BAR,MENU_DARK,COLUMN_MS}=await import("../studio/device-menu.mjs");
+  const snake={id:"snake",name:"Snake",color:"#22c55e"};
+  const lamp={id:"intellilamp",name:"IntelliLamp",color:"#f59e0b"};
+  const one=rectangle(1,1),g1=meshGeometry(one);
+  const s1=makeMenuFrame(one,g1,snake,0);
+  assert.equal(s1.kind,"color");assert.deepEqual([...s1.frame.values()],[snake.color]);
+  assert.deepEqual(makeMenuFrame(one,g1,snake,4000).frame,s1.frame);
+  const tiny=rectangle(3,3),gt=meshGeometry(tiny);
+  assert.ok([...makeMenuFrame(tiny,gt,snake).frame.values()].includes(snake.color));
+  const small=rectangle(5,3),gs=meshGeometry(small),is=makeMenuFrame(small,gs,snake);
+  assert.equal(is.kind,"icon");assert.deepEqual(makeMenuFrame(small,gs,snake,500).frame,is.frame);
+  const il=makeMenuFrame(small,gs,lamp);
+  assert.notDeepEqual([...il.frame.values()].map(v=>v===MENU_DARK),[...is.frame.values()].map(v=>v===MENU_DARK));
+  const large=rectangle(7,5),gl=meshGeometry(large),f1=makeMenuFrame(large,gl,snake,0),f2=makeMenuFrame(large,gl,snake,COLUMN_MS);
+  assert.equal(f1.kind,"text");assert.notDeepEqual(f1.frame,f2.frame);
+  for(const p of large.filter(p=>gl.region(p)!=="center")){
+    const k=p.x+","+p.y;assert.equal(f1.frame.get(k),MENU_BAR);assert.equal(f2.frame.get(k),MENU_BAR);
+  }
+  const narrow=rectangle(7,4);assert.equal(makeMenuFrame(narrow,meshGeometry(narrow),snake).kind,"icon");
+  const hole=large.filter(p=>p.x!==gl.minX+2||p.y!==gl.minY+2);
+  assert.equal(makeMenuFrame(hole,meshGeometry(hole),snake).kind,"icon");
+});

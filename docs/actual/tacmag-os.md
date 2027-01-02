@@ -22,6 +22,19 @@ son un prototipo JavaScript, deliberadamente **no** firmware de producción.
 - En geometrías donde falta el centro, el maestro conserva los gestos
   de un píxel. En la primera versión se exige una componente conectada.
 
+### Identidad visual según el tamaño
+
+El color de cada aplicación permanece fijo en un píxel. En una malla
+pequeña con laterales, el centro presenta un pictograma de 3 × 3 adaptado
+a las celdas que caben (cuando el espacio es mínimo conserva al menos
+una celda del color propio). A partir de 7 × 5 y con toda la zona central
+disponible, el nombre se desplaza a una columna cada 180 ms mediante la
+fuente de 3 × 5 compartida con Letras. Los nombres cortos que caben se
+centran sin desplazarse. Los laterales nunca se animan ni cambian de color;
+sus gestos siguen disponibles. Al cambiar de app, el texto empieza de
+nuevo por su primera letra. En las mallas irregulares se usa el símbolo
+si no hay una zona central completa.
+
 El sistema consume los gestos reservados; no envía tres clics a Lua al
 volver ni las dos pulsaciones que constituyen el gesto lateral completo.
 Un acorde abortado durante una app sí se entrega a la aplicación. La

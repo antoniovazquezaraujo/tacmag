@@ -2,6 +2,7 @@ import {makeEngine} from "./engine.mjs?v=presence-01";
 import {examples,rectangle,template} from "./examples.mjs?v=presence-01";
 import {validateLayout} from "./validation.mjs";
 import {createCatalog,allocation} from "./device-catalog.mjs?v=os-01";
+import {makeMenuFrame} from "./device-menu.mjs?v=menu-02";
 import {meshGeometry,createGestures} from "./device-gestures.mjs?v=os-01";
 import {setupFullscreen} from "./fullscreen.mjs?v=fullscreen-02";
 const $=id=>document.getElementById(id);
@@ -13,6 +14,7 @@ const minimum={snake:[3,3],invaders:[3,4],mezclador:[3,3],"tres-en-raya":[3,3],s
 let engine,compiler,cells=rectangle(7,5),geometry=meshGeometry(cells),mode="off",selection=0,runningId=null,initialized=false,busy=false;
 let gestures,screen=new Map(),fullscreen=null,last=performance.now(),epoch=0;
 let timers=new Set(),replayed=new Map(),log="",errorText="";
+let menuIdentity=null,menuStarted=0;
 const key=p=>p.x+","+p.y;
 const colorOf=rgb=>"#"+Math.max(0,rgb||0).toString(16).padStart(6,"0");
 const studioLayout=()=>validateLayout(JSON.parse(localStorage.getItem("tacmag-studio-v1")||"null")?.cells||rectangle(7,5));
@@ -54,28 +56,26 @@ function stopApp(){
   if(engine)engine.reset();log="";
 }
 function setMode(next){
-  mode=next;render();renderCatalog();
+  mode=next;if(next==="menu"){menuIdentity=null;menuStarted=performance.now();}render();renderCatalog();
 }
 function render(){
   const item=selected(),snapshot=mode==="app"&&engine?engine.snapshot():null;
   const values=snapshot?new Map(snapshot.cells.map(p=>[key(p),p.rgb])):null;
-  for(const [k,{button,p}] of screen){
-    let color="#070a0d";
-    if(mode==="menu"){
-      if(geometry.wide){
-        const region=geometry.region(p);
-        if(region==="left"||region==="right")color="#288bd0";
-        else color=item?.color||"#181c24";
-      }else if(p.master)color=item?.color||"#181c24";
-    }else if(snapshot)color=colorOf(values.get(k));
-    button.style.setProperty("--rgb",color);
+  let menu=null;
+  if(mode==="menu"){
+    if(menuIdentity!==item?.id){menuIdentity=item?.id;menuStarted=performance.now();}
+    menu=makeMenuFrame(cells,geometry,item,performance.now()-menuStarted);
+  }
+  for(const [k,{button}] of screen){
+    const color=menu?menu.frame.get(k):snapshot?colorOf(values.get(k)):"#070a0d";
+    if(button.style.getPropertyValue("--rgb")!==color)button.style.setProperty("--rgb",color);
   }
   if(snapshot)log=snapshot.log||"";
   let label="",title="",help="";
   if(!initialized){label="Preparando…";title="Espera un instante";help="Cargando el motor y el catálogo virtual.";}
   else if(mode==="off"){label="Apagado";title="Encender";help="Mantén pulsado el maestro (la L de la esquina) durante 1,3 segundos.";}
   else if(mode==="menu"){
-    label=item?"Menú · "+item.name:"Menú · Sin aplicaciones compatibles";title=geometry.wide?"Barra izquierda · Barra derecha · Centro":"Clic · Doble clic";
+    label=item?"Menú · "+item.name:"Menú · Sin aplicaciones compatibles";title=geometry.wide?(menu?.kind==="text"?"Nombre en movimiento · Barras laterales":"Símbolo luminoso · Barras laterales"):"Clic · Doble clic";
     help=geometry.wide?"Toca la barra izquierda para la anterior, derecha para la siguiente y dentro para entrar. Mantén ambas barras 400 ms para volver. Mantén el maestro para apagar.":"Un toque cambia de aplicación; dos toques entran. Triple clic vuelve desde una app. Mantén el maestro para apagar.";
   }else{
     label="Ejecutando · "+(catalog.snapshot().entries.find(e=>e.id===runningId)?.name||runningId);
