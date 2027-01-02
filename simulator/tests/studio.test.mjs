@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {makeEngine,validateLayout,validateApplication} from "../studio/engine.mjs";
-import {examples,template} from "../studio/examples.mjs";
+import {examples,template,rectangle} from "../studio/examples.mjs";
 const wasmBinary=await readFile(new URL("../studio/runtime/tacmag-runtime.wasm",import.meta.url));
 const engine=await makeEngine({wasmBinary});
 const app=(source,id="test-app")=>({id,name:"Prueba",version:"1.0.0",source});
@@ -289,4 +289,30 @@ test("Invaders: el destello sale de la nave desplazada, no del botón de disparo
     assert.equal(at(6,3),0,"el botón de disparo no destella");
   }
   assert.ok(flash);assert.equal(at(2,4),0x22d3ee);
+});
+
+
+test("Rectángulos personalizados: tamaños de 1 a 8, un maestro y coordenadas válidas",()=>{
+  for(let w=1;w<=8;w++)for(let h=1;h<=8;h++){
+    const c=rectangle(w,h),xs=c.map(p=>p.x),ys=c.map(p=>p.y);
+    assert.equal(c.length,w*h);assert.equal(c.filter(p=>p.master).length,1);
+    assert.equal(Math.max(...xs)-Math.min(...xs)+1,w);
+    assert.equal(Math.max(...ys)-Math.min(...ys)+1,h);
+    assert.equal(new Set(c.map(p=>p.x+","+p.y)).size,w*h);
+    assert.ok(c.every(p=>p.x>=0&&p.x<8&&p.y>=0&&p.y<8));
+    validateLayout(c);
+  }
+  for(const [w,h] of [[0,2],[9,4],[1.5,4],[4,NaN],[4,9],["4",4]])assert.throws(()=>rectangle(w,h));
+  assert.deepEqual(rectangle(7,5),template(35));
+  assert.deepEqual(rectangle(3,3),template(9));
+});
+
+test("Rectángulos personalizados ejecutan Lua real con 24 y 64 píxeles",()=>{
+  for(const [w,h] of [[6,4],[8,8]]){
+    engine.run(rectangle(w,h),app('tacmag.log("rectángulo"); tacmag.all("#00ff88", 1)'));
+    engine.step(5000);
+    assert.equal(engine.snapshot().discovered,w*h);
+    assert.equal(engine.snapshot().cells.length,w*h);
+    assert.ok(engine.snapshot().cells.every(p=>p.rgb===0x00ff88));
+  }
 });

@@ -16,3 +16,5 @@ body.studio-expanded{overflow:hidden}
 .board-panel.is-expanded .board-viewport{display:grid;place-items:center;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;touch-action:manipulation;outline:none}
 .board-panel.is-expanded .board{max-width:none!important;max-height:none;min-width:0;margin:0;gap:clamp(2px,0.65vmin,6px);padding:clamp(3px,1vmin,8px)}
 .board-panel.is-expanded .cell{min-width:0;min-height:0;border-radius:clamp(3px,1vmin,10px)}
+
+.rectangle-form{align-items:flex-end}.rectangle-form label{flex:0 1 78px;min-width:60px;margin:0;font-size:14px}.rectangle-form input{font-size:16px;margin-top:4px}.rectangle-form button{white-space:nowrap}

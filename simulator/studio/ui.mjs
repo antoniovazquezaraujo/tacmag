@@ -2,7 +2,7 @@ import {setupFullscreen} from "./fullscreen.mjs?v=fullscreen-02";
 import {setupUsbUi} from "./usb-ui.mjs";
 import {makeProject,parseReply} from "./project.mjs";
 import {makePrompt} from "./ai.mjs?v=frames-02";
-import {examples,template} from "./examples.mjs?v=frames-02";
+import {examples,template,rectangle} from "./examples.mjs?v=rect-01";
 const $=id=>document.getElementById(id);
 const SOURCE='-- Toca un píxel para iluminarlo\ntacmag.on_touch(function(pixel)\n  tacmag.light(pixel, "#00ff88", 0.6)\nend)\n';
 let cells=template(3),mode="add",ready=false,running=false,starting=false,epoch=0,bytes=null,signature="",fetchEpoch=0;
@@ -62,7 +62,8 @@ function leave(pointer){
 }
 function releaseAll(){for(const pointer of [...held.keys()])leave(pointer);}
 function stop(){releaseAll();epoch++;running=false;starting=false;send("stop");$("status").textContent="Detenido";render([]);controls();}
-function setTemplate(n){fetchEpoch++;stop();cells=template(n);setMode("add");render();save();controls();}
+function setLayout(layout){fetchEpoch++;stop();cells=layout;error("");setMode("add");render();save();controls();}
+function setTemplate(n){setLayout(template(n));}
 function setMode(m){releaseAll();mode=m;for(const b of document.querySelectorAll("[data-mode]"))b.setAttribute("aria-pressed",String(b.dataset.mode===m));render();}
 function edit(x,y){
   if(starting)return;
@@ -101,6 +102,11 @@ for(let y=0;y<8;y++)for(let x=0;x<8;x++){
 }
 for(const b of document.querySelectorAll("[data-mode]"))b.onclick=()=>setMode(b.dataset.mode);
 for(const [id,n] of [["empty",0],["one",1],["three",3],["nine",9],["large",35]])$(id).onclick=()=>setTemplate(n);
+$("rectangle-form").addEventListener("submit",e=>{
+  e.preventDefault();
+  try{setLayout(rectangle($("rect-width").valueAsNumber,$("rect-height").valueAsNumber));}
+  catch(err){error(err.message);}
+});
 for(const [id,label] of examples){const o=document.createElement("option");o.value=id;o.textContent=label;$("example").appendChild(o);}
 $("source").value=SOURCE;
 try {

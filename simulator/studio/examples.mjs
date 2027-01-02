@@ -23,6 +23,12 @@ export function template(n){
   if(n===1){w=1;h=1;}else if(n===3){w=3;h=1;}else if(n===9){w=3;h=3;}
   else if(n===35){w=7;h=5;}else if(n===42){w=7;h=6;}else if(n===40){w=8;h=5;}
   else if(n===12){w=3;h=4;}else return [];
+  return rectangle(w,h);
+}
+// Custom rectangles use the same centered grid and master placement.
+export function rectangle(w,h){
+  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>8||h>8)
+    throw Error("El ancho y el alto deben ser números enteros entre 1 y 8.");
   let cells=[],ox=Math.floor((8-w)/2),oy=Math.floor((8-h)/2);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)cells.push({x:x+ox,y:y+oy,master:x===0&&y===0});
   return cells;
