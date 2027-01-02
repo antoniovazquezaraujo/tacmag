@@ -132,19 +132,20 @@ test("Snake: abajo e izquierda son teclas independientes y las teclas no son cam
   assert.ok(engine.snapshot().cells.every(p=>p.rgb===0xa02020));
 });
 
-test("Letras: la marquesina real muestra caracteres completos y estables",async()=>{
+
+test("Letras: scroll de una columna, dos ciclos completos y sin fotogramas mezclados",async()=>{
   const source=await readFile(new URL("../lua/letras.lua",import.meta.url),"utf8");
   const c=template(40), y0=c[0].y;
   const rows=()=>Array.from({length:5},(_,i)=>engine.snapshot().cells.filter(p=>p.y===y0+i).map(p=>p.rgb?"1":"0").join(""));
-  const HO=["10100100","10101010","11101010","10101010","10100100"];
-  const OL=["01001000","10101000","10101000","10101000","01001110"];
-  const LA=["10000100","10001010","10001110","10001010","11101010"];
+  const word=["101001001000010","101010101000101","111010101000111","101010101000101","101001001110101"].map(r=>r+"000000000");
   engine.run(c,app(source,"letras"));
-  engine.step(1400);assert.deepEqual(rows(),HO);
-  engine.step(500);assert.deepEqual(rows(),HO);
-  engine.step(1900);assert.deepEqual(rows(),OL);
-  engine.step(500);assert.deepEqual(rows(),OL);
-  engine.step(1900);assert.deepEqual(rows(),LA);
-  engine.step(500);assert.deepEqual(rows(),LA);
-  engine.step(1900);assert.deepEqual(rows(),HO);
+  let time=100;
+  for(let i=0;i<48;i++){
+    const target=i*1500+1400;
+    engine.step(target-time);time=target;
+    const expected=word.map(r=>(r+r).slice(i%24,i%24+8));
+    assert.deepEqual(rows(),expected,"columna "+i);
+    assert.equal(engine.snapshot().discovered,40);
+  }
+  assert.doesNotMatch(engine.snapshot().log,/monta un rectángulo/);
 });
