@@ -4,28 +4,15 @@
 .usb-box{background:#0d1620;border:1px solid var(--border);padding:14px;border-radius:12px;margin-top:16px}.usb-box h3{margin:0 0 8px}#usb-catalog{padding-left:22px;font-size:15px;overflow-wrap:anywhere}#usb-progress{width:100%;accent-color:var(--teal);height:18px}#usb-result,#usb-target{overflow-wrap:anywhere}
 .step-nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}.step-nav a{background:#131c26;border:1px solid var(--border);padding:8px 12px;border-radius:8px;text-decoration:none;min-height:44px;display:inline-flex;align-items:center;font-size:14px}
 
-/* The board itself becomes full screen; the worker, Lua and touch targets
-   remain the same. CSS fallback covers browsers without Fullscreen API. */
-.fullscreen-actions{display:none}
+/* Immersive view: only the same live mesh. Back or Escape exits. */
 body.studio-expanded{overflow:hidden}
-.board-panel.is-expanded{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;gap:4px;
+.board-panel.is-expanded{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;
   width:100%;height:100vh;height:100dvh;max-width:none;margin:0;border:0;border-radius:0;
-  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));
   background:#080c11;overflow:hidden}
 .board-panel.is-expanded:fullscreen{width:100%;height:100%}
-.board-panel.is-expanded>.hint,.board-panel.is-expanded>.board-presets,.board-panel.is-expanded>.legend{display:none}
-.board-panel.is-expanded .panel-heading{flex:0 0 auto;gap:6px;justify-content:space-between}
-.board-panel.is-expanded h2{font-size:clamp(14px,3vw,20px);margin:0}
-.board-panel.is-expanded .toolbar{margin:0;flex:0 0 auto}
-.board-panel.is-expanded .fullscreen-actions{display:flex;gap:6px;flex:0 0 auto}
-.board-panel.is-expanded .board-viewport{display:grid;place-items:center;flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
+.board-panel.is-expanded>.hint,.board-panel.is-expanded>.toolbar,.board-panel.is-expanded>.legend,
+.board-panel.is-expanded>.panel-heading{display:none}
+.board-panel.is-expanded .board-viewport{display:grid;place-items:center;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;touch-action:manipulation;outline:none}
 .board-panel.is-expanded .board{max-width:none!important;max-height:none;min-width:0;margin:0;gap:clamp(2px,0.65vmin,6px);padding:clamp(3px,1vmin,8px)}
 .board-panel.is-expanded .cell{min-width:0;min-height:0;border-radius:clamp(3px,1vmin,10px)}
-@media(max-height:500px){
-  .board-panel.is-expanded{display:grid;grid-template-columns:minmax(115px,0.26fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}
-  .board-panel.is-expanded .panel-heading,.board-panel.is-expanded .toolbar,.board-panel.is-expanded .fullscreen-actions{grid-column:1;align-content:start}
-  .board-panel.is-expanded .board-viewport{grid-column:2;grid-row:1/4;align-self:stretch}
-  .board-panel.is-expanded .panel-heading{display:flex;flex-direction:column;align-items:flex-start}
-  .board-panel.is-expanded .fullscreen-actions{flex-wrap:wrap}
-  .board-panel.is-expanded button:not(.cell){font-size:12px;padding:4px 8px;min-height:36px}
-}

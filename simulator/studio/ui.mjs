@@ -1,4 +1,4 @@
-import {setupFullscreen} from "./fullscreen.mjs?v=fullscreen-01";
+import {setupFullscreen} from "./fullscreen.mjs?v=fullscreen-02";
 import {setupUsbUi} from "./usb-ui.mjs";
 import {makeProject,parseReply} from "./project.mjs";
 import {makePrompt} from "./ai.mjs?v=frames-02";
@@ -8,7 +8,7 @@ const SOURCE='-- Toca un píxel para iluminarlo\ntacmag.on_touch(function(pixel)
 let cells=template(3),mode="add",ready=false,running=false,starting=false,epoch=0,bytes=null,signature="",fetchEpoch=0;
 const held=new Map();
 let lastRgb=[];
-let usbUi=null,fullscreen=null;
+let usbUi=null,fullscreen=null,modeBeforeFullscreen=null;
 const key=(x,y)=>`${x},${y}`;
 const board=$("board"),buttons=new Map();
 const worker=new Worker(new URL("./worker.mjs?v=frames-02",import.meta.url),{type:"module"});
@@ -19,8 +19,6 @@ function invalidate(){bytes=null;signature="";controls();}
 function controls(){
   $("run").disabled=!ready||starting||!cells.length;
   $("stop").disabled=!running&&!starting;
-  $("fullscreen-run").disabled=$("run").disabled;
-  $("fullscreen-stop").disabled=$("stop").disabled;
   $("export-package").disabled=!bytes||sig()!==signature;
   $("package-info").textContent=bytes&&sig()===signature?`Paquete probado: ${bytes.length} bytes. Ejecutar otra versión generará otro paquete.`:"Ejecuta esta versión del programa para descargar su paquete.";
   usbUi?.update();
@@ -138,9 +136,11 @@ function download(data,name,type){const url=URL.createObjectURL(new Blob([data],
 $("export-lua").onclick=()=>download($("source").value,(app().id||"mi-app").replace(/[^a-z0-9-]/g,"-")+".lua","text/plain;charset=utf-8");
 $("export-package").onclick=()=>{if(bytes&&sig()===signature)download(bytes,app().id+".tacmag","application/octet-stream");};
 fullscreen=setupFullscreen({panel:$("board-panel"),viewport:$("board-viewport"),board,button:$("fullscreen"),
-  onChange:()=>{render();controls();},releaseTouches:releaseAll});
-$("fullscreen-run").onclick=()=>$("run").click();
-$("fullscreen-stop").onclick=stop;
+  onChange:expanded=>{
+    if(expanded){modeBeforeFullscreen=mode;setMode("touch");}
+    else if(modeBeforeFullscreen!==null){setMode(modeBeforeFullscreen);modeBeforeFullscreen=null;}
+    render();controls();
+  },releaseTouches:releaseAll});
 exampleHelp();render();controls();
 
 // Bring-your-own-AI workflow: no API keys, model calls, or traffic to a

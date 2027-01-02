@@ -110,9 +110,11 @@ Se incluyen JS y WASM compilados para poder alojar Studio sin compilador.
 `LICENSE-LUA.txt` conserva la licencia MIT del intérprete; la licencia Emscripten se incluye junto al binario, y sus autores están en el [repositorio oficial](https://github.com/emscripten-core/emscripten/blob/3.1.74/AUTHORS).
 
 ### Pantalla completa
-Pulsa **Pantalla completa** junto a la malla para jugar sin el editor.
+Ejecuta la aplicación y pulsa **Pantalla completa** junto a la malla.
+Solo se muestran los píxeles: ni títulos, ni botones, ni editor.
 Los píxeles conservan su forma cuadrada, los gestos y la aplicación en curso.
-Puedes ejecutar, detener y cambiar el modo de interacción desde la misma
-vista. «Salir de pantalla completa» (o Esc en PC) vuelve a Studio sin
-reiniciar Lua. Si el navegador bloquea el modo nativo, se amplía al área
-visible de la página. Funciona en vertical y horizontal.
+En el móvil utiliza Atrás (en PC, Esc) para volver sin reiniciar Lua.
+Si el navegador bloquea la pantalla completa nativa, Studio amplía la malla
+al área visible y añade una entrada de historial para que Atrás cierre
+la vista sin navegar a otra página. También se puede hacer doble toque
+en el margen vacío.
