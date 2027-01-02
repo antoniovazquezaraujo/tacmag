@@ -131,3 +131,20 @@ test("Snake: abajo e izquierda son teclas independientes y las teclas no son cam
   turn(0,4);engine.step(1200); // choque con tecla reservada (1,4)
   assert.ok(engine.snapshot().cells.every(p=>p.rgb===0xa02020));
 });
+
+test("Letras: la marquesina real muestra caracteres completos y estables",async()=>{
+  const source=await readFile(new URL("../lua/letras.lua",import.meta.url),"utf8");
+  const c=template(40), y0=c[0].y;
+  const rows=()=>Array.from({length:5},(_,i)=>engine.snapshot().cells.filter(p=>p.y===y0+i).map(p=>p.rgb?"1":"0").join(""));
+  const HO=["10100100","10101010","11101010","10101010","10100100"];
+  const OL=["01001000","10101000","10101000","10101000","01001110"];
+  const LA=["10000100","10001010","10001110","10001010","11101010"];
+  engine.run(c,app(source,"letras"));
+  engine.step(1400);assert.deepEqual(rows(),HO);
+  engine.step(500);assert.deepEqual(rows(),HO);
+  engine.step(1900);assert.deepEqual(rows(),OL);
+  engine.step(500);assert.deepEqual(rows(),OL);
+  engine.step(1900);assert.deepEqual(rows(),LA);
+  engine.step(500);assert.deepEqual(rows(),LA);
+  engine.step(1900);assert.deepEqual(rows(),HO);
+});

@@ -14,7 +14,7 @@ export const examples = [
  ["reloj","Reloj","Izquierda ajusta la hora, derecha los minutos. No tiene hora real.",35],
  ["temporizador","Temporizador de malla","Izquierda añade tiempo; derecha inicia o pausa la cuenta atrás.",42],
  ["metronomo","Metrónomo de malla","Izquierda reduce 5 BPM y derecha aumenta 5 BPM.",35],
- ["letras","Letras","Desplaza texto por la malla. Con el máximo de ocho columnas continuará desplazándose.",40],
+ ["letras","Letras","Muestra letras completas de 3×5: en ocho columnas, HOLA desfila como HO, OL y LA, con tiempo para leer cada grupo. Si cabe toda la palabra, queda fija.",40],
  ["invaders","Invaders","Usa la fila inferior como izquierda, disparo y derecha.",12],
  ["snake","Snake","Las cuatro teclas azules destellan al inicio: las dos de abajo a la izquierda son izquierda/derecha; las dos últimas de la columna derecha son arriba/abajo. Pulsa una dirección para empezar, come los puntos naranjas y evita chocar. Otro toque tras el fin reinicia.",35],
 ];
