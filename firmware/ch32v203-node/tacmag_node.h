@@ -38,7 +38,7 @@ extern "C" {
 #endif
 
 #define TACMAG_FW_MAJOR 0u
-#define TACMAG_FW_MINOR 1u
+#define TACMAG_FW_MINOR 2u
 #define TACMAG_HELLO_PERIOD_MS 5000u
 #define TACMAG_HEARTBEAT_PERIOD_MS 1000u
 #define TACMAG_NEIGHBOR_TIMEOUT_MS 3500u
@@ -98,6 +98,7 @@ typedef struct {
     void *usb_ctx;
     void (*usb_write)(void *, const uint8_t *, size_t);
     tacmag_power_order_t brightness_order;
+    tacmag_display_receiver_t display;
     uint32_t coordinator_id; /* 0 = aún desconocido */
     int8_t coordinator_side; /* lado hacia el maestro (padre), -1 si no */
     uint8_t coordinator_ttl; /* TTL del anuncio: mayor = más cerca */

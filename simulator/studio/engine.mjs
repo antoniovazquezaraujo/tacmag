@@ -1,4 +1,4 @@
-import createModule from "./runtime/tacmag-runtime.mjs";
+import createModule from "./runtime/tacmag-runtime.mjs?v=frames-02";
 
 import { validateLayout, validateApplication } from "./validation.mjs";
 export { SIDE, validateLayout, validateApplication } from "./validation.mjs";

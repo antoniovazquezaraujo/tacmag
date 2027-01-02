@@ -169,6 +169,15 @@ struct tacmag_master {
     uint32_t last_hello_ms;
     /* Los maestros secundarios conservan el catálogo y relevan al ganador. */
     tacmag_power_order_t brightness_order;
+    tacmag_display_receiver_t display_receiver;
+    /* Emisor de fotogramas. Un mapa estable y un buffer de RGB por ID. */
+    uint32_t display_ids[TACMAG_DISPLAY_SLOTS];
+    uint8_t display_rgb[TACMAG_DISPLAY_SLOTS][3];
+    uint16_t display_epoch, display_frame;
+    uint8_t display_count, display_index, display_round, display_phase,
+            display_brightness, display_refresh_index;
+    uint32_t display_next_ms, display_refresh_ms, display_last_present_ms;
+    bool display_enabled, display_have_frame;
     uint32_t coordinator_id;
     uint8_t uplink_mask;
     uint8_t report_mask;
@@ -241,6 +250,10 @@ bool tacmag_master_has_capability(const tacmag_master_t *master,
 /* Órdenes de luz. Devuelven false si el destino no es un píxel
  * conocido (salvo el propio maestro). El brillo pedido se recorta
  * al límite global vigente. */
+/* Colores indexados por entrada de master->nodes. false = ocupado;
+ * llamar de nuevo sin avanzar la animación. No altera el cuadro visible. */
+bool tacmag_master_present(tacmag_master_t *master,
+                           const uint8_t rgb[][3], uint8_t brightness);
 bool tacmag_master_light(tacmag_master_t *master, uint32_t dst,
                          uint8_t r, uint8_t g, uint8_t b, uint8_t brightness);
 bool tacmag_master_blink(tacmag_master_t *master, uint32_t dst,

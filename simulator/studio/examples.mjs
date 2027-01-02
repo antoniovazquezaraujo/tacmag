@@ -14,7 +14,7 @@ export const examples = [
  ["reloj","Reloj","Izquierda ajusta la hora, derecha los minutos. No tiene hora real.",35],
  ["temporizador","Temporizador de malla","Izquierda añade tiempo; derecha inicia o pausa la cuenta atrás.",42],
  ["metronomo","Metrónomo de malla","Izquierda reduce 5 BPM y derecha aumenta 5 BPM.",35],
- ["letras","Letras","HOLA se desplaza de derecha a izquierda una columna cada vez, usando letras de 3×5. Se envían solo los píxeles que cambian. Si cabe toda la palabra, queda fija.",40],
+ ["letras","Letras","HOLA se desplaza de derecha a izquierda una columna cada vez, usando letras de 3×5. El nuevo motor prepara y presenta cada fotograma de forma conjunta. Si cabe toda la palabra, queda fija.",40],
  ["invaders","Invaders","Usa la fila inferior como izquierda, disparo y derecha.",12],
  ["snake","Snake","Las cuatro teclas azules destellan al inicio: las dos de abajo a la izquierda son izquierda/derecha; las dos últimas de la columna derecha son arriba/abajo. Pulsa una dirección para empezar, come los puntos naranjas y evita chocar. Otro toque tras el fin reinicia.",35],
 ];

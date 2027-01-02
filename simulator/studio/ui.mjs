@@ -1,7 +1,7 @@
 import {setupUsbUi} from "./usb-ui.mjs";
 import {makeProject,parseReply} from "./project.mjs";
-import {makePrompt} from "./ai.mjs";
-import {examples,template} from "./examples.mjs";
+import {makePrompt} from "./ai.mjs?v=frames-02";
+import {examples,template} from "./examples.mjs?v=frames-02";
 const $=id=>document.getElementById(id);
 const SOURCE='-- Toca un píxel para iluminarlo\ntacmag.on_touch(function(pixel)\n  tacmag.light(pixel, "#00ff88", 0.6)\nend)\n';
 let cells=template(3),mode="add",ready=false,running=false,starting=false,epoch=0,bytes=null,signature="",fetchEpoch=0;
@@ -10,7 +10,7 @@ let lastRgb=[];
 let usbUi=null;
 const key=(x,y)=>`${x},${y}`;
 const board=$("board"),buttons=new Map();
-const worker=new Worker(new URL("./worker.mjs",import.meta.url),{type:"module"});
+const worker=new Worker(new URL("./worker.mjs?v=frames-02",import.meta.url),{type:"module"});
 function app(){return {id:$("app-id").value.trim(),name:$("app-name").value,version:$("version").value.trim(),source:$("source").value};}
 function sig(){return JSON.stringify(app());}
 function error(msg){$("error").hidden=!msg;$("error").textContent=msg||"";}
@@ -103,14 +103,15 @@ try {
   const saved=JSON.parse(localStorage.getItem("tacmag-studio-v1")||"null");
   if(saved&&saved.app&&Array.isArray(saved.cells)){cells=saved.cells;$("source").value=saved.app.source;$("app-id").value=saved.app.id;$("app-name").value=saved.app.name;$("version").value=saved.app.version;$("example").value=saved.example||"";}
 }catch{}
-function exampleHelp(){const ex=examples.find(x=>x[0]===$("example").value);$("example-help").textContent=ex?.[2]||"Escribe tu propio programa o abre un archivo Lua.";}
+function exampleHelp(){const ex=examples.find(x=>x[0]===$("example").value);$("example-help").textContent=ex?.[2]||"Escribe tu propio programa o abre un archivo Lua.";$("reload-example").disabled=!ex;}
 $("example").onchange=async()=>{
   const ex=examples.find(x=>x[0]===$("example").value);exampleHelp();
   const req=++fetchEpoch;if(!ex){save();return;}
-  try{const response=await fetch(new URL("../lua/"+ex[0]+".lua",import.meta.url));if(!response.ok)throw Error("No se pudo cargar el ejemplo.");const src=await response.text();if(req!==fetchEpoch)return;
+  try{const response=await fetch(new URL("../lua/"+ex[0]+".lua",import.meta.url),{cache:"no-store"});if(!response.ok)throw Error("No se pudo cargar el ejemplo.");const src=await response.text();if(req!==fetchEpoch)return;
     stop();cells=template(ex[3]);$("source").value=src;$("app-id").value=ex[0];$("app-name").value=ex[1];$("version").value="1.0.0";invalidate();render();save();error("");
   }catch(e){if(req===fetchEpoch)error(e.message);}
 };
+$("reload-example").onclick=()=>{if(confirm("¿Restaurar el código y la malla originales de este ejemplo? Se perderán sus cambios locales.")) $("example").onchange();};
 for(const id of ["app-id","app-name","version","source"])$(id).addEventListener("input",()=>{fetchEpoch++;invalidate();save();});
 $("run").onclick=()=>{releaseAll();epoch++;starting=true;running=false;invalidate();$("status").textContent="Ejecutando…";$("log").textContent="";error("");send("run",{cells,app:app()});signature=sig();save();controls();};
 $("stop").onclick=stop;

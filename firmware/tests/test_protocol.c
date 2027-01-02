@@ -223,6 +223,59 @@ static void test_payload_builders(void)
           "payload power");
 }
 
+static void test_display(void)
+{
+    tacmag_display_receiver_t d={0};
+    tacmag_frame_t f={0};
+    uint8_t rgb[128][3]={{0}}, out[4]={0}, n, len;
+    unsigned i;
+    f.src=1;f.seq=10;f.type=TACMAG_MSG_FRAME_MAP;
+    f.payload_len=7;f.payload[0]=7;f.payload[2]=63;f.payload[3]=42;
+    CHECK(!tacmag_display_receive(&d,42,&f,0,out) && d.mapped && d.slot==63,
+          "mapa asigna índice por ID sin presentar");
+    for(i=0;i<128;i++) if(i%2) rgb[i][1]=200;
+    f.type=TACMAG_MSG_FRAME_DATA;f.seq++;
+    n=tacmag_display_encode(f.payload,7,65535,0,128,100,
+                             (const uint8_t (*)[3])rgb,&len);f.payload_len=len;
+    CHECK(n==128 && len==30,"dos colores: 128 bits y dos RGB");
+    CHECK(!tacmag_display_receive(&d,42,&f,100,out) && d.pending && !out[1],
+          "preparación conserva estado visible");
+    f.type=TACMAG_MSG_FRAME_PRESENT;f.seq++;f.payload_len=4;
+    CHECK(tacmag_display_receive(&d,42,&f,150,out) && out[1]==200 && out[3]==100,
+          "presenta color y brillo preparados");
+    CHECK(!tacmag_display_receive(&d,42,&f,151,out),"presentación duplicada");
+    f.seq++;f.payload[2]=0;f.payload[3]=0; /* wrap y pérdida de DATA */
+    CHECK(!tacmag_display_receive(&d,42,&f,200,out) && out[1]==200,
+          "commit sin fragmento conserva color anterior");
+    f.type=TACMAG_MSG_FRAME_DATA;f.seq++;
+    n=tacmag_display_encode(f.payload,7,0,0,128,80,
+                             (const uint8_t (*)[3])rgb,&len);f.payload_len=len;
+    CHECK(!tacmag_display_receive(&d,42,&f,201,out) && !d.pending,
+          "fragmento tardío no resucita cuadro vencido");
+    for(i=0;i<128;i++){rgb[i][0]=(uint8_t)i;rgb[i][1]=(uint8_t)(255-i);rgb[i][2]=30;}
+    f.seq++;
+    n=tacmag_display_encode(f.payload,7,1,60,68,255,
+                             (const uint8_t (*)[3])rgb,&len);f.payload_len=len;
+    CHECK(n==13 && len==47,"RGB arbitrario se fragmenta dentro de 48 bytes");
+    CHECK(!tacmag_display_receive(&d,42,&f,300,out) && d.pending,
+          "prepara fragmento RGB");
+    f.type=TACMAG_MSG_FRAME_PRESENT;f.seq++;f.payload_len=4;
+    CHECK(tacmag_display_receive(&d,42,&f,400,out) && out[0]==63 && out[1]==192 && out[2]==30,
+          "cada índice toma sus tres canales");
+    f.type=TACMAG_MSG_FRAME_DATA;f.seq++;
+    tacmag_display_encode(f.payload,7,2,60,68,255,
+                             (const uint8_t (*)[3])rgb,&len);f.payload_len=len-1;
+    CHECK(!tacmag_display_receive(&d,42,&f,450,out)&& !d.pending,
+          "fragmento truncado rechazado");
+    f.payload_len=len;
+    CHECK(!tacmag_display_receive(&d,42,&f,451,out)&& d.pending,
+          "fragmento válido");
+    f.type=TACMAG_MSG_OFF;f.seq++;tacmag_display_ordinary(&d,&f,460);
+    f.type=TACMAG_MSG_FRAME_PRESENT;f.seq++;f.payload_len=4;
+    CHECK(!tacmag_display_receive(&d,42,&f,500,out),
+          "orden ordinaria cancela cuadro pendiente");
+}
+
 int main(void)
 {
     test_crc_known_vector();
@@ -233,6 +286,7 @@ int main(void)
     test_parser_stream();
     test_dedup();
     test_payload_builders();
+    test_display();
 
     printf("%d comprobaciones, %d fallos\n", checks, failures);
     return failures == 0 ? 0 : 1;

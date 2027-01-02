@@ -15,7 +15,7 @@ Los cuatro últimos ejemplos son exclusivos del motor Lua real.
 |---|---|---|---|
 | `intellilamp.lua` | 1 píxel | Interruptor/señalizador | Cicla modos |
 | `tres-en-raya.lua` | 3×3 | Juego con estado global | Coloca X/O |
-| `letras.lua` | Rectángulo 3×5 o mayor (8×5 recomendado) | Texto centrado; si no cabe, desfila una columna cada vez. Actualiza solo los píxeles que cambian y deja tiempo para propagar cada fotograma. | — |
+| `letras.lua` | Rectángulo 3×5 o mayor (8×5 recomendado) | Texto centrado; si no cabe, desfila una columna cada vez. Usa la API general de fotogramas RGB: prepara y presenta una imagen completa, con scroll de aproximadamente 200 ms por columna probado en Studio. | — |
 | `reloj.lua` | 7×5 | HH y MM alternando cada 2 s | Izquierda +1 h, derecha +1 min |
 | `temporizador.lua` | 7×6 | Cuenta atrás con barra y alarma | Izquierda +30 s, derecha arranca/pausa |
 | `dado.lua` | 3×3 | Tira un dado con animación | Tirar |

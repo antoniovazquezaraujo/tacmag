@@ -71,6 +71,11 @@ origen, no el vecino físico por el que llega). `0x08` reservado.
 | `0x43` | `PATTERN` | maestro → píxel | 16 | id de patrón (1 SOS, 2 semáforo, 3 cálido), brillo |
 | `0x44` | `OFF` | maestro → píxel | 16 | — |
 | `0x45` | `BRIGHTNESS_LIMIT` | maestro → píxel/todos | 16 | límite 0–255 |
+| `0x46` | `FRAME_MAP` | maestro → todos | 128 | asignar índices por ID |
+| `0x47` | `FRAME_DATA` | maestro → todos | 128 | preparar fragmento de fotograma RGB |
+| `0x48` | `FRAME_PRESENT` | maestro → todos | 128 | presentar cuadro preparado |
+
+La extensión de fotogramas del firmware 0.2 se describe en [fotogramas.md](fotogramas.md).
 
 ## Descubrimiento de vecinos y coordinador
 

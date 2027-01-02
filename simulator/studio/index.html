@@ -30,7 +30,7 @@
 </section>
 <section class="panel editor-panel" id="editor-panel"><div class="panel-heading"><h2>2. Crea el programa</h2><span id="status" role="status">Cargando motor…</span></div>
 <label for="example">Ejemplos Lua ejecutables</label><select id="example"><option value="">Programa propio</option></select>
-<p id="example-help" class="hint"></p>
+<p id="example-help" class="hint"></p><button id="reload-example" type="button" disabled>Recargar ejemplo original</button>
 <div class="metadata"><label>ID <input id="app-id" value="mi-app" maxlength="31"></label><label>Nombre <input id="app-name" value="Mi aplicación" maxlength="47"></label><label>Versión <input id="version" value="1.0.0" maxlength="14"></label></div>
 <label for="source">Código Lua</label><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Código fuente Lua"></textarea>
 <div class="toolbar"><button class="primary" id="run" disabled>▶ Ejecutar Lua</button><button id="stop" disabled>■ Detener</button><button id="open">Abrir .lua</button><input id="file" type="file" accept=".lua,text/plain" hidden></div>
@@ -50,7 +50,8 @@
 <article><h3>Eventos</h3><code>tacmag.on_touch(fn)</code><code>tacmag.on_release(fn)</code><code>tacmag.on_long_touch(fn)</code><code>tacmag.on_shape(fn)</code></article>
 <article><h3>Malla</h3><code>tacmag.pixels()</code><code>tacmag.pixel_at(x,y)</code><code>tacmag.shape()</code></article>
 <article><h3>Luz</h3><code>tacmag.light(p, "#00ff88")</code><code>tacmag.off(p)</code><code>tacmag.breathe(p,color,ms)</code></article>
+<article><h3>Fotogramas RGB</h3><code>tacmag.frame({[p.id] = "#00ff88"})</code><p class="hint">Presenta una imagen completa. Los IDs omitidos se apagan; si devuelve false, reintenta sin avanzar.</p></article>
 <article><h3>Tiempo y diagnóstico</h3><code>tacmag.after(ms,fn)</code><code>tacmag.every(ms,fn)</code><code>tacmag.log(texto)</code></article></div>
 <p><a href="../../tutorial/index.html">Tutorial interactivo</a> · <a href="https://github.com/antoniovazquezaraujo/tacmag/blob/develop/firmware/rp2354-master/lua-api.md">Referencia completa de Lua</a></p></section>
 <footer>Prototipo de Studio. El MCP local permite pruebas automatizadas; Studio importa resultados de tu propia IA y ejecuta Lua real.</footer>
-</main><script type="module" src="ui.mjs"></script></body></html>
+</main><script type="module" src="ui.mjs?v=frames-02"></script></body></html>

@@ -32,6 +32,7 @@ typedef struct {
     char last_capability[16];
     bool last_capability_present;
     int local_orders;
+    uint8_t last_rgba[4];
 } fake_t;
 
 static void fake_tx(void *ctx, tacmag_side_t side,
@@ -53,7 +54,7 @@ static void fake_local(void *ctx, uint8_t type,
                        const uint8_t *payload, uint8_t payload_len)
 {
     fake_t *fake = (fake_t *)ctx;
-    (void)type; (void)payload; (void)payload_len;
+    if(type==TACMAG_MSG_LIGHT && payload_len>=4) memcpy(fake->last_rgba,payload,4);
     fake->local_orders++;
 }
 
@@ -326,6 +327,25 @@ int main(void)
                TACMAG_MSG_BRIGHTNESS_LIMIT, 10, 0, (uint8_t[]){255}, 1);
     CHECK(master.brightness_limit == 74);
     CHECK(!tx_has(&fake, TACMAG_SIDE_EAST, TACMAG_MSG_BRIGHTNESS_LIMIT, 0));
+
+    /* Un maestro que perdió la elección es también un píxel del cuadro:
+     * prepara sin tocar el LED y presenta solo desde el ganador. */
+    {
+        uint8_t map[]={7,0,0,100,0,0,0};
+        uint8_t data[]={7,0,1,0,0,1,1,74,12,34,56};
+        uint8_t present[]={7,0,1,0};
+        int before=fake.local_orders;
+        inject(&master,TACMAG_SIDE_WEST,TACMAG_MSG_FRAME_MAP,10,0,map,sizeof(map));
+        inject(&master,TACMAG_SIDE_WEST,TACMAG_MSG_FRAME_DATA,10,0,data,sizeof(data));
+        CHECK(fake.local_orders==before);
+        inject(&master,TACMAG_SIDE_NORTH,TACMAG_MSG_FRAME_PRESENT,999,0,present,sizeof(present));
+        CHECK(fake.local_orders==before);
+        clear_tx(&fake);
+        inject(&master,TACMAG_SIDE_WEST,TACMAG_MSG_FRAME_PRESENT,10,0,present,sizeof(present));
+        CHECK(fake.local_orders==before+1 && fake.last_rgba[0]==12 && fake.last_rgba[1]==34 &&
+              fake.last_rgba[2]==56 && fake.last_rgba[3]==74);
+        CHECK(tx_has(&fake,TACMAG_SIDE_EAST,TACMAG_MSG_FRAME_PRESENT,0));
+    }
 
     /* Cuatro píxeles. La segunda ruta entrega un HELLO viejo, nunca visto. */
     make_master(&master, &fake);

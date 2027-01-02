@@ -133,19 +133,78 @@ test("Snake: abajo e izquierda son teclas independientes y las teclas no son cam
 });
 
 
-test("Letras: scroll de una columna, dos ciclos completos y sin fotogramas mezclados",async()=>{
+
+test("Letras: 40 píxeles, fotogramas completos cada ~200 ms y dos ciclos",async()=>{
   const source=await readFile(new URL("../lua/letras.lua",import.meta.url),"utf8");
   const c=template(40), y0=c[0].y;
   const rows=()=>Array.from({length:5},(_,i)=>engine.snapshot().cells.filter(p=>p.y===y0+i).map(p=>p.rgb?"1":"0").join(""));
-  const word=["101001001000010","101010101000101","111010101000111","101010101000101","101001001110101"].map(r=>r+"000000000");
+  const word=["101001001000010","101010101000101","111010101000111","101010101000101","101001001110101"].map(r=>r+"00000000");
+  const expected=Array.from({length:23},(_,i)=>word.map(r=>(r+r).slice(i,i+8)).join("/"));
   engine.run(c,app(source,"letras"));
-  let time=100;
-  for(let i=0;i<48;i++){
-    const target=i*1500+1400;
-    engine.step(target-time);time=target;
-    const expected=word.map(r=>(r+r).slice(i%24,i%24+8));
-    assert.deepEqual(rows(),expected,"columna "+i);
+  // Las dos posiciones negras consecutivas son indistinguibles.
+  const sequence=expected.filter((frame,i)=>i===0||frame!==expected[i-1]);
+  const seen=[]; let time=100,last="",lastTime=0;
+  for(let i=0;i<420&&seen.length<2*sequence.length;i++){
+    engine.step(50);time+=50;
+    const frame=rows().join("/");
+    if(!seen.length && frame!==sequence[0]) continue;
+    if(frame===last) continue;
+    assert.equal(frame,sequence[seen.length%sequence.length],"fotograma "+seen.length);
+    if(lastTime) assert.ok(time-lastTime<=450,"avance no se atasca");
     assert.equal(engine.snapshot().discovered,40);
+    seen.push(frame);last=frame;lastTime=time;
   }
-  assert.doesNotMatch(engine.snapshot().log,/monta un rectángulo/);
+  assert.equal(seen.length,2*sequence.length);
+  assert.doesNotMatch(engine.snapshot().log,/monta un rectángulo|actualizar firmware/);
+});
+
+test("Frame genérico: RGB arbitrario, paleta de cuatro colores, formas",()=>{
+  const c=template(9);
+  engine.run(c,app(`
+    local done=false
+    tacmag.every(50,function()
+      if done then return end
+      local colors={}
+      for i,p in ipairs(tacmag.pixels()) do
+        colors[p.id]=string.format("#%02x%02x%02x",16+p.x*30,40+p.y*40,90)
+      end
+      done=tacmag.frame(colors)
+    end)
+  `));
+  engine.step(3000);
+  const a=engine.snapshot().cells;
+  const x0=Math.min(...a.map(p=>p.x)),y0=Math.min(...a.map(p=>p.y));
+  for (const p of a) assert.equal(p.rgb,((16+(p.x-x0)*30)<<16)|((40+(p.y-y0)*40)<<8)|90);
+  engine.run(c,app(`
+    local done=false
+    local pal={"#ff0000","#00ff00","#0000ff","#ffffff"}
+    tacmag.every(50,function()
+      if done then return end
+      local colors={}
+      for _,p in ipairs(tacmag.pixels()) do colors[p.id]=pal[1+(p.x+p.y)%4] end
+      done=tacmag.frame(colors,0.5)
+    end)
+  `));
+  engine.step(3000);
+  const pal=[0x800000,0x008000,0x000080,0x808080];
+  for(const p of engine.snapshot().cells) assert.equal(p.rgb,pal[((p.x-x0)+(p.y-y0))%4]);
+});
+
+test("Frame genérico: hueco y reconexión conservan IDs, brillo y color",()=>{
+  const c=template(9),p=c[8];
+  engine.run(c,app(`
+    tacmag.every(150,function()
+      local colors={}
+      for _,p in ipairs(tacmag.pixels()) do colors[p.id]="#ff6600" end
+      tacmag.frame(colors,0.5)
+    end)
+  `));
+  engine.step(3000);
+  assert.ok(engine.snapshot().cells.every(p=>p.rgb===0x803300));
+  engine.remove(p.x,p.y);engine.step(6000);
+  assert.equal(engine.snapshot().discovered,8);
+  assert.ok(engine.snapshot().cells.every(p=>p.rgb===0x803300));
+  engine.add(p.x,p.y);engine.step(6000);
+  assert.equal(engine.snapshot().discovered,9);
+  assert.ok(engine.snapshot().cells.every(p=>p.rgb===0x803300));
 });
