@@ -219,13 +219,22 @@ test("Invaders táctil: comienza al tocar, se mueve y dispara en dos tamaños",a
     engine.step(5500);
     assert.equal(at(mid,0),0x16803d,"verde arriba hasta comenzar");
     assert.equal(at(mid,h-1),0x22d3ee);
+    for(const x of [0,w-1]){
+      assert.equal(at(x,h-1),0x3b82f6,"dirección azul");
+      assert.equal(at(x,h-2),0xff8c26,"disparo naranja");
+    }
     touch(0,0);engine.step(300);
-    assert.equal(at(mid,0),0x16803d,"el campo no es control");
+    touch(mid,h-1);engine.step(100);
+    assert.equal(at(mid,0),0x16803d,"el campo y el centro ya no son controles");
     touch(0,h-1);engine.step(300);
     assert.equal(at(mid-1,h-1),0x22d3ee,"izquierda");
     touch(w-1,h-1);engine.step(300);
     assert.equal(at(mid,h-1),0x22d3ee,"derecha");
-    touch(mid,h-1);engine.step(1000);
+    for(const x of [0,w-1]){
+      assert.equal(at(x,h-1),0,"dirección invisible en partida");
+      assert.equal(at(x,h-2),0,"disparo invisible en partida");
+    }
+    touch(n===12?0:w-1,h-2);engine.step(1000);
     assert.match(engine.snapshot().log,/derribado, puntos 1/);
     engine.step(10000);assert.ok(engine.snapshot().cells.every(p=>p.rgb===0xef4444));
     engine.step(600);touch(mid,h-1);engine.step(1500);
@@ -247,7 +256,7 @@ test("Invaders: destello de salida e impacto limitado a la casilla alcanzada",as
   const c=template(35),x0=c[0].x,y0=c[0].y;
   const at=(x,y)=>pixel(x+x0,y+y0).rgb;
   engine.run(c,app(source,"invaders"));engine.step(1500);
-  engine.touch(x0+3,y0+4,true);engine.step(80);engine.touch(x0+3,y0+4,false);
+  engine.touch(x0,y0+3,true);engine.step(80);engine.touch(x0,y0+3,false);
   const seen={muzzle:false,white:false,orange:false,ember:false};
   for(let i=0;i<42;i++){
     engine.step(50);
@@ -272,12 +281,12 @@ test("Invaders: el destello sale de la nave desplazada, no del botón de disparo
   engine.run(c,app(source,"invaders"));engine.step(1500);
   tap({x:x0,y:y0+4});engine.step(300);
   assert.equal(at(2,4),0x22d3ee);
-  engine.touch(x0+3,y0+4,true);engine.step(80);engine.touch(x0+3,y0+4,false);
+  engine.touch(x0+6,y0+3,true);engine.step(80);engine.touch(x0+6,y0+3,false);
   let flash=false;
   for(let i=0;i<10;i++){
     engine.step(40);
     flash ||= at(2,4)===0xffffff;
-    assert.notEqual(at(3,4),0xffffff);
+    assert.equal(at(6,3),0,"el botón de disparo no destella");
   }
   assert.ok(flash);assert.equal(at(2,4),0x22d3ee);
 });

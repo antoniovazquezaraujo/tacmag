@@ -1,6 +1,6 @@
 -- Invaders táctil: rectángulo de al menos 3x4.
--- Última fila: extremo izquierdo = izquierda, centro = disparo,
--- extremo derecho = derecha. Las tres teclas destellan al arrancar.
+-- Dos teclas inferiores azules (izquierda/derecha); justo encima,
+-- dos teclas naranjas de disparo. Se ocultan al comenzar la partida.
 -- Cualquier tecla válida empieza la partida; la nave cian comparte
 -- la última fila. Verde = enemigo; amarillo = disparo; blanco = impacto.
 local ship, width, height, center = 1, 0, 0, 1
@@ -59,15 +59,16 @@ local function color_at(p)
   local x,y=p.x,p.y
   if phase=="invalid" then return "#503000",1 end
   if phase=="over" then return "#ef4444",1 end
+  local edge=x==0 or x==width-1
+  if phase=="ready" and edge then
+    -- Dos destellos de presentación y después quedan visibles hasta iniciar.
+    local visible=elapsed(intro_at)>=1200 or math.floor(elapsed(intro_at)/300)%2==0
+    if y==height-1 then return "#3b82f6",visible and 1 or 0 end
+    if y==height-2 then return "#ff8c26",visible and 1 or 0 end
+  end
   if y==height-1 then
-    local edge=x==0 or x==width-1
-    local flashing=phase=="ready" and elapsed(intro_at)<1200 and math.floor(elapsed(intro_at)/300)%2==0
-    if flashing and x==center then return "#f59e0b",1 end
-    if flashing and edge then return "#3b82f6",1 end
     if muzzle and muzzle.x==x and elapsed(muzzle.at)<250 then return "#ffffff",1 end
     if x==ship then return "#22d3ee",1 end
-    if x==center then return "#f59e0b",0.35 end
-    if edge then return "#3b82f6",0.35 end
     return nil,0
   end
   local fire=explosion_color(x,y)
@@ -95,7 +96,7 @@ local function restart()
     phase="invalid";tacmag.log("Invaders: monta un rectángulo de al menos 3x4.")
   else
     phase="ready";intro_at=tacmag.now_ms();spawn()
-    tacmag.log("Invaders: toca izquierda, centro (disparo) o derecha en la fila inferior para empezar.")
+    tacmag.log("Invaders: toca una tecla azul inferior para mover o una naranja, justo encima, para disparar. Los controles se apagan al comenzar.")
   end
   render()
 end
@@ -135,12 +136,15 @@ end)
 tacmag.on_touch(function(p)
   if phase=="invalid" or candidate then return end
   if phase=="over" then if elapsed(over_at)>=600 then restart() end;return end
-  if p.y~=height-1 or (p.x~=0 and p.x~=center and p.x~=width-1) then return end
+  local edge=p.x==0 or p.x==width-1
+  local move=edge and p.y==height-1
+  local fire=edge and p.y==height-2
+  if not move and not fire then return end
   if not seeded then math.randomseed(tacmag.now_ms());seeded=true end
   if phase=="ready" then phase="play";tick=0 end
-  if p.x==0 then ship=math.max(0,ship-1)
-  elseif p.x==width-1 then ship=math.min(width-1,ship+1)
-  elseif not bullet then
+  if move then
+    if p.x==0 then ship=math.max(0,ship-1) else ship=math.min(width-1,ship+1) end
+  elseif fire and not bullet then
     muzzle={x=ship,at=tacmag.now_ms()}
     bullet={x=ship,y=height-2};tacmag.sound.note(1200,60,1);hit()
   end
