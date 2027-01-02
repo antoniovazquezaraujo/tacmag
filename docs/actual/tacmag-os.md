@@ -16,7 +16,7 @@ son un prototipo JavaScript, deliberadamente **no** firmware de producción.
   lateral izquierdo = anterior; derecho = siguiente; centro = ejecutar.
   Ambos extremos, pulsados dentro de 150 ms y mantenidos 400 ms, vuelven al
   menú desde cualquier app. El color central corresponde a la app, las
-  barras azules son guías del menú y desaparecen al ejecutar. Con ratón,
+  barras en degradado gris discreto son guías del menú y desaparecen al ejecutar. Con ratón,
   Mayús + mantener pulsado un extremo simula el segundo dedo (solo en el
   laboratorio de PC).
 - En geometrías donde falta el centro, el maestro conserva los gestos
@@ -30,7 +30,7 @@ a las celdas que caben (cuando el espacio es mínimo conserva al menos
 una celda del color propio). A partir de 7 × 5 y con toda la zona central
 disponible, el nombre se desplaza a una columna cada 180 ms mediante la
 fuente de 3 × 5 compartida con Letras. Los nombres cortos que caben se
-centran sin desplazarse. Los laterales nunca se animan ni cambian de color;
+centran sin desplazarse. Los laterales mantienen un degradado gris fijo de arriba a abajo;
 sus gestos siguen disponibles. Al cambiar de app, el texto empieza de
 nuevo por su primera letra. En las mallas irregulares se usa el símbolo
 si no hay una zona central completa.

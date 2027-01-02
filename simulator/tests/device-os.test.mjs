@@ -92,7 +92,7 @@ test("Arrastrar sobre la malla mantiene el solapamiento táctil de Lua",()=>{
 });
 
 test("Menú adaptativo: color fijo, iconos estáticos y marquesina sin mover las barras",async()=>{
-  const {makeMenuFrame,MENU_BAR,MENU_DARK,COLUMN_MS}=await import("../studio/device-menu.mjs");
+  const {makeMenuFrame,menuBarColor,MENU_DARK,COLUMN_MS}=await import("../studio/device-menu.mjs");
   const snake={id:"snake",name:"Snake",color:"#22c55e"};
   const lamp={id:"intellilamp",name:"IntelliLamp",color:"#f59e0b"};
   const one=rectangle(1,1),g1=meshGeometry(one);
@@ -108,8 +108,11 @@ test("Menú adaptativo: color fijo, iconos estáticos y marquesina sin mover las
   const large=rectangle(7,5),gl=meshGeometry(large),f1=makeMenuFrame(large,gl,snake,0),f2=makeMenuFrame(large,gl,snake,COLUMN_MS);
   assert.equal(f1.kind,"text");assert.notDeepEqual(f1.frame,f2.frame);
   for(const p of large.filter(p=>gl.region(p)!=="center")){
-    const k=p.x+","+p.y;assert.equal(f1.frame.get(k),MENU_BAR);assert.equal(f2.frame.get(k),MENU_BAR);
+    const k=p.x+","+p.y,gray=menuBarColor(p.y,gl.minY,gl.maxY);assert.equal(f1.frame.get(k),gray);assert.equal(f2.frame.get(k),gray);
   }
+  assert.equal(menuBarColor(gl.minY,gl.minY,gl.maxY),"#606060");
+  assert.equal(menuBarColor(gl.maxY,gl.minY,gl.maxY),"#2c2c2c");
+  assert.equal(menuBarColor(0,0,0),"#464646");
   const narrow=rectangle(7,4);assert.equal(makeMenuFrame(narrow,meshGeometry(narrow),snake).kind,"icon");
   const hole=large.filter(p=>p.x!==gl.minX+2||p.y!==gl.minY+2);
   assert.equal(makeMenuFrame(hole,meshGeometry(hole),snake).kind,"icon");

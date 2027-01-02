@@ -2,7 +2,7 @@ import {makeEngine} from "./engine.mjs?v=presence-01";
 import {examples,rectangle,template} from "./examples.mjs?v=presence-01";
 import {validateLayout} from "./validation.mjs";
 import {createCatalog,allocation} from "./device-catalog.mjs?v=os-01";
-import {makeMenuFrame} from "./device-menu.mjs?v=menu-02";
+import {makeMenuFrame} from "./device-menu.mjs?v=menu-03";
 import {meshGeometry,createGestures} from "./device-gestures.mjs?v=os-01";
 import {setupFullscreen} from "./fullscreen.mjs?v=fullscreen-02";
 const $=id=>document.getElementById(id);

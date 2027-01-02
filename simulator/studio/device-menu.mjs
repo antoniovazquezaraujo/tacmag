@@ -43,7 +43,12 @@ export const FONT = Object.freeze({
   ".": "000000000000010",
   "-": "000000111000000"
 });
-export const MENU_BAR="#288bd0";
+// Both navigation bars use a quiet, neutral, vertical gradient.
+export function menuBarColor(y,minY,maxY){
+  const t=maxY===minY?0.5:(y-minY)/(maxY-minY);
+  const channel=Math.round(96-52*Math.max(0,Math.min(1,t))).toString(16).padStart(2,"0");
+  return "#"+channel.repeat(3);
+}
 export const MENU_DARK="#070a0d";
 export const COLUMN_MS=180;
 // Small 3×3 pictograms: lamp, counter, mesh, mixing, snake, invader...
@@ -87,7 +92,7 @@ export function makeMenuFrame(cells,geometry,item,elapsedMs=0){
     return {kind:"color",frame};
   }
   const inner=cells.filter(p=>geometry.region(p)==="center");
-  for(const p of cells)if(geometry.region(p)!=="center")frame.set(key(p),MENU_BAR);
+  for(const p of cells)if(geometry.region(p)!=="center")frame.set(key(p),menuBarColor(p.y,geometry.minY,geometry.maxY));
   if(!item||!inner.length)return {kind:"color",frame};
   const width=geometry.maxX-geometry.minX-1,height=geometry.maxY-geometry.minY+1;
   const x0=geometry.minX+1,y0=geometry.minY;
