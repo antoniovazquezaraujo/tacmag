@@ -1,3 +1,4 @@
+import {setupFullscreen} from "./fullscreen.mjs?v=fullscreen-01";
 import {setupUsbUi} from "./usb-ui.mjs";
 import {makeProject,parseReply} from "./project.mjs";
 import {makePrompt} from "./ai.mjs?v=frames-02";
@@ -7,7 +8,7 @@ const SOURCE='-- Toca un píxel para iluminarlo\ntacmag.on_touch(function(pixel)
 let cells=template(3),mode="add",ready=false,running=false,starting=false,epoch=0,bytes=null,signature="",fetchEpoch=0;
 const held=new Map();
 let lastRgb=[];
-let usbUi=null;
+let usbUi=null,fullscreen=null;
 const key=(x,y)=>`${x},${y}`;
 const board=$("board"),buttons=new Map();
 const worker=new Worker(new URL("./worker.mjs?v=frames-02",import.meta.url),{type:"module"});
@@ -18,6 +19,8 @@ function invalidate(){bytes=null;signature="";controls();}
 function controls(){
   $("run").disabled=!ready||starting||!cells.length;
   $("stop").disabled=!running&&!starting;
+  $("fullscreen-run").disabled=$("run").disabled;
+  $("fullscreen-stop").disabled=$("stop").disabled;
   $("export-package").disabled=!bytes||sig()!==signature;
   $("package-info").textContent=bytes&&sig()===signature?`Paquete probado: ${bytes.length} bytes. Ejecutar otra versión generará otro paquete.`:"Ejecuta esta versión del programa para descargar su paquete.";
   usbUi?.update();
@@ -32,6 +35,8 @@ function render(rgb=null){
   const xs=cells.map(c=>c.x),ys=cells.map(c=>c.y);
   const minX=compact?Math.min(...xs):0,maxX=compact?Math.max(...xs):7;
   const minY=compact?Math.min(...ys):0,maxY=compact?Math.max(...ys):7;
+  const geometryChanged=board.dataset.cols!==String(maxX-minX+1)||board.dataset.rows!==String(maxY-minY+1);
+  board.dataset.cols=String(maxX-minX+1); board.dataset.rows=String(maxY-minY+1);
   board.style.gridTemplateColumns=`repeat(${maxX-minX+1},minmax(0,1fr))`;
   board.style.maxWidth=compact?`${Math.min(520,Math.max(160,(maxX-minX+1)*120))}px`:"520px";
   const present=new Map(cells.map(p=>[key(p.x,p.y),p]));
@@ -45,6 +50,7 @@ function render(rgb=null){
     b.style.setProperty("--rgb",v!=null&&v>=0?"#"+v.toString(16).padStart(6,"0"):"#080b10");
   }
   $("counts").textContent=`${cells.length} piezas`;
+  if(geometryChanged)fullscreen?.resize();
 }
 function send(type,extra={}){worker.postMessage({type,epoch,...extra});}
 function same(a,b){return a.x===b.x&&a.y===b.y;}
@@ -119,7 +125,7 @@ worker.onmessage=({data:m})=>{
   if(m.type==="ready"){ready=true;$("status").textContent="Motor listo";controls();return;}
   if(m.type==="fatal"){ready=false;running=starting=false;error(m.error);controls();return;}
   if(m.epoch!==epoch)return;
-  if(m.type==="running"){running=true;starting=false;bytes=m.bytes;setMode("touch");$("status").textContent="Lua en ejecución";controls();if(matchMedia("(max-width:760px)").matches)$("board-panel").scrollIntoView({block:"start"});}
+  if(m.type==="running"){running=true;starting=false;bytes=m.bytes;setMode("touch");$("status").textContent="Lua en ejecución";controls();if(!fullscreen?.isExpanded()&&matchMedia("(max-width:760px)").matches)$("board-panel").scrollIntoView({block:"start"});}
   if(m.type==="snapshot"){render(m.cells);$("counts").textContent=`${cells.length} piezas · ${m.discovered} descubiertas`;$("log").textContent=m.log||"Sin mensajes de la aplicación.";}
   if(m.type==="error"){starting=false;error(m.error);$("status").textContent=running?"Error de interacción":"Error en Lua";controls();}
 };
@@ -131,6 +137,10 @@ $("file").onchange=async()=>{const f=$("file").files[0];if(!f)return;if(f.size>6
 function download(data,name,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 $("export-lua").onclick=()=>download($("source").value,(app().id||"mi-app").replace(/[^a-z0-9-]/g,"-")+".lua","text/plain;charset=utf-8");
 $("export-package").onclick=()=>{if(bytes&&sig()===signature)download(bytes,app().id+".tacmag","application/octet-stream");};
+fullscreen=setupFullscreen({panel:$("board-panel"),viewport:$("board-viewport"),board,button:$("fullscreen"),
+  onChange:()=>{render();controls();},releaseTouches:releaseAll});
+$("fullscreen-run").onclick=()=>$("run").click();
+$("fullscreen-stop").onclick=stop;
 exampleHelp();render();controls();
 
 // Bring-your-own-AI workflow: no API keys, model calls, or traffic to a
