@@ -241,3 +241,23 @@ test("Invaders: geometría inválida avisada y recuperación al volver a montar"
   engine.add(p.x,p.y);engine.step(5000);
   assert.equal(engine.snapshot().cells.filter(p=>p.rgb===0x16803d).length,1);
 });
+
+test("Invaders: impacto blanco, onda expansiva y brasas sin tapar controles",async()=>{
+  const source=await readFile(new URL("../lua/invaders.lua",import.meta.url),"utf8");
+  const c=template(35),x0=c[0].x,y0=c[0].y;
+  const at=(x,y)=>pixel(x+x0,y+y0).rgb;
+  engine.run(c,app(source,"invaders"));engine.step(1500);
+  tap({x:x0+3,y:y0+4}); // disparo con la nave en el centro
+  const seen={white:false,ring:false,outer:false,ember:false};
+  for(let i=0;i<42;i++){
+    engine.step(50);
+    seen.white ||= at(3,0)===0xffffff;
+    seen.ring ||= at(2,0)===0xffb300 || at(4,0)===0xffb300;
+    seen.outer ||= at(1,0)===0xff5a14 || at(5,0)===0xff5a14;
+    seen.ember ||= at(3,0)===0x4a0900;
+    assert.equal(at(3,4),0x22d3ee,"nave visible durante el impacto");
+  }
+  assert.deepEqual(seen,{white:true,ring:true,outer:true,ember:true});
+  assert.equal(at(3,0),0);assert.equal(at(2,0),0);assert.equal(at(1,0),0);
+  assert.match(engine.snapshot().log,/derribado, puntos 1/);
+});

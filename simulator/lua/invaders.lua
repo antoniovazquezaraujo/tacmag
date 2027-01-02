@@ -8,15 +8,27 @@ local invaders, bullet, explosions = {}, nil, {}
 local score, tick, over_at, intro_at = 0, 0, 0, 0
 local phase, seeded = "invalid", false
 local pixels, painted, shape_key = {}, {}, nil
+local candidate, candidate_since = nil, 0
 local function elapsed(t) return (tacmag.now_ms()-t)%4294967296 end
 local function level() return math.floor(score / 5) + 1 end
-local function refresh_shape()
+-- Descubrimiento distribuido: una pérdida fugaz de anuncios no es
+-- una retirada física. Espera 600 ms de una geometría nueva estable
+-- antes de reiniciar la partida. Durante la reconexión no avanzamos.
+local function refresh_shape(initial)
   local s, list = tacmag.shape(), tacmag.pixels()
   local keys = {}
   for _,p in ipairs(list) do keys[#keys+1]=p.id..":"..p.x..","..p.y end
   table.sort(keys)
   local sig=table.concat(keys,";")
-  if sig==shape_key then return false end
+  if sig==shape_key then
+    if candidate then candidate=nil;painted={} end
+    return false
+  end
+  if not initial then
+    if sig~=candidate then candidate,candidate_since=sig,tacmag.now_ms();return false end
+    if elapsed(candidate_since)<600 then return false end
+  end
+  candidate=nil
   shape_key,pixels,painted,width,height=sig,list,{},s.width,s.height
   center=math.floor(width/2)
   return true
@@ -33,6 +45,24 @@ local function spawn()
     if not invader_at(x,0) then invaders[#invaders+1]={x=x,y=0};return end
   end
 end
+-- Cada impacto empieza en blanco, expande una onda de píxeles
+-- cálidos y acaba en brasas. Un paso de 100 ms y sin repetir destellos
+-- rápidos; la fila de controles se dibuja antes y nunca queda tapada.
+local explosion_ticks=12
+local rings={
+  [0]={"#ffffff","#ffffff","#ffdf74","#ffdf74","#ffdf74","#f43f12","#f43f12","#f43f12","#f43f12","#4a0900","#4a0900","#4a0900"},
+  [1]={false,false,"#ffb300","#ffb300","#ffb300","#ff8c26","#ff8c26","#ff8c26","#ff8c26","#350900","#350900","#350900"},
+  [2]={false,false,false,false,false,"#ff5a14","#ff5a14","#ff5a14","#ff5a14",false,false,false},
+}
+local function explosion_color(x,y)
+  for i=#explosions,1,-1 do
+    local e=explosions[i]
+    local distance=math.abs(e.x-x)+math.abs(e.y-y)
+    local wave=rings[distance]
+    local color=wave and wave[explosion_ticks-e.ttl+1]
+    if color then return color end
+  end
+end
 local function color_at(p)
   local x,y=p.x,p.y
   if phase=="invalid" then return "#503000",1 end
@@ -47,7 +77,8 @@ local function color_at(p)
     if edge then return "#3b82f6",0.35 end
     return nil,0
   end
-  for _,e in ipairs(explosions) do if e.x==x and e.y==y then return "#ffffff",1 end end
+  local fire=explosion_color(x,y)
+  if fire then return fire,1 end
   if invader_at(x,y) then return "#22c55e",0.65 end
   if bullet and bullet.x==x and bullet.y==y then return "#fde68a",1 end
   return nil,0
@@ -79,12 +110,13 @@ local function hit()
   if not bullet then return end
   local i=invader_at(bullet.x,bullet.y)
   if not i then return end
-  explosions[#explosions+1]={x=bullet.x,y=bullet.y,ttl=3}
+  explosions[#explosions+1]={x=bullet.x,y=bullet.y,ttl=explosion_ticks}
   table.remove(invaders,i);bullet=nil;score=score+1
   tacmag.sound.note(880,120,1)
   tacmag.log(string.format("invaders: derribado, puntos %d nivel %d",score,level()))
 end
 tacmag.every(100,function()
+  if candidate then if refresh_shape(false) then restart() end; if candidate then return end end
   if phase~="play" then render();return end
   tick=tick+1
   for i=#explosions,1,-1 do
@@ -108,7 +140,7 @@ tacmag.every(100,function()
   render()
 end)
 tacmag.on_touch(function(p)
-  if phase=="invalid" then return end
+  if phase=="invalid" or candidate then return end
   if phase=="over" then if elapsed(over_at)>=600 then restart() end;return end
   if p.y~=height-1 or (p.x~=0 and p.x~=center and p.x~=width-1) then return end
   if not seeded then math.randomseed(tacmag.now_ms());seeded=true end
@@ -118,5 +150,5 @@ tacmag.on_touch(function(p)
   elseif not bullet then bullet={x=ship,y=height-2};tacmag.sound.note(1200,60,1);hit() end
   render()
 end)
-tacmag.on_shape(function() if refresh_shape() then restart() end end)
-refresh_shape();restart()
+tacmag.on_shape(function() if refresh_shape(false) then restart() end end)
+refresh_shape(true);restart()
