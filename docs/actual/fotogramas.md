@@ -51,3 +51,30 @@ La API Lua `tacmag.frame({[id]="#rrggbb", ...}, brillo)` es independiente
 de la geometría y no obliga a usar texto, una paleta ni un juego concreto.
 El resultado booleano permite contrapresión: si devuelve false, el
 programa espera antes de avanzar el estado de su animación.
+
+### Ensayo de 8×8 con aplicaciones
+
+El 2 de enero se reprodujo una pérdida fugaz de descubrimiento durante
+una partida de Snake en 64 piezas sin retirar ninguna: el maestro pasó
+de 64 a 1 nodo y recuperó 64 después de aproximadamente 0,5 segundos.
+En una prueba prolongada se observaron otros cortes de hasta 1,2 s. El
+juego original reiniciaba al primer cambio de forma. Snake ahora pausa
+el movimiento, mantiene la puntuación y espera hasta 3 s de una forma
+nueva estable antes de reiniciar. Una regresión con el motor WASM real
+conduce la serpiente durante más de un minuto sin modificar la malla.
+La instrumentación del simulador nativo reprodujo la caída de 64 a 1
+sin perder bytes por desbordamiento de la cola. El maestro olvidaba
+sus vecinos directos porque los esclavos suprimían el HEARTBEAT al
+enviar ACK de enlace, pero el maestro no renovaba la presencia al
+recibirlos. Ahora un ACK de enlace local válido del vecino ya conocido
+renueva su presencia; un ACK reenviado o de otro ID nunca inventa o
+prolonga una arista. La misma partida, incluso con el Snake antiguo,
+mantuvo 64 nodos durante el ensayo nativo de un minuto. El margen
+de Snake sigue siendo útil ante desconexiones auténticas y temporales.
+Falta comprobar los tiempos y la estabilidad de la malla física.
+
+El Mezclador RGB, que antes enviaba una orden individual por píxel,
+ahora usa un fotograma de dos colores. La regresión de 8×8 verifica que
+tras un gesto la diferencia temporal entre el primer píxel actualizado
+y el último no supere 50 ms en el simulador; el cambio completo llega
+en menos de 400 ms. La primera asignación de índices puede tardar más.

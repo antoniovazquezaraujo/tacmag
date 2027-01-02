@@ -113,7 +113,7 @@ test("Snake: no juega en malla incompleta y se reinicia al restaurarla",async()=
   const source=await readFile(new URL("../lua/snake.lua",import.meta.url),"utf8");
   const c=template(9);
   engine.run(c,app(source,"snake"));
-  const p=c[8];engine.remove(p.x,p.y);engine.step(5000);
+  const p=c[8];engine.remove(p.x,p.y);engine.step(8000);
   assert.match(engine.snapshot().log,/monta un rectángulo/);
   engine.add(p.x,p.y);engine.step(5000);
   assert.equal(engine.snapshot().cells.filter(p=>p.rgb===0xa3ff75).length,1);
@@ -315,4 +315,53 @@ test("Rectángulos personalizados ejecutan Lua real con 24 y 64 píxeles",()=>{
     assert.equal(engine.snapshot().cells.length,w*h);
     assert.ok(engine.snapshot().cells.every(p=>p.rgb===0x00ff88));
   }
+});
+
+test("Snake 8x8: el descubrimiento conserva los 64 nodos durante una partida",async()=>{
+  // Registrar los movimientos para conducir la serpiente por el perímetro
+  // sin introducir cambios artificiales en los mensajes de la malla.
+  const source=(await readFile(new URL("../lua/snake.lua",import.meta.url),"utf8"))
+    .replace("table.insert(body,1,new)",'table.insert(body,1,new);tacmag.log("HEAD "..new.x.." "..new.y.." "..tacmag.now_ms())');
+  const c=rectangle(8,8);
+  engine.run(c,app(source,"snake"));engine.step(2000);
+  const touch=(x,y)=>tap({x,y});
+  touch(1,7);
+  let dir="right",lastHead="",moves=0;
+  for(let i=0;i<1200;i++){
+    engine.step(50);
+    const s=engine.snapshot();
+    assert.equal(s.cells.length,64,"no retiramos ninguna pieza");
+    assert.equal(s.discovered,64,"los ACK de enlace mantienen vivos los vecinos");
+    assert.doesNotMatch(s.log,/Snake: monta un rectángulo|Snake: fin|Snake: victoria/);
+    const h=s.log.trim().split("\n").filter(x=>x.startsWith("HEAD ")).at(-1);
+    if(!h||h===lastHead)continue;
+    lastHead=h;moves++;
+    const [,x,y]=h.split(" ").map(Number);
+    if(dir==="right"&&x===6){touch(7,6);dir="up";}
+    else if(dir==="up"&&y===0){touch(0,7);dir="left";}
+    else if(dir==="left"&&x===0){touch(7,7);dir="down";}
+    else if(dir==="down"&&y===5){touch(1,7);dir="right";}
+  }
+  assert.ok(moves>=50,"la partida realmente sigue avanzando");
+  assert.equal(engine.snapshot().discovered,64);
+});
+
+test("Mezclador RGB 8x8: el cambio se presenta completo sin barrido por filas",async()=>{
+  const source=await readFile(new URL("../lua/mezclador.lua",import.meta.url),"utf8");
+  engine.run(rectangle(8,8),app(source,"mezclador"));
+  engine.step(4000);
+  const match=(base,marked)=>engine.snapshot().cells.every(p=>p.rgb===(p.x===4&&p.y===4?marked:base));
+  assert.ok(match(0x3a3a3a,0x696969));
+  engine.touch(4,4,true);engine.step(80);
+  engine.touch(3,4,true);engine.step(80);
+  engine.touch(4,4,false);engine.touch(3,4,false);
+  let first=null,complete=null;
+  for(let t=0;t<=1000;t+=10){
+    engine.step(10);
+    if(first===null&&!match(0x3a3a3a,0x696969))first=t;
+    if(match(0x4d3a3a,0x736969)){complete=t;break;}
+  }
+  assert.notEqual(complete,null);
+  assert.ok(complete<=400,"la respuesta llega en menos de 400 ms");
+  assert.ok(complete-first<=50,"las esquinas y el centro cambian prácticamente juntas");
 });

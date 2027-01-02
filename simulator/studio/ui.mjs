@@ -2,7 +2,7 @@ import {setupFullscreen} from "./fullscreen.mjs?v=fullscreen-02";
 import {setupUsbUi} from "./usb-ui.mjs";
 import {makeProject,parseReply} from "./project.mjs";
 import {makePrompt} from "./ai.mjs?v=frames-02";
-import {examples,template,rectangle} from "./examples.mjs?v=rect-01";
+import {examples,template,rectangle} from "./examples.mjs?v=presence-01";
 const $=id=>document.getElementById(id);
 const SOURCE='-- Toca un píxel para iluminarlo\ntacmag.on_touch(function(pixel)\n  tacmag.light(pixel, "#00ff88", 0.6)\nend)\n';
 let cells=template(3),mode="add",ready=false,running=false,starting=false,epoch=0,bytes=null,signature="",fetchEpoch=0;
@@ -11,7 +11,7 @@ let lastRgb=[];
 let usbUi=null,fullscreen=null,modeBeforeFullscreen=null;
 const key=(x,y)=>`${x},${y}`;
 const board=$("board"),buttons=new Map();
-const worker=new Worker(new URL("./worker.mjs?v=frames-02",import.meta.url),{type:"module"});
+const worker=new Worker(new URL("./worker.mjs?v=presence-01",import.meta.url),{type:"module"});
 function app(){return {id:$("app-id").value.trim(),name:$("app-name").value,version:$("version").value.trim(),source:$("source").value};}
 function sig(){return JSON.stringify(app());}
 function error(msg){$("error").hidden=!msg;$("error").textContent=msg||"";}

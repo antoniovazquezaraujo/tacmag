@@ -1064,6 +1064,14 @@ static bool handle_frame(tacmag_master_t *master, tacmag_side_t side,
     src->last_seen_ms = now_of(master);
 
     if (frame->type == TACMAG_MSG_ACK) {
+        /* El esclavo suprime el HEARTBEAT de este lado al emitir un ACK.
+         * Un ACK local válido de un vecino ya identificado también prueba
+         * que el enlace sigue vivo. Nunca inventa ni sustituye aristas. */
+        if (frame->ttl == TACMAG_TTL_LINK_LOCAL &&
+            (frame->flags & TACMAG_FLAG_IS_ACK) &&
+            !(frame->flags & TACMAG_FLAG_FORWARDED) &&
+            frame->payload_len >= 6 && master->direct_id[side] == frame->src)
+            master->direct_last_seen_ms[side] = now_of(master);
         if (master->ack_pending && frame->payload_len >= 6 &&
             (uint16_t)(frame->payload[0] | (frame->payload[1] << 8)) ==
                 master->ack_seq &&

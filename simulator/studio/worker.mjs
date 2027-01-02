@@ -1,5 +1,5 @@
-import {makeEngine} from "./engine.mjs?v=frames-02";
-const enginePromise=makeEngine({locateFile: file=>new URL("./runtime/"+file+"?v=frames-02",import.meta.url).href});
+import {makeEngine} from "./engine.mjs?v=presence-01";
+const enginePromise=makeEngine({locateFile: file=>new URL("./runtime/"+file+"?v=presence-01",import.meta.url).href});
 let running=false,epoch=0,last=performance.now(),engine;
 function publish(){postMessage({type:"snapshot",epoch,...engine.snapshot()});}
 enginePromise.then(e=>{engine=e;postMessage({type:"ready"});}).catch(e=>postMessage({type:"fatal",error:e.message}));

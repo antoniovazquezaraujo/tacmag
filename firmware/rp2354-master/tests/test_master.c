@@ -120,7 +120,7 @@ static void inject_seq(tacmag_master_t *master, tacmag_side_t side,
     frame.dst = dst;
     frame.seq = seq;
     frame.flags = flags;
-    frame.ttl = TACMAG_TTL_DEFAULT;
+    frame.ttl = type == TACMAG_MSG_ACK ? TACMAG_TTL_LINK_LOCAL : TACMAG_TTL_DEFAULT;
     frame.payload_len = payload_len;
     if (payload_len)
         memcpy(frame.payload, payload, payload_len);
@@ -418,6 +418,32 @@ int main(void)
     fake.now += 999;
     tacmag_master_tick(&master);
     CHECK(!master.usb_available_ma && !master.brightness_limit);
+
+    /* Un vecino activo puede emitir sólo ACK en vez del latido.
+     * El maestro no debe retirar la arista por un timeout falso. */
+    make_master(&master, &fake);
+    inject_hello(&master, TACMAG_SIDE_EAST, 101, TACMAG_ROLE_SLAVE);
+    len = tacmag_payload_ack(payload, 123, 100);
+    for (unsigned i = 0; i < 10; i++) {
+        fake.now += 800;
+        inject_seq(&master, TACMAG_SIDE_EAST, seq_counter++, TACMAG_FLAG_IS_ACK,
+                   TACMAG_MSG_ACK, 101, 100, payload, (uint8_t)len);
+        tacmag_master_tick(&master);
+        tacmag_master_shape(&master, &shape);
+        CHECK(shape.count == 2 && master.direct_id[TACMAG_SIDE_EAST] == 101);
+    }
+    /* ACK de otro origen o reenviado no prolonga la arista. */
+    fake.now += 3000;
+    inject_seq(&master, TACMAG_SIDE_EAST, seq_counter++, TACMAG_FLAG_IS_ACK,
+               TACMAG_MSG_ACK, 102, 100, payload, (uint8_t)len);
+    inject_seq(&master, TACMAG_SIDE_EAST, seq_counter++,
+               TACMAG_FLAG_IS_ACK | TACMAG_FLAG_FORWARDED,
+               TACMAG_MSG_ACK, 101, 100, payload, (uint8_t)len);
+    fake.now += 600;
+    tacmag_master_tick(&master);
+    CHECK(master.direct_id[TACMAG_SIDE_EAST] == 0);
+    tacmag_master_shape(&master, &shape);
+    CHECK(shape.count == 1);
 
     printf("test_master: %d checks, %d fallos\n", checks, failures);
     return failures ? 1 : 0;

@@ -8,7 +8,7 @@ export const examples = [
  ["simon","Simon","Observa la secuencia de colores y repítela tocando las casillas.",9],
  ["dibujo","Dibujo","Toca para cambiar de color; mantén pulsado para borrar. Explora la malla mientras pintas.",9],
  ["dado","Dado","Toca para lanzar un dado luminoso.",9],
- ["mezclador","Mezclador RGB","Desliza desde el centro hacia los bordes para ajustar los canales de color.",9],
+ ["mezclador","Mezclador RGB","Desliza desde el centro hacia los bordes para ajustar los canales de color. El tablero cambia de color mediante un fotograma completo.",9],
  ["semaforo","Semáforo","Ciclo de colores con toque de peatón para acortar el verde.",9],
  ["ambiente","Ambiente","Cambia de paleta tocando; mantén el toque para pausar o continuar.",9],
  ["reloj","Reloj","Izquierda ajusta la hora, derecha los minutos. No tiene hora real.",35],

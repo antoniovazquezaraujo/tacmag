@@ -127,6 +127,16 @@ anterior y se apaga la escena local antes de aceptar la primera orden nueva.
 Cuando el secundario recupera la coordinación vuelve a usar su propio
 catálogo y presupuesto de brillo.
 
+## Presencia de vecinos directos
+
+Un ACK de enlace local válido de un vecino ya identificado por ese lado
+renueva su presencia en el maestro, igual que un HELLO o HEARTBEAT. Los
+esclavos pueden omitir temporalmente el HEARTBEAT de un lado cuando
+acaban de transmitir un ACK. Sin esa renovación simétrica, una malla
+activa de 64 piezas podía perder falsamente sus aristas directas por
+timeout. Los ACK reenviados, desconocidos o de otro lado no crean ni
+sustituyen una arista.
+
 ## Reenvío, deduplicación y TTL
 
 - Un nodo procesa una trama si va dirigida a él o es broadcast.
