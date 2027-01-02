@@ -1,4 +1,5 @@
 import {setupFullscreen} from "./fullscreen.mjs?v=fullscreen-02";
+import {createCatalog} from "./device-catalog.mjs?v=os-01";
 import {setupUsbUi} from "./usb-ui.mjs";
 import {makeProject,parseReply} from "./project.mjs";
 import {makePrompt} from "./ai.mjs?v=frames-02";
@@ -20,6 +21,7 @@ function controls(){
   $("run").disabled=!ready||starting||!cells.length;
   $("stop").disabled=!running&&!starting;
   $("export-package").disabled=!bytes||sig()!==signature;
+  $("virtual-install").disabled=!bytes||sig()!==signature;
   $("package-info").textContent=bytes&&sig()===signature?`Paquete probado: ${bytes.length} bytes. Ejecutar otra versión generará otro paquete.`:"Ejecuta esta versión del programa para descargar su paquete.";
   usbUi?.update();
 }
@@ -141,6 +143,16 @@ $("file").onchange=async()=>{const f=$("file").files[0];if(!f)return;if(f.size>6
 function download(data,name,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 $("export-lua").onclick=()=>download($("source").value,(app().id||"mi-app").replace(/[^a-z0-9-]/g,"-")+".lua","text/plain;charset=utf-8");
 $("export-package").onclick=()=>{if(bytes&&sig()===signature)download(bytes,app().id+".tacmag","application/octet-stream");};
+$("virtual-install").onclick=async()=>{
+  if(!bytes||sig()!==signature)return;
+  const packageBytes=bytes.slice(),current=app(),cat=createCatalog(localStorage);
+  try{
+    await cat.load();const old=cat.snapshot().entries.find(e=>e.id===current.id);
+    if(old&&!confirm("¿Actualizar "+old.name+" en el dispositivo virtual?"))return;
+    await cat.install(packageBytes,{replace:!!old});
+    $("virtual-install-status").textContent=current.name+" instalada. Abre TacMag OS para seleccionarla; no se ha enviado al hardware.";
+  }catch(e){error(e.message);}
+};
 fullscreen=setupFullscreen({panel:$("board-panel"),viewport:$("board-viewport"),board,button:$("fullscreen"),
   onChange:expanded=>{
     if(expanded){modeBeforeFullscreen=mode;setMode("touch");}

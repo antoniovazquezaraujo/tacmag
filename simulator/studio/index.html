@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TacMag Studio · Lua real</title><link rel="stylesheet" href="studio.css?v=rect-01"></head>
-<body><header><div class="brand"><span class="logo">▦</span> TACMAG <span>STUDIO</span></div><a href="../index.html">Simulador clásico</a></header>
+<body><header><div class="brand"><span class="logo">▦</span> TACMAG <span>STUDIO</span></div><div class="toolbar"><a href="device.html">TacMag OS</a><a href="../index.html">Simulador clásico</a></div></header>
 <main><section class="intro"><p class="eyebrow">LABORATORIO · LUA 5.4 REAL</p><h1>Tu idea, convertida en píxeles.</h1><p>Construye una malla y prueba el programa que la controla. Ejecutamos el firmware portable y Lua en el navegador; lo que descargues es el mismo paquete que has probado.</p><nav class="step-nav" aria-label="Pasos de Studio"><a href="#ai-panel">Diseñar con IA</a><a href="#board-panel">Malla</a><a href="#editor-panel">Editor Lua</a><a href="#usb-panel">USB</a></nav></section>
 <section class="panel ai-panel" id="ai-panel">
 <div class="panel-heading"><h2>Diseña con tu propia IA</h2><span class="badge">Sin claves API</span></div>
@@ -44,7 +44,7 @@
 <h3>Registro de la aplicación</h3><pre id="log" aria-live="off">Aquí aparecerá lo que escribas con tacmag.log().</pre>
 </section></div>
 <section class="panel output" id="usb-panel"><h2>3. Del simulador al equipo</h2><p>Descarga o instala el mismo paquete v1 que ha cargado el motor C de Studio. La transferencia es local por USB: no se envía al servidor ni a la IA. La pasarela física todavía necesita validación.</p>
-<div class="toolbar"><button id="export-lua">Descargar .lua</button><button id="export-project">Descargar proyecto .json</button><button id="export-package" disabled>Descargar paquete probado (.tacmag)</button></div><p id="package-info" class="hint">Ejecuta una aplicación correctamente para obtener su paquete.</p>
+<div class="toolbar"><button id="export-lua">Descargar .lua</button><button id="export-project">Descargar proyecto .json</button><button id="export-package" disabled>Descargar paquete probado (.tacmag)</button><button id="virtual-install" disabled>Instalar en dispositivo virtual</button><a href="device.html">Abrir TacMag OS</a></div><p id="virtual-install-status" class="hint" role="status"></p><p id="package-info" class="hint">Ejecuta una aplicación correctamente para obtener su paquete.</p>
 <div class="usb-box"><h3>Conectar y enviar por USB</h3><p class="hint">Conecta la pasarela USB-C a tu móvil Android con un cable de datos. En un PC, Web Serial suele ser la opción preferente. WebUSB para Android es experimental; la selección de dispositivos depende del navegador y del sistema. Si no está disponible, abre Studio en Chrome compatible o utiliza el cliente USB de PC con el paquete descargado.</p>
 <div class="toolbar"><button id="usb-serial">Conectar Web Serial (PC)</button><button id="usb-webusb">Conectar WebUSB (Android)</button><button id="usb-disconnect" disabled>Desconectar</button><button id="usb-cancel" disabled>Cancelar operación</button></div>
 <p id="usb-caps" class="hint"></p><p id="usb-status" role="status">No hay pasarela conectada.</p>
@@ -59,4 +59,4 @@
 <article><h3>Tiempo y diagnóstico</h3><code>tacmag.after(ms,fn)</code><code>tacmag.every(ms,fn)</code><code>tacmag.log(texto)</code></article></div>
 <p><a href="../../tutorial/index.html">Tutorial interactivo</a> · <a href="https://github.com/antoniovazquezaraujo/tacmag/blob/develop/firmware/rp2354-master/lua-api.md">Referencia completa de Lua</a></p></section>
 <footer>Prototipo de Studio. El MCP local permite pruebas automatizadas; Studio importa resultados de tu propia IA y ejecuta Lua real.</footer>
-</main><script type="module" src="ui.mjs?v=presence-01"></script></body></html>
+</main><script type="module" src="ui.mjs?v=os-01"></script></body></html>

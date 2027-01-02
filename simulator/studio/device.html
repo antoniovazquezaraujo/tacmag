@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TacMag OS · Dispositivo virtual</title>
+<link rel="stylesheet" href="studio.css?v=rect-01"><link rel="stylesheet" href="device.css?v=os-01"></head>
+<body><header><div class="brand"><span class="logo">▦</span> TACMAG <span>OS · LABORATORIO</span></div><a href="index.html">Volver a Studio</a></header>
+<main class="device-main">
+<section class="device-intro"><p class="eyebrow">PROTOTIPO DE INTERFAZ</p><h1>Tu TacMag, encendido.</h1><p>Prueba el dispositivo, no el editor. Solo los píxeles sirven para navegar y jugar. Este sistema operativo es virtual; las aplicaciones sí ejecutan el Lua y el firmware portable reales.</p></section>
+<div class="studio device-layout">
+<section id="device-panel" class="panel board-panel">
+<div class="panel-heading"><h2>Dispositivo</h2><button id="device-fullscreen" type="button" aria-pressed="false">Pantalla completa</button></div>
+<p class="hint" id="device-status" role="status">Preparando el dispositivo…</p>
+<div id="device-viewport" class="board-viewport" tabindex="-1"><div id="device-board" class="board device-board" aria-label="Píxeles táctiles"></div></div>
+<div class="hint device-instructions"><strong id="device-help-title">Encender</strong><p id="device-help">Mantén pulsado el maestro durante 1,3 segundos. Es la pieza con la L discreta en la esquina.</p></div>
+<pre id="device-log" class="hint" aria-live="off" hidden></pre>
+</section>
+<section class="panel device-setup" aria-label="Configuración externa del dispositivo">
+<p class="eyebrow">FUERA DEL DISPOSITIVO</p><h2>Configura el experimento</h2>
+<p class="hint">Estos controles pertenecen al simulador, no al dispositivo que acabará en tu mano.</p>
+<div class="toolbar"><button id="device-one">1 píxel</button><button id="device-seven">7 × 5</button><button id="device-studio-layout">Malla de Studio</button></div>
+<form id="device-rectangle" class="toolbar rectangle-form"><label>Ancho<input id="device-width" type="number" min="1" max="8" value="6" required inputmode="numeric"></label><label>Alto<input id="device-height" type="number" min="1" max="8" value="4" required inputmode="numeric"></label><button>Crear malla</button></form>
+<hr><h2>Aplicaciones instaladas</h2><p id="device-memory" role="status"></p><progress id="device-space" value="0" max="1"></progress><p class="hint">Modelo experimental: sectores de 4 KiB, 204 KiB útiles, 68 KiB para actualización y 8 KiB para directorios. La flash real aún utiliza tres ranuras.</p>
+<ul id="device-catalog"></ul>
+<label for="device-example">Ejemplos Lua de Studio</label><select id="device-example"></select>
+<div class="toolbar"><button id="device-install" class="primary">Instalar ejemplo</button><a class="device-link" href="index.html#editor-panel">Crear otra en Studio</a></div>
+<p class="hint">Para instalar tu propia aplicación, ejecútala primero en Studio y usa «Instalar en dispositivo virtual». La instalación no la ejecuta. Los paquetes quedan en este navegador; no se envían a un equipo real.</p>
+<p id="device-error" class="error" role="alert" hidden></p>
+</section></div></main><script type="module" src="device-ui.mjs?v=menu-03"></script></body></html>

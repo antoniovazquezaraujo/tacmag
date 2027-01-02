@@ -15,3 +15,5 @@ Empieza por **[especificacion.md](especificacion.md)**, el documento normativo. 
 - [protocolo-v0.md](protocolo-v0.md)
 - [prototipo-fisico.md](prototipo-fisico.md)
 - [tutorial-api.md](tutorial-api.md)
+
+- [TacMag OS: laboratorio del dispositivo](tacmag-os.md)
