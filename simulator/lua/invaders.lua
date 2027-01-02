@@ -1,136 +1,122 @@
--- Invaders más pequeño del mundo: panel 3x4. Las tres filas
--- superiores son el campo; la inferior son los botones
--- izquierda / disparo / derecha y también la nave (cian brillante
--- sobre el botón que ocupa). Los invaders aparecen por arriba y
--- bajan; al dispararles explotan a plena intensidad y desaparecen.
--- Si uno llega a la fila de la nave, fin: todo rojo, puntuación en
--- el registro y toque para reiniciar. Cada 5 derribos sube el nivel
--- y bajan más rápido.
-local ship = 1 -- columna 0..2
-local invaders = {} -- {x=, y=}
-local bullet = nil -- {x=, y=}
-local explosions = {} -- {x=, y=, ttl=}
-local score = 0
-local phase = "play" -- play | over
-local tick = 0
-local over_at = 0
-local seeded = false
-
+-- Invaders táctil: rectángulo de al menos 3x4.
+-- Última fila: extremo izquierdo = izquierda, centro = disparo,
+-- extremo derecho = derecha. Las tres teclas destellan al arrancar.
+-- Cualquier tecla válida empieza la partida; la nave cian comparte
+-- la última fila. Verde = enemigo; amarillo = disparo; blanco = impacto.
+local ship, width, height, center = 1, 0, 0, 1
+local invaders, bullet, explosions = {}, nil, {}
+local score, tick, over_at, intro_at = 0, 0, 0, 0
+local phase, seeded = "invalid", false
+local pixels, painted, shape_key = {}, {}, nil
+local function elapsed(t) return (tacmag.now_ms()-t)%4294967296 end
 local function level() return math.floor(score / 5) + 1 end
-local function valid()
-  local s = tacmag.shape()
-  return s.width == 3 and s.height == 4 and #tacmag.pixels() == 12
+local function refresh_shape()
+  local s, list = tacmag.shape(), tacmag.pixels()
+  local keys = {}
+  for _,p in ipairs(list) do keys[#keys+1]=p.id..":"..p.x..","..p.y end
+  table.sort(keys)
+  local sig=table.concat(keys,";")
+  if sig==shape_key then return false end
+  shape_key,pixels,painted,width,height=sig,list,{},s.width,s.height
+  center=math.floor(width/2)
+  return true
 end
-local function invader_at(x, y)
-  for i, inv in ipairs(invaders) do
-    if inv.x == x and inv.y == y then return i end
-  end
-  return nil
+local function valid() return width>=3 and height>=4 and #pixels==width*height end
+local function invader_at(x,y)
+  for i,inv in ipairs(invaders) do if inv.x==x and inv.y==y then return i end end
 end
 local function spawn()
-  -- El primero sale por el centro para que la partida se entienda
-  -- al abrirla; los demás, al azar en una columna libre arriba.
-  local cols = { 1, 0, 2 }
-  if score > 0 or #invaders > 0 then
-    local start = math.random(0, 2)
-    cols = { start, (start + 1) % 3, (start + 2) % 3 }
-  end
-  for _, x in ipairs(cols) do
-    if not invader_at(x, 0) then
-      invaders[#invaders + 1] = { x = x, y = 0 }
-      return
-    end
+  local start=center
+  if score>0 or #invaders>0 then start=math.random(0,width-1) end
+  for i=0,width-1 do
+    local x=(start+i)%width
+    if not invader_at(x,0) then invaders[#invaders+1]={x=x,y=0};return end
   end
 end
+local function color_at(p)
+  local x,y=p.x,p.y
+  if phase=="invalid" then return "#503000",1 end
+  if phase=="over" then return "#ef4444",1 end
+  if y==height-1 then
+    local edge=x==0 or x==width-1
+    local flashing=phase=="ready" and elapsed(intro_at)<1200 and math.floor(elapsed(intro_at)/300)%2==0
+    if flashing and x==center then return "#f59e0b",1 end
+    if flashing and edge then return "#3b82f6",1 end
+    if x==ship then return "#22d3ee",1 end
+    if x==center then return "#f59e0b",0.35 end
+    if edge then return "#3b82f6",0.35 end
+    return nil,0
+  end
+  for _,e in ipairs(explosions) do if e.x==x and e.y==y then return "#ffffff",1 end end
+  if invader_at(x,y) then return "#22c55e",0.65 end
+  if bullet and bullet.x==x and bullet.y==y then return "#fde68a",1 end
+  return nil,0
+end
 local function render()
-  for _, pixel in ipairs(tacmag.pixels()) do
-    local x, y = pixel.x, pixel.y
-    if phase == "over" then
-      tacmag.light(pixel, "#ef4444")
-    elseif y == 3 then
-      if x == ship then tacmag.light(pixel, "#22d3ee")
-      elseif x == 1 then tacmag.light(pixel, "#f59e0b", 0.35)
-      else tacmag.light(pixel, "#3b82f6", 0.35) end
-    else
-      local boom = false
-      for _, e in ipairs(explosions) do
-        if e.x == x and e.y == y then boom = true end
-      end
-      if boom then tacmag.light(pixel, "#ffffff")
-      elseif invader_at(x, y) then tacmag.light(pixel, "#22c55e", 0.65)
-      elseif bullet and bullet.x == x and bullet.y == y then
-        tacmag.light(pixel, "#fde68a")
-      else tacmag.off(pixel) end
+  -- Solo enviar los LED que cambian. Si la cola está llena, reintentar
+  -- ese píxel en el siguiente tick en lugar de inundar la red.
+  for _,p in ipairs(pixels) do
+    local color,br=color_at(p)
+    local value=(color or "off")..":"..br
+    if painted[p.id]~=value then
+      local ok
+      if color then ok=tacmag.light(p,color,br) else ok=tacmag.off(p) end
+      if ok then painted[p.id]=value end
     end
   end
 end
 local function restart()
-  ship = 1; invaders = {}; bullet = nil; explosions = {}
-  score = 0; phase = "play"; tick = 0
-  spawn(); render()
-  tacmag.log("invaders: nueva partida")
+  ship=center;invaders={};bullet=nil;explosions={};score=0;tick=0
+  if not valid() then
+    phase="invalid";tacmag.log("Invaders: monta un rectángulo de al menos 3x4.")
+  else
+    phase="ready";intro_at=tacmag.now_ms();spawn()
+    tacmag.log("Invaders: toca izquierda, centro (disparo) o derecha en la fila inferior para empezar.")
+  end
+  render()
 end
 local function hit()
   if not bullet then return end
-  local i = invader_at(bullet.x, bullet.y)
+  local i=invader_at(bullet.x,bullet.y)
   if not i then return end
-  explosions[#explosions + 1] = { x = bullet.x, y = bullet.y, ttl = 3 }
-  table.remove(invaders, i)
-  bullet = nil
-  score = score + 1
-  tacmag.sound.note(880, 120, 1)
-  tacmag.log(string.format("invaders: derribado, puntos %d nivel %d",
-    score, level()))
+  explosions[#explosions+1]={x=bullet.x,y=bullet.y,ttl=3}
+  table.remove(invaders,i);bullet=nil;score=score+1
+  tacmag.sound.note(880,120,1)
+  tacmag.log(string.format("invaders: derribado, puntos %d nivel %d",score,level()))
 end
-
-tacmag.every(100, function()
-  if phase ~= "play" or not valid() then return end
-  tick = tick + 1
-  for i = #explosions, 1, -1 do
-    explosions[i].ttl = explosions[i].ttl - 1
-    if explosions[i].ttl <= 0 then table.remove(explosions, i) end
+tacmag.every(100,function()
+  if phase~="play" then render();return end
+  tick=tick+1
+  for i=#explosions,1,-1 do
+    explosions[i].ttl=explosions[i].ttl-1
+    if explosions[i].ttl<=0 then table.remove(explosions,i) end
   end
-  if bullet and tick % 2 == 0 then
-    bullet.y = bullet.y - 1
-    if bullet.y < 0 then bullet = nil else hit() end
-  end
-  local descend_every = math.max(5, 14 - level())
-  if tick % descend_every == 0 then
-    for _, inv in ipairs(invaders) do inv.y = inv.y + 1 end
-    for _, inv in ipairs(invaders) do
-      if inv.y >= 3 then
-        phase = "over"; over_at = tacmag.now_ms(); bullet = nil
-        tacmag.sound.note(160, 500, 1)
-        tacmag.log(string.format(
-          "invaders: fin, puntos %d. Toque para reiniciar", score))
-        render(); return
+  if bullet and tick%2==0 then bullet.y=bullet.y-1;if bullet.y<0 then bullet=nil else hit() end end
+  if tick%math.max(5,14-level())==0 then
+    for _,inv in ipairs(invaders) do inv.y=inv.y+1 end
+    for _,inv in ipairs(invaders) do
+      if inv.y>=height-1 then
+        phase="over";over_at=tacmag.now_ms();bullet=nil
+        tacmag.sound.note(160,500,1)
+        tacmag.log(string.format("invaders: fin, puntos %d. Toque para reiniciar",score))
+        render();return
       end
     end
-    hit() -- un invader puede bajar sobre el disparo
-  end
-  if tick % 24 == 0 and #invaders < 3 then spawn() end
-  render()
-end)
-
-tacmag.on_touch(function(pixel)
-  if not valid() then return end
-  if not seeded then
-    math.randomseed(tacmag.now_ms()); seeded = true
-  end
-  if phase == "over" then
-    if tacmag.now_ms() - over_at >= 600 then restart() end
-    return
-  end
-  if pixel.y ~= 3 then return end -- solo botones de la fila inferior
-  if pixel.x == 0 then ship = math.max(0, ship - 1)
-  elseif pixel.x == 2 then ship = math.min(2, ship + 1)
-  elseif not bullet then
-    bullet = { x = ship, y = 2 }
-    tacmag.sound.note(1200, 60, 1)
     hit()
   end
+  if tick%24==0 and #invaders<math.min(3,width) then spawn() end
   render()
 end)
-tacmag.on_shape(render)
-spawn()
-render()
+tacmag.on_touch(function(p)
+  if phase=="invalid" then return end
+  if phase=="over" then if elapsed(over_at)>=600 then restart() end;return end
+  if p.y~=height-1 or (p.x~=0 and p.x~=center and p.x~=width-1) then return end
+  if not seeded then math.randomseed(tacmag.now_ms());seeded=true end
+  if phase=="ready" then phase="play";tick=0 end
+  if p.x==0 then ship=math.max(0,ship-1)
+  elseif p.x==width-1 then ship=math.min(width-1,ship+1)
+  elseif not bullet then bullet={x=ship,y=height-2};tacmag.sound.note(1200,60,1);hit() end
+  render()
+end)
+tacmag.on_shape(function() if refresh_shape() then restart() end end)
+refresh_shape();restart()

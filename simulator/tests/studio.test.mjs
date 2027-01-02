@@ -208,3 +208,36 @@ test("Frame genérico: hueco y reconexión conservan IDs, brillo y color",()=>{
   assert.equal(engine.snapshot().discovered,9);
   assert.ok(engine.snapshot().cells.every(p=>p.rgb===0x803300));
 });
+
+test("Invaders táctil: comienza al tocar, se mueve y dispara en dos tamaños",async()=>{
+  const source=await readFile(new URL("../lua/invaders.lua",import.meta.url),"utf8");
+  for(const n of [12,35]){
+    const c=template(n),x0=c[0].x,y0=c[0].y,w=n===12?3:7,h=n===12?4:5,mid=Math.floor(w/2);
+    const at=(x,y)=>pixel(x+x0,y+y0).rgb;
+    const touch=(x,y)=>tap({x:x+x0,y:y+y0});
+    engine.run(c,app(source,"invaders"));
+    engine.step(5500);
+    assert.equal(at(mid,0),0x16803d,"verde arriba hasta comenzar");
+    assert.equal(at(mid,h-1),0x22d3ee);
+    touch(0,0);engine.step(300);
+    assert.equal(at(mid,0),0x16803d,"el campo no es control");
+    touch(0,h-1);engine.step(300);
+    assert.equal(at(mid-1,h-1),0x22d3ee,"izquierda");
+    touch(w-1,h-1);engine.step(300);
+    assert.equal(at(mid,h-1),0x22d3ee,"derecha");
+    touch(mid,h-1);engine.step(1000);
+    assert.match(engine.snapshot().log,/derribado, puntos 1/);
+    engine.step(10000);assert.ok(engine.snapshot().cells.every(p=>p.rgb===0xef4444));
+    engine.step(600);touch(mid,h-1);engine.step(1500);
+    assert.equal(at(mid,0),0x16803d,"reinicio en espera");
+  }
+});
+
+test("Invaders: geometría inválida avisada y recuperación al volver a montar",async()=>{
+  const source=await readFile(new URL("../lua/invaders.lua",import.meta.url),"utf8");
+  const c=template(12),p=c[11];
+  engine.run(c,app(source,"invaders"));engine.remove(p.x,p.y);engine.step(5000);
+  assert.match(engine.snapshot().log,/rectángulo de al menos 3x4/);
+  engine.add(p.x,p.y);engine.step(5000);
+  assert.equal(engine.snapshot().cells.filter(p=>p.rgb===0x16803d).length,1);
+});
