@@ -147,7 +147,7 @@ int main(void)
     CHECK(shape.count == 55 && shape.width == 11 && shape.height == 5);
     CHECK(tacmag_lua_host_load_file(&host,
                                     "../../simulator/lua/letras.lua"));
-    tacmag_lua_host_step(&host, 500);
+    tacmag_lua_host_step(&host, 2200); /* mapa de IDs + primer fotograma */
     {
         bool before[11][5], after[11][5];
         int lit_before = 0, lit_after = 0, changed = 0;
@@ -159,7 +159,7 @@ int main(void)
                 lit_before += before[x][y] ? 1 : 0;
             }
         CHECK(lit_before >= 8); /* la H de HOLA se ve */
-        tacmag_lua_host_step(&host, 900); /* every(220) desplaza */
+        tacmag_lua_host_step(&host, 650); /* dos fotogramas */
         for (y = 0; y < 5; y++)
             for (x = 0; x < 11; x++) {
                 uint32_t id = (x == 0 && y == 2) ? MASTER : id_at(x, y);

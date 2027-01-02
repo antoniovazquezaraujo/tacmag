@@ -108,3 +108,13 @@ node --test simulator/tests/*.test.js 3d/tests/*.test.js
 
 Se incluyen JS y WASM compilados para poder alojar Studio sin compilador.
 `LICENSE-LUA.txt` conserva la licencia MIT del intérprete; la licencia Emscripten se incluye junto al binario, y sus autores están en el [repositorio oficial](https://github.com/emscripten-core/emscripten/blob/3.1.74/AUTHORS).
+
+### Pantalla completa
+Ejecuta la aplicación y pulsa **Pantalla completa** junto a la malla.
+Solo se muestran los píxeles: ni títulos, ni botones, ni editor.
+Los píxeles conservan su forma cuadrada, los gestos y la aplicación en curso.
+En el móvil utiliza Atrás (en PC, Esc) para volver sin reiniciar Lua.
+Si el navegador bloquea la pantalla completa nativa, Studio amplía la malla
+al área visible y añade una entrada de historial para que Atrás cierre
+la vista sin navegar a otra página. También se puede hacer doble toque
+en el margen vacío.

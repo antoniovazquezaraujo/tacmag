@@ -1,16 +1,17 @@
+import {setupFullscreen} from "./fullscreen.mjs?v=fullscreen-02";
 import {setupUsbUi} from "./usb-ui.mjs";
 import {makeProject,parseReply} from "./project.mjs";
-import {makePrompt} from "./ai.mjs";
-import {examples,template} from "./examples.mjs";
+import {makePrompt} from "./ai.mjs?v=frames-02";
+import {examples,template,rectangle} from "./examples.mjs?v=presence-01";
 const $=id=>document.getElementById(id);
 const SOURCE='-- Toca un píxel para iluminarlo\ntacmag.on_touch(function(pixel)\n  tacmag.light(pixel, "#00ff88", 0.6)\nend)\n';
 let cells=template(3),mode="add",ready=false,running=false,starting=false,epoch=0,bytes=null,signature="",fetchEpoch=0;
 const held=new Map();
 let lastRgb=[];
-let usbUi=null;
+let usbUi=null,fullscreen=null,modeBeforeFullscreen=null;
 const key=(x,y)=>`${x},${y}`;
 const board=$("board"),buttons=new Map();
-const worker=new Worker(new URL("./worker.mjs",import.meta.url),{type:"module"});
+const worker=new Worker(new URL("./worker.mjs?v=presence-01",import.meta.url),{type:"module"});
 function app(){return {id:$("app-id").value.trim(),name:$("app-name").value,version:$("version").value.trim(),source:$("source").value};}
 function sig(){return JSON.stringify(app());}
 function error(msg){$("error").hidden=!msg;$("error").textContent=msg||"";}
@@ -32,6 +33,8 @@ function render(rgb=null){
   const xs=cells.map(c=>c.x),ys=cells.map(c=>c.y);
   const minX=compact?Math.min(...xs):0,maxX=compact?Math.max(...xs):7;
   const minY=compact?Math.min(...ys):0,maxY=compact?Math.max(...ys):7;
+  const geometryChanged=board.dataset.cols!==String(maxX-minX+1)||board.dataset.rows!==String(maxY-minY+1);
+  board.dataset.cols=String(maxX-minX+1); board.dataset.rows=String(maxY-minY+1);
   board.style.gridTemplateColumns=`repeat(${maxX-minX+1},minmax(0,1fr))`;
   board.style.maxWidth=compact?`${Math.min(520,Math.max(160,(maxX-minX+1)*120))}px`:"520px";
   const present=new Map(cells.map(p=>[key(p.x,p.y),p]));
@@ -45,6 +48,7 @@ function render(rgb=null){
     b.style.setProperty("--rgb",v!=null&&v>=0?"#"+v.toString(16).padStart(6,"0"):"#080b10");
   }
   $("counts").textContent=`${cells.length} piezas`;
+  if(geometryChanged)fullscreen?.resize();
 }
 function send(type,extra={}){worker.postMessage({type,epoch,...extra});}
 function same(a,b){return a.x===b.x&&a.y===b.y;}
@@ -58,7 +62,8 @@ function leave(pointer){
 }
 function releaseAll(){for(const pointer of [...held.keys()])leave(pointer);}
 function stop(){releaseAll();epoch++;running=false;starting=false;send("stop");$("status").textContent="Detenido";render([]);controls();}
-function setTemplate(n){fetchEpoch++;stop();cells=template(n);setMode("add");render();save();controls();}
+function setLayout(layout){fetchEpoch++;stop();cells=layout;error("");setMode("add");render();save();controls();}
+function setTemplate(n){setLayout(template(n));}
 function setMode(m){releaseAll();mode=m;for(const b of document.querySelectorAll("[data-mode]"))b.setAttribute("aria-pressed",String(b.dataset.mode===m));render();}
 function edit(x,y){
   if(starting)return;
@@ -97,20 +102,26 @@ for(let y=0;y<8;y++)for(let x=0;x<8;x++){
 }
 for(const b of document.querySelectorAll("[data-mode]"))b.onclick=()=>setMode(b.dataset.mode);
 for(const [id,n] of [["empty",0],["one",1],["three",3],["nine",9],["large",35]])$(id).onclick=()=>setTemplate(n);
+$("rectangle-form").addEventListener("submit",e=>{
+  e.preventDefault();
+  try{setLayout(rectangle($("rect-width").valueAsNumber,$("rect-height").valueAsNumber));}
+  catch(err){error(err.message);}
+});
 for(const [id,label] of examples){const o=document.createElement("option");o.value=id;o.textContent=label;$("example").appendChild(o);}
 $("source").value=SOURCE;
 try {
   const saved=JSON.parse(localStorage.getItem("tacmag-studio-v1")||"null");
   if(saved&&saved.app&&Array.isArray(saved.cells)){cells=saved.cells;$("source").value=saved.app.source;$("app-id").value=saved.app.id;$("app-name").value=saved.app.name;$("version").value=saved.app.version;$("example").value=saved.example||"";}
 }catch{}
-function exampleHelp(){const ex=examples.find(x=>x[0]===$("example").value);$("example-help").textContent=ex?.[2]||"Escribe tu propio programa o abre un archivo Lua.";}
+function exampleHelp(){const ex=examples.find(x=>x[0]===$("example").value);$("example-help").textContent=ex?.[2]||"Escribe tu propio programa o abre un archivo Lua.";$("reload-example").disabled=!ex;}
 $("example").onchange=async()=>{
   const ex=examples.find(x=>x[0]===$("example").value);exampleHelp();
   const req=++fetchEpoch;if(!ex){save();return;}
-  try{const response=await fetch(new URL("../lua/"+ex[0]+".lua",import.meta.url));if(!response.ok)throw Error("No se pudo cargar el ejemplo.");const src=await response.text();if(req!==fetchEpoch)return;
+  try{const response=await fetch(new URL("../lua/"+ex[0]+".lua",import.meta.url),{cache:"no-store"});if(!response.ok)throw Error("No se pudo cargar el ejemplo.");const src=await response.text();if(req!==fetchEpoch)return;
     stop();cells=template(ex[3]);$("source").value=src;$("app-id").value=ex[0];$("app-name").value=ex[1];$("version").value="1.0.0";invalidate();render();save();error("");
   }catch(e){if(req===fetchEpoch)error(e.message);}
 };
+$("reload-example").onclick=()=>{if(confirm("¿Restaurar el código y la malla originales de este ejemplo? Se perderán sus cambios locales.")) $("example").onchange();};
 for(const id of ["app-id","app-name","version","source"])$(id).addEventListener("input",()=>{fetchEpoch++;invalidate();save();});
 $("run").onclick=()=>{releaseAll();epoch++;starting=true;running=false;invalidate();$("status").textContent="Ejecutando…";$("log").textContent="";error("");send("run",{cells,app:app()});signature=sig();save();controls();};
 $("stop").onclick=stop;
@@ -118,7 +129,7 @@ worker.onmessage=({data:m})=>{
   if(m.type==="ready"){ready=true;$("status").textContent="Motor listo";controls();return;}
   if(m.type==="fatal"){ready=false;running=starting=false;error(m.error);controls();return;}
   if(m.epoch!==epoch)return;
-  if(m.type==="running"){running=true;starting=false;bytes=m.bytes;setMode("touch");$("status").textContent="Lua en ejecución";controls();if(matchMedia("(max-width:760px)").matches)$("board-panel").scrollIntoView({block:"start"});}
+  if(m.type==="running"){running=true;starting=false;bytes=m.bytes;setMode("touch");$("status").textContent="Lua en ejecución";controls();if(!fullscreen?.isExpanded()&&matchMedia("(max-width:760px)").matches)$("board-panel").scrollIntoView({block:"start"});}
   if(m.type==="snapshot"){render(m.cells);$("counts").textContent=`${cells.length} piezas · ${m.discovered} descubiertas`;$("log").textContent=m.log||"Sin mensajes de la aplicación.";}
   if(m.type==="error"){starting=false;error(m.error);$("status").textContent=running?"Error de interacción":"Error en Lua";controls();}
 };
@@ -130,6 +141,12 @@ $("file").onchange=async()=>{const f=$("file").files[0];if(!f)return;if(f.size>6
 function download(data,name,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 $("export-lua").onclick=()=>download($("source").value,(app().id||"mi-app").replace(/[^a-z0-9-]/g,"-")+".lua","text/plain;charset=utf-8");
 $("export-package").onclick=()=>{if(bytes&&sig()===signature)download(bytes,app().id+".tacmag","application/octet-stream");};
+fullscreen=setupFullscreen({panel:$("board-panel"),viewport:$("board-viewport"),board,button:$("fullscreen"),
+  onChange:expanded=>{
+    if(expanded){modeBeforeFullscreen=mode;setMode("touch");}
+    else if(modeBeforeFullscreen!==null){setMode(modeBeforeFullscreen);modeBeforeFullscreen=null;}
+    render();controls();
+  },releaseTouches:releaseAll});
 exampleHelp();render();controls();
 
 // Bring-your-own-AI workflow: no API keys, model calls, or traffic to a

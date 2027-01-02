@@ -130,3 +130,39 @@ autenticidad — la firma queda para cuando haya catálogo público.
 Los tres ejemplos de `simulator/lua/` (tres-en-raya, intellilamp y
 letras) corren contra esta API en el arnés host
 `firmware/host-lua`.
+
+## Fotogramas RGB (firmware 0.2, experimental)
+
+`tacmag.frame(coloresPorId[, brillo]) -> aceptado[, explicación]` construye
+una imagen completa para todos los píxeles alcanzables. Las claves son los
+IDs de `tacmag.pixels()`, no coordenadas ni índices de pantalla; los
+valores son colores RGB `#rrggbb`. Un ID omitido queda negro. No hay
+límite de paleta para la API; el transporte elige paleta compacta o RGB
+directo por fragmentos. Respeta los límites normales de energía.
+
+```lua
+local phase = 0
+tacmag.every(50, function()
+  local colors = {}
+  for _, p in ipairs(tacmag.pixels()) do
+    if (p.x + phase) % 4 == 0 then colors[p.id] = "#4ade80" end
+  end
+  if tacmag.frame(colors) then phase = phase + 1 end
+end)
+```
+
+`true` significa aceptado para preparar y presentar, no confirmación de
+recepción de cada píxel físico. Si devuelve `false`, reintenta ese mismo
+cuadro y **no** avances la animación. La asignación inicial y los cambios
+de malla requieren tiempo; no bloquees Lua. Una orden individual de luz,
+`clear` o `text` cancela la preparación pendiente. Para animación, usa
+solo `frame` y calcula todos los colores juntos. Una trama perdida
+conserva el color anterior en ese nodo; el siguiente cuadro completo
+recupera la imagen. El maestro refresca también el último cuadro fijo
+mientras sigan presentes los mismos IDs. Ante cambio de forma, vuelve a
+calcular el cuadro en `on_shape` o en el siguiente tick.
+
+Requiere maestro y esclavos actualizados a 0.2. Se rechazan nodos antiguos
+si su versión ya fue anunciada; la ausencia de anuncio no es prueba de
+compatibilidad. Las primitivas anteriores siguen disponibles.
+Ver [fotogramas](../../docs/actual/fotogramas.md) para el protocolo.

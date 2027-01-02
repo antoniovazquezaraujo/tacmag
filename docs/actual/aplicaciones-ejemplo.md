@@ -15,7 +15,7 @@ Los cuatro últimos ejemplos son exclusivos del motor Lua real.
 |---|---|---|---|
 | `intellilamp.lua` | 1 píxel | Interruptor/señalizador | Cicla modos |
 | `tres-en-raya.lua` | 3×3 | Juego con estado global | Coloca X/O |
-| `letras.lua` | Rectángulo 3×5 o mayor (8×5 recomendado) | Texto centrado; si no cabe, desfila una columna cada vez. Actualiza solo los píxeles que cambian y deja tiempo para propagar cada fotograma. | — |
+| `letras.lua` | Rectángulo 3×5 o mayor (8×5 recomendado) | Texto centrado; si no cabe, desfila una columna cada vez. Usa la API general de fotogramas RGB: prepara y presenta una imagen completa, con scroll de aproximadamente 200 ms por columna probado en Studio. | — |
 | `reloj.lua` | 7×5 | HH y MM alternando cada 2 s | Izquierda +1 h, derecha +1 min |
 | `temporizador.lua` | 7×6 | Cuenta atrás con barra y alarma | Izquierda +30 s, derecha arranca/pausa |
 | `dado.lua` | 3×3 | Tira un dado con animación | Tirar |
@@ -25,7 +25,7 @@ Los cuatro últimos ejemplos son exclusivos del motor Lua real.
 | `mezclador.lua` | 3×3 | Mezclador RGB: panel con el color actual, centro marcado en blanco teñido | Arrastrar centro→izquierda +rojo, →derecha +azul, →arriba +verde, →abajo −luminosidad; contrario disminuye, abajo→centro +luminosidad |
 | `metronomo.lua` | 7×5 | Péndulo, BPM y acento cada 4 | Izquierda −5 BPM, derecha +5 |
 | `ambiente.lua` | cualquiera | Luz de habitación: fundido muy lento entre colores de una paleta (24 s por transición) con onda espacial suave | Toque corto cambia de paleta (atardecer/océano/bosque/noche), toque largo pausa/reanuda |
-| `invaders.lua` | 3×4 | El Invaders más pequeño: invaders verdes bajan por las 3 filas superiores; explosión blanca a plena intensidad al derribarlos, puntos/nivel en el registro, fin en rojo si llegan abajo | Fila inferior: izquierda, disparo, derecha (la nave cian va sobre su botón); toque tras el fin reinicia |
+| `invaders.lua` | Rectángulo 3×4 o mayor | El Invaders más pequeño: invaders verdes bajan por las 3 filas superiores; explosión expansiva: destello blanco, ondas doradas y naranjas, brasas rojas al derribarlos, puntos/nivel en el registro, fin en rojo si llegan abajo | Extremos izquierdo y derecho y centro de la última fila (disparo); destellan al arrancar. Una tecla válida inicia; toque tras el fin reinicia. |
 | `luz-derecha.lua` | 3 en línea | El vecino derecho conmuta su luz | Tocar el vecino izquierdo |
 | `forma-viva.lua` | cualquiera | Adapta borde e interior a la forma descubierta | Tocar alterna encendido; añadir/retirar cambia el patrón |
 | `contador.lua` | 1 píxel | Cuenta con brillo, hasta diez | Clic suma, doble clic reinicia; gesto experimental Lua |

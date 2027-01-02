@@ -557,6 +557,48 @@ static int l_all(lua_State *lua)
     return 0;
 }
 
+/* Cuadro completo: tabla [id] = "#rrggbb", omitidos en negro.
+ * Una cola ocupada devuelve false para que el autor no salte cuadros. */
+static int l_frame(lua_State *lua)
+{
+    tacmag_lua_app_t *app=app_of(lua);
+    uint8_t rgb[TACMAG_MASTER_MAX_NODES][3]={{0}};
+    uint8_t brightness=brightness_arg(lua,2);
+    unsigned i,count=0;
+    luaL_checktype(lua,1,LUA_TTABLE);
+    lua_pushnil(lua);
+    while(lua_next(lua,1)) {
+        const tacmag_master_node_t *node;
+        lua_Integer id;
+        if(++count>TACMAG_MASTER_MAX_NODES || !lua_isinteger(lua,-2))
+            return luaL_error(lua,"tacmag.frame: claves de ID y máximo 128 píxeles");
+        id=lua_tointeger(lua,-2);
+        if(id<=0 || (uint64_t)id>UINT32_MAX)
+            return luaL_error(lua,"tacmag.frame: ID fuera de rango");
+        node=tacmag_master_find(app->master,(uint32_t)id);
+        if(!node || !node->has_coord)
+            return luaL_error(lua,"tacmag.frame: ID fuera de la malla");
+        i=(unsigned)(node-app->master->nodes);
+        if(!lua_isstring(lua,-1) || !parse_color(lua_tostring(lua,-1),
+                   &rgb[i][0],&rgb[i][1],&rgb[i][2]))
+            return luaL_error(lua,"tacmag.frame: color #rrggbb esperado");
+        lua_pop(lua,1);
+    }
+    for(i=0;i<TACMAG_MASTER_MAX_NODES;i++) {
+        const tacmag_master_node_t *n=&app->master->nodes[i];
+        if(n->used && n->has_coord && n->id!=app->master->id &&
+           n->last_announcement_ms && n->fw_major==0 && n->fw_minor<2) {
+            lua_pushboolean(lua,false);
+            lua_pushliteral(lua,"fotogramas: actualizar firmware de todos los píxeles a 0.2");
+            return 2;
+        }
+    }
+    if(!order_allowed(app,1)) {lua_pushboolean(lua,false); return 1;}
+    lua_pushboolean(lua,tacmag_master_present(app->master,
+                    (const uint8_t (*)[3])rgb,brightness));
+    return 1;
+}
+
 static int l_clear(lua_State *lua)
 {
     tacmag_lua_app_t *app = app_of(lua);
@@ -815,6 +857,7 @@ static const luaL_Reg tacmag_funcs[] = {
     {"all", l_all},
     {"clear", l_clear},
     {"text", l_text},
+    {"frame", l_frame},
     {"now_ms", l_now_ms},
     {"log", l_log},
     {NULL, NULL}
@@ -1220,8 +1263,11 @@ void tacmag_lua_app_destroy(tacmag_lua_app_t *app)
     /* Restaurar el HAL original: si no, el maestro seguiría
      * llamando a callbacks con ctx liberado tras destruir la app
      * (p. ej. al sustituirla por una actualización). */
-    if (app->master && app->master->hal.ctx == app)
+    if (app->master && app->master->hal.ctx == app) {
+        app->master->display_enabled=false;
+        app->master->display_phase=0;
         app->master->hal = app->hal;
+    }
     if (app->lua)
         lua_close(app->lua);
     free(app);

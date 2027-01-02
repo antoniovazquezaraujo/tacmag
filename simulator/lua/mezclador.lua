@@ -22,18 +22,22 @@ local function hex(rr, gg, bb)
   return string.format("#%02x%02x%02x",
     math.floor(rr + 0.5), math.floor(gg + 0.5), math.floor(bb + 0.5))
 end
+-- Presentación conjunta: dos colores y un mapa de bits, no una orden
+-- individual por píxel. Si el transporte está ocupado, conserva el
+-- último estado solicitado y vuelve a intentar sin acumular cuadros.
+local dirty=true
 local function render()
+  if not dirty then return end
   local cx, cy = center()
-  for _, pixel in ipairs(tacmag.pixels()) do
-    if pixel.x == cx and pixel.y == cy then
-      -- Centro marcado: blanco teñido del color actual.
-      tacmag.light(pixel, hex((r + 255) / 2 * lum,
-        (g + 255) / 2 * lum, (b + 255) / 2 * lum))
-    else
-      tacmag.light(pixel, hex(r * lum, g * lum, b * lum))
-    end
+  local colors={}
+  local base=hex(r*lum,g*lum,b*lum)
+  local marked=hex((r+255)/2*lum,(g+255)/2*lum,(b+255)/2*lum)
+  for _,pixel in ipairs(tacmag.pixels()) do
+    colors[pixel.id]=pixel.x==cx and pixel.y==cy and marked or base
   end
+  if tacmag.frame(colors) then dirty=false end
 end
+local function redraw() dirty=true;render() end
 
 local function gesture(from, to)
   local cx, cy = center()
@@ -49,7 +53,7 @@ local function gesture(from, to)
   elseif fx == 0 and fy == 1 and tx == 0 and ty == 0 then lum = clamp(lum + LUM_STEP, 0.1, 1)
   else return end
   tacmag.log(string.format("mezclador RGB %d %d %d lum %.1f", r, g, b, lum))
-  render()
+  redraw()
 end
 
 tacmag.on_touch(function(pixel)
@@ -65,5 +69,6 @@ tacmag.on_release(function(pixel)
   held[pixel.id] = nil
   if next(held) == nil then last_release_ms = tacmag.now_ms() end
 end)
-tacmag.on_shape(render)
+tacmag.on_shape(redraw)
+tacmag.every(50,render)
 render()

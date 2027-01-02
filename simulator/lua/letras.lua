@@ -3,8 +3,8 @@
 local text = "HOLA"
 local color = "#4ade80"
 -- Fuente 3x5, con una columna negra entre caracteres.
--- Coincide con tacmag.text; aquí guardamos el fotograma anterior
--- para enviar únicamente las luces que cambian.
+-- Coincide con tacmag.text; tacmag.frame prepara y presenta el
+-- fotograma completo sin encadenar docenas de órdenes de LED.
 local font = {
   ["A"] = "010101111101101",
   ["B"] = "110101110101110",
@@ -48,10 +48,11 @@ local font = {
   ["."] = "000000000000010",
   ["-"] = "000000111000000",
 }
-local slots, shown, width, height, offset, last_draw = {}, {}, 0, 0, 0, 0
+local slots, width, height, offset, last_draw = {}, 0, 0, 0, 0
 local columns = #text * 4 - 1
-local period_ms = 1500
+local period_ms = 200
 local valid = false
+local warned = false
 local signature = nil
 
 local function lit(p)
@@ -59,7 +60,7 @@ local function lit(p)
   if row < 0 or row >= 5 then return false end
   local col = p.x + offset
   if columns <= width then col = p.x - math.floor((width - columns) / 2)
-  else col = col % (columns + width + 1) end
+  else col = col % (columns + width) end
   if col < 0 or col >= columns or col % 4 == 3 then return false end
   local char = text:sub(math.floor(col / 4) + 1, math.floor(col / 4) + 1):upper()
   local glyph = font[char] or font["?"]
@@ -68,17 +69,14 @@ local function lit(p)
 end
 
 local function draw()
-  local complete = true
+  local colors = {}
   for _,p in ipairs(slots) do
-    local on = valid and lit(p)
-    if shown[p.id] ~= on then
-      local ok
-      if on then ok = tacmag.light(p, color) else ok = tacmag.off(p) end
-      if ok then shown[p.id] = on else complete = false end
-    end
+    if valid and lit(p) then colors[p.id] = color end
   end
-  last_draw = tacmag.now_ms()
-  return complete
+  local accepted, reason = tacmag.frame(colors)
+  if reason and not warned then tacmag.log(reason); warned=true end
+  if accepted then last_draw = tacmag.now_ms() end
+  return accepted
 end
 
 local pending = false
@@ -90,19 +88,17 @@ local function reshape()
   local next_signature = table.concat(keys, ";")
   if signature == next_signature then return end
   signature = next_signature
-  slots, shown, width, height, offset = pixels, {}, s.width, s.height, 0
+  slots, width, height, offset = pixels, s.width, s.height, 0
   valid = width >= 3 and height >= 5 and s.is_rectangle
-  -- En paneles grandes dejamos más tiempo a la propagación.
-  period_ms = math.max(1500, 40 * s.count - 100)
   if not valid then tacmag.log("Letras: monta un rectángulo de al menos 3x5.") end
   pending = not draw()
 end
 
 tacmag.every(50, function()
-  if (tacmag.now_ms() - last_draw) % 4294967296 < period_ms then return end
   if pending then pending = not draw(); return end
+  if (tacmag.now_ms() - last_draw) % 4294967296 < period_ms then return end
   if not valid or columns <= width then return end
-  offset = (offset + 1) % (columns + width + 1)
+  offset = (offset + 1) % (columns + width)
   pending = not draw()
 end)
 tacmag.on_shape(reshape)

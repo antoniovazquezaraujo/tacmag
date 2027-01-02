@@ -275,6 +275,15 @@ static void apply_light_order(tacmag_node_t *node,
 {
     const uint8_t *p = frame->payload;
     uint32_t now = now_of(node);
+    if (frame->type >= TACMAG_MSG_FRAME_MAP && frame->type <= TACMAG_MSG_FRAME_PRESENT) {
+        uint8_t rgba[4];
+        if (node->coordinator_id && frame->src == node->coordinator_id &&
+            tacmag_display_receive(&node->display,node->id,frame,now,rgba))
+            tacmag_light_fixed(&node->light,rgba[0],rgba[1],rgba[2],rgba[3]);
+        return;
+    }
+    if (frame->type >= TACMAG_MSG_LIGHT && frame->type <= TACMAG_MSG_OFF)
+        tacmag_display_ordinary(&node->display,frame,now);
     switch (frame->type) {
     case TACMAG_MSG_LIGHT:
         if (frame->payload_len >= 4)
@@ -306,7 +315,7 @@ static void apply_light_order(tacmag_node_t *node,
 
 static bool is_light_order(uint8_t type)
 {
-    return type >= TACMAG_MSG_LIGHT && type <= TACMAG_MSG_BRIGHTNESS_LIMIT;
+    return type >= TACMAG_MSG_LIGHT && type <= TACMAG_MSG_FRAME_PRESENT;
 }
 
 /* Solo los maestros participan en la elección. */
@@ -355,6 +364,7 @@ static void learn_coordinator(tacmag_node_t *node, tacmag_side_t side,
     node->coordinator_role = role;
     node->coordinator_last_seen_ms = now;
     if (is_new || seq_diff < -1024) {
+        memset(&node->display,0,sizeof(node->display));
         /* Coordinador nuevo (o reiniciado): recontar las aristas,
          * que su grafo parte de cero. */
         int i;
@@ -581,6 +591,7 @@ static void node_boot(tacmag_node_t *node)
         tacmag_parser_init(&node->parsers[side]);
     tacmag_dedup_init(&node->dedup);
     node->brightness_order = (tacmag_power_order_t){0};
+    memset(&node->display,0,sizeof(node->display));
     tacmag_light_init(&node->light);
     /* Refresco de aristas desfasado por id para no sincronizar la
      * malla entera en el mismo segundo. */
