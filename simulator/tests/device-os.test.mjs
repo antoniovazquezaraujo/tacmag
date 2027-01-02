@@ -110,9 +110,9 @@ test("Menú adaptativo: color fijo, iconos estáticos y marquesina sin mover las
   for(const p of large.filter(p=>gl.region(p)!=="center")){
     const k=p.x+","+p.y,gray=menuBarColor(p.y,gl.minY,gl.maxY);assert.equal(f1.frame.get(k),gray);assert.equal(f2.frame.get(k),gray);
   }
-  assert.equal(menuBarColor(gl.minY,gl.minY,gl.maxY),"#606060");
-  assert.equal(menuBarColor(gl.maxY,gl.minY,gl.maxY),"#2c2c2c");
-  assert.equal(menuBarColor(0,0,0),"#464646");
+  assert.equal(menuBarColor(gl.minY,gl.minY,gl.maxY),"#909090");
+  assert.equal(menuBarColor(gl.maxY,gl.minY,gl.maxY),"#101010");
+  assert.equal(menuBarColor(0,0,0),"#505050");
   const narrow=rectangle(7,4);assert.equal(makeMenuFrame(narrow,meshGeometry(narrow),snake).kind,"icon");
   const hole=large.filter(p=>p.x!==gl.minX+2||p.y!==gl.minY+2);
   assert.equal(makeMenuFrame(hole,meshGeometry(hole),snake).kind,"icon");

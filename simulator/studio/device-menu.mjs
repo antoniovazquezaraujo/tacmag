@@ -46,7 +46,7 @@ export const FONT = Object.freeze({
 // Both navigation bars use a quiet, neutral, vertical gradient.
 export function menuBarColor(y,minY,maxY){
   const t=maxY===minY?0.5:(y-minY)/(maxY-minY);
-  const channel=Math.round(96-52*Math.max(0,Math.min(1,t))).toString(16).padStart(2,"0");
+  const channel=Math.round(144-128*Math.max(0,Math.min(1,t))).toString(16).padStart(2,"0");
   return "#"+channel.repeat(3);
 }
 export const MENU_DARK="#070a0d";
